@@ -11,9 +11,11 @@ folder holds:
 - `offered.json` (the agent's proofs only): the check that the proof uses only what the run showed the agent of the
   Lean library.
 
-All were accepted and scored by the same Lean service: Compact-Proof-Checker at eab37d3, policy
-open-lane-policy-v15, cost-v3, knowledge minimal, the checker run by compiled code. Linear max of 4 is the network
-`max4-v64-s0`, attention max of 4 is `attn-max4-v64-s0`, both in `models/`.
+All were accepted and scored by Compact-Proof-Checker with cost-v3, knowledge minimal, the checker run by compiled
+code: the linear and attention proofs at eab37d3 (policy open-lane-policy-v15), the recurrent ones at db0285d (policy
+open-lane-policy-v16, which adds ReLU and the second-largest as a task). Linear max of 4 is the network
+`max4-v64-s0`, attention max of 4 is `attn-max4-v64-s0`, the second-largest of 3 is `rnn-2nd-argmax3-k1024-s0`, all
+in `models/`.
 
 | Folder | Proof | Checker | Accuracy lower bound | Length (% of brute force) | R |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -33,16 +35,22 @@ open-lane-policy-v15, cost-v3, knowledge minimal, the checker run by compiled co
 | [`attn-max4/Checker7.D`](attn-max4/Checker7.D) | agent, round 5, locked | `Candidate.Checker7.D` | 99.99% | 0.00279% | 35,851 |
 | [`attn-max4/gross-cubic`](attn-max4/gross-cubic) | reference: Gross et al.'s cubic proof | `Candidate.Cubic.D` | 97.29% | 0.00255% | 36.9 |
 | [`attn-max4/gross-sub-cubic`](attn-max4/gross-sub-cubic) | reference: Gross et al.'s sub-cubic proof | `Candidate.Sub.D` | 78.57% | 0.00052% | 4.67 |
+| [`rnn-2nd-argmax3/Cell.D`](rnn-2nd-argmax3/Cell.D) | agent, round 2 | `Candidate.Cell.D` | 0.19% | 0.0556% | 1.02 |
+| [`rnn-2nd-argmax3/Box.D-depth-5`](rnn-2nd-argmax3/Box.D-depth-5) | agent, round 3, depth 5 | `Candidate.Box.D` | 60.73% | 0.0205% | 2.65 |
+| [`rnn-2nd-argmax3/Box.D-depth-6`](rnn-2nd-argmax3/Box.D-depth-6) | agent, round 4, depth 6 | `Candidate.Box.D` | 76.02% | 0.173% | 4.42 |
+| [`rnn-2nd-argmax3/Zone.D2`](rnn-2nd-argmax3/Zone.D2) | agent, round 4 | `Candidate.Zone.D2` | 45.04% | 0.00228% | 1.87 |
+| [`rnn-2nd-argmax3/Zone.D3`](rnn-2nd-argmax3/Zone.D3) | agent, round 5, locked | `Candidate.Zone.D3` | 78.43% | 0.160% | 4.96 |
 
-- The agent's proofs are the submissions of the runs `linear-max4-ptl-1` and `attn-max4-ptl-1`, checked on the
-  run's machine (macOS, seatbelt). Their receipts are the service's reply as the run kept it, which adds
+- The agent's proofs are the submissions of the runs `linear-max4-ptl-1`, `attn-max4-ptl-1` and
+  `rnn-2nd-argmax3-ptl-1`, checked on the run's machine (macOS, seatbelt). Their receipts are the service's reply as the run kept it, which adds
   `receipt_path` (where the service wrote the receipt) and `submission` (its number in the round). The reference
   proofs were written by us, not by the agent, and checked in the cloud (Linux, Landlock); the agent has never
   seen them.
 - The two convexity proofs are one checker with two plans. It was built from Ref.D's modules and kept the Lean
-  name `Candidate.Ref.D`.
+  name `Candidate.Ref.D`. The two `Box.D` proofs are also one checker with two plans: the octree's depth.
 
-To check one again, submit its folder from a clone of Compact-Proof-Checker at eab37d3:
+To check one again, submit its folder from a clone of Compact-Proof-Checker at the commit its receipt names
+(`digests.commit`: eab37d3, or db0285d for the recurrent proofs):
 
     python3 scripts/accept.py submit <the folder> --repo <this repo> --work <a work folder> \
         --mode landlock --knowledge minimal

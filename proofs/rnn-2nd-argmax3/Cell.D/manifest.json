@@ -1,0 +1,22 @@
+{
+ "schema": "open-lane-candidate-v1",
+ "candidate_id": "attempt_0-s001",
+ "kind": "performance",
+ "model": "models/rnn-2nd-argmax3",
+ "network": "rnn-2nd-argmax3-k1024-s0",
+ "modules": [
+  "Candidate/CellProof.lean",
+  "Candidate/Cell.lean",
+  "Candidate/Sem.lean"
+ ],
+ "scored": {
+  "checker": "Candidate.Cell.D",
+  "sound": "Candidate.Cell.D_sound",
+  "certificate": [],
+  "plan": [
+   0,
+   2
+  ],
+  "run": "compiled"
+ }
+}

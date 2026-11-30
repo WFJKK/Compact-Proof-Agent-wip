@@ -1,0 +1,174 @@
+{
+ "schema": "open-lane-receipt-v1",
+ "candidate_id": "attempt_0-s001",
+ "status": "accepted",
+ "reason": null,
+ "claim_kind": "performance",
+ "certified_count": 2046920,
+ "domain_size": 1073741824,
+ "claimed_count": null,
+ "network": "rnn-2nd-argmax3-k1024-s0",
+ "theorem": "Candidate.Cell.D_sound",
+ "statement": null,
+ "axioms": [
+  "propext",
+  "Classical.choice",
+  "Quot.sound"
+ ],
+ "isolation": "seatbelt",
+ "steps": [
+  {
+   "step": "protected",
+   "module": "Protected.N_rnn_2nd_argmax3_k1024_s0_c0_p45e1c0b7597006d3",
+   "network_module": "Protected.N_rnn_2nd_argmax3_k1024_s0",
+   "cached": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Sem",
+   "rc": 0,
+   "seconds": 3.6,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Cell",
+   "rc": 0,
+   "seconds": 1.2,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.CellProof",
+   "rc": 0,
+   "seconds": 1.9,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "closure",
+   "rc": 0,
+   "seconds": 0.8,
+   "timed_out": false
+  },
+  {
+   "step": "kernel",
+   "rc": 0,
+   "seconds": 6.6,
+   "timed_out": false,
+   "scores": true
+  },
+  {
+   "step": "run",
+   "rc": 0,
+   "seconds": 885.6,
+   "timed_out": false,
+   "status": "ok"
+  }
+ ],
+ "digests": {
+  "commit": "db0285dad6daa18d1c951cd00c4e47ad638a1461",
+  "toolchain": "lean:d1d9c26a539f54fe",
+  "lean_project": "6e37b1a59d70522c",
+  "policy": "6927829f115cc167",
+  "acceptcheck": "3a52efcb6d1af47f",
+  "modules": {
+   "Candidate.CellProof": "85039f284645ff975ce5f06cb044da86f9d53842713af3f0ec00fa66d21e2d69",
+   "Candidate.Cell": "93da06885e8c334cba2f2daba9e4d51033ae724f1de33a253443a1e17fd45950",
+   "Candidate.Sem": "989239ac72fae9ca831879e793b2b64a9781692435ab424964a2271c81267111"
+  },
+  "network_file": "8b8fc618ed17168bce9e783c34dab85f9c436371ae550e5647f84045de905a8f"
+ },
+ "score_eligible": true,
+ "execution_assurance": "compiled_instance",
+ "run": "compiled",
+ "cost_model": "cost-v3",
+ "policy_version": "open-lane-policy-v16",
+ "knowledge": "minimal",
+ "scoring": {
+  "status": "scored",
+  "reason": null,
+  "cost_model": "cost-v3",
+  "run": "compiled",
+  "assurance": "compiled_instance",
+  "bill": 48332800,
+  "extract": 1056,
+  "read": 0,
+  "length": 48333856,
+  "plan_entries": 2,
+  "plan_bits": 4,
+  "plan_bits_budget": 13755,
+  "measured_bill": 48332800,
+  "measured_length": 48333856,
+  "description_size": 6320,
+  "weight_bits": 55021,
+  "size_budget": 16384,
+  "general_kernel_ms": 5658,
+  "general_kernel_budget_ms": 120000,
+  "rest_kernel_ms": 28,
+  "last_bits": {
+   "levels": [
+    20,
+    16
+   ],
+   "recorded": [
+    12,
+    8
+   ],
+   "copies": 2,
+   "keep": "9/10",
+   "runs": [
+    {
+     "level": 20,
+     "count": 2046913
+    },
+    {
+     "level": 20,
+     "count": 2046917
+    },
+    {
+     "level": 16,
+     "count": 2046947
+    },
+    {
+     "level": 16,
+     "count": 2046897
+    },
+    {
+     "level": 12,
+     "count": 2047058
+    },
+    {
+     "level": 12,
+     "count": 2046638
+    },
+    {
+     "level": 8,
+     "count": 1947001
+    },
+    {
+     "level": 8,
+     "count": 1985653
+    }
+   ],
+   "least_share": 1.0,
+   "holds_to": 8,
+   "passed": true
+  },
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "closure_visited": 82,
+  "general_constants": 135,
+  "checker_constants": 13
+ },
+ "seconds": 903.5,
+ "time": "2026-11-30T14:37:35+0000",
+ "replayed_constants": 282,
+ "receipt_path": "/Users/kames/auto-research-compact-proof-runs/rnn-2nd-argmax3-ptl-1/open_lane_work/receipts/attempt_0-s001-1796049455.json",
+ "submission": 1
+}

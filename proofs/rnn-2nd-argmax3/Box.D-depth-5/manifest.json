@@ -1,0 +1,28 @@
+{
+ "schema": "open-lane-candidate-v1",
+ "candidate_id": "attempt_0-s001",
+ "kind": "performance",
+ "model": "models/rnn-2nd-argmax3",
+ "network": "rnn-2nd-argmax3-k1024-s0",
+ "modules": [
+  "Candidate/BoxD.lean",
+  "Candidate/BoxSound.lean",
+  "Candidate/BoxCorrect.lean",
+  "Candidate/BoxSpec.lean",
+  "Candidate/BoxLabel.lean",
+  "Candidate/Box.lean",
+  "Candidate/Cell.lean",
+  "Candidate/Sem.lean",
+  "Candidate/BoxMath.lean",
+  "Candidate/CellProof.lean"
+ ],
+ "scored": {
+  "checker": "Candidate.Box.D",
+  "sound": "Candidate.Box.D_sound",
+  "certificate": [],
+  "plan": [
+   5
+  ],
+  "run": "compiled"
+ }
+}
