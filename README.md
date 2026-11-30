@@ -34,6 +34,8 @@ the Lean service accepts it.
 
 ![The agentic flow of a run in the open lane](docs/figures/open-lane-flow.png)
 
+The prompt of step 1 is under [The prompt](#the-prompt).
+
 ## Results
 
 The Lean files, manifests and receipts of the proofs in the tables below are in [`proofs/`](proofs/).
@@ -331,3 +333,968 @@ together through a gap, and the QK circuit is replaced by a low-rank approximati
   depend on the last token.
 
 No proof better than the agent's is known for this network, so how far it is from the best is open.
+
+## More implementation details
+
+### The prompt
+
+Every session of a run gets a system prompt and one message. Python
+([`core/open_lane/prompt.py`](core/open_lane/prompt.py)) builds the message from templates in
+[`core/agent/prompts/`](core/agent/prompts/), the same for every model. Their slots, written `{...}`, are filled in for the run.
+Part 1 of a template is the same in every round that uses it; part 2 is rebuilt each round from the run's archive.
+The message of each session:
+
+| Session | Round | Message |
+| --- | --- | --- |
+| Discovery | 1 | [`open_lane_discovery_v2.md`](core/agent/prompts/open_lane_discovery_v2.md) |
+| Formalization | 2 to 5 | [`open_lane_formalization_v2.md`](core/agent/prompts/open_lane_formalization_v2.md) |
+| The reading | 6 | part 1 of [`open_lane_v7.md`](core/agent/prompts/open_lane_v7.md), then [`open_lane_code_review.md`](core/agent/prompts/open_lane_code_review.md) |
+| Scaling proofs (optional) | after the run | part 1 of `open_lane_v7.md`, then [`open_lane_scaling_frame_v1.md`](core/agent/prompts/open_lane_scaling_frame_v1.md) with a part for the kind of session ([`open_lane_scaling_part_general_v1.md`](core/agent/prompts/open_lane_scaling_part_general_v1.md) or [`open_lane_scaling_part_size_v1.md`](core/agent/prompts/open_lane_scaling_part_size_v1.md)); the first sessions got [`open_lane_scaling_step_v1.md`](core/agent/prompts/open_lane_scaling_step_v1.md) |
+
+A run's folder keeps every message as it was sent, in `round_k/prompt.md`. Below, lines longer than 110
+characters are wrapped.
+
+The system prompt of a proof round:
+
+```text
+You are working on a research task with seven tools (lean_check, run_python, search_library, read_file,
+submit_candidate, research_write and research_list) and no others. Your files are the research folder
+(Research/), which persists between your sessions, and the workspaces the message describes. Use the tools as
+the message says and end with the notes the message asks for, in exactly that format.
+```
+
+The reading and the scaling sessions have five tools, without the research folder:
+
+```text
+You are working on a research task with five tools (lean_check, run_python, search_library, read_file and
+submit_candidate) and no others; you have no files of your own. Use the tools as the message says, submit what
+you prove, and end with the notes the message asks for, in exactly that format.
+```
+
+#### The formalization rounds
+
+The template of rounds 2 to 5, `open_lane_formalization_v2.md`. The two PART lines are not sent.
+
+````text
+PART 1: SENT EVERY ROUND
+
+You are proving, in Lean 4 with Mathlib, how accurate a small trained
+network is, with a proof that is as cheap as possible to check.
+
+GOAL
+We want a machine-checked lower bound on the network's accuracy: a
+theorem that it answers at least N of its inputs correctly, and a proof
+whose checking is as short as possible. Brute force, checking every
+input, is the longest proof. The better you understand how the network
+computes, the more checking your proof can skip. Anything you can prove
+is allowed: there is no fixed list of argument shapes.
+
+THE PLAN OF THIS RUN
+{PHASE_SCHEDULE}
+
+{AFTER_ROUNDS}
+
+THIS PHASE: FORMALIZATION
+Your current task is to turn the strongest saved candidates into
+accepted Lean results. Inspect the recorded argument and experimental
+evidence, identify missing assumptions, develop the checker and its
+soundness proof, and submit them: the acceptance service checks the
+proof and runs the checker. Use Python when needed for diagnosis,
+counterexample searches, or certificate generation. If a candidate
+fails, record the reason and revise it or try another. Report only
+evaluator-accepted results as verified.
+
+THE NETWORK
+An instance of this PyTorch module (its full source):
+{MODEL_SOURCE}
+Task: {TASK_DESCRIPTION}
+Sizes: {SIZE_SETTINGS}.
+The network of this session, with the number of inputs it answers
+correctly (what a complete proof certifies), E (the cost of reading the
+weights) and B (the cost of brute force):
+{NETWORKS}
+
+SCORING
+{METRIC}
+Only a scored proof has a length (next sections). Verified proofs and
+lemmas are recorded and do not move the score.
+
+WHAT A PROOF IS
+The Lean project CompactCheck defines the network's computation over the
+rationals and the reals and what "correct" means (Spec.lean). For every
+network the service generates a protected module with the network:
+{PROTECTED_INTERFACE}
+Your modules import it (and CompactCheck, Mathlib) for `graph` and
+`task`, and never mention the weights: what you prove holds for every
+weight.
+
+A result has two parts, and you write the first.
+1. Soundness, which is mathematics. You write a checker `D` (next
+   section) and prove that, whatever the weights, it never counts more
+   inputs than the network answers correctly. The service compiles your
+   modules in a box, replays every constant through the kernel, and
+   accepts the soundness theorem only with the standard axioms (propext,
+   Classical.choice, Quot.sound): no sorry, no native_decide.
+2. The run, which is arithmetic. The service runs your compiled checker
+   on the network's weights, with your certificate and plan, and takes
+   the count and the bill from that run. You prove nothing about the
+   run and claim no count: in this run there is no instance theorem and
+   no theorem of `Target`.
+By your soundness theorem the count the run returns is a proved lower
+bound on the number of inputs the network answers correctly. A proof
+whose soundness theorem the kernel accepts and whose checker runs is
+VERIFIED: its count is recorded.
+
+The specification, from Spec.lean:
+{SPEC}
+
+WHAT A PROOF COSTS: THE COUNTED LANGUAGE
+A verified proof gets a LENGTH only if it is SCORED. For that you write
+a checker `D : Checker`: a function of an interpreter `I : Interp` whose
+operations are the only way to touch a number of the network. The
+service runs D with its own counting interpreter, which charges every
+operation. You prove D sound for all weights. Your submission names D,
+the soundness theorem and the certificate:
+
+    theorem D_sound : ∀ (w : Weights ℚ) (c : Cert) (n : Nat) (cost : Cost),
+        CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → n ≤ numCorrect graph w task
+
+The service builds this statement itself, so yours must match exactly.
+The run it then makes is `CostM.billed (D Interp.counting) ⟨weights,
+cert⟩` on the network's weights and your certificate. If that is
+`some (N, L)`, N is the count and L the bill. If it is `none` (the
+checker fails), there is no count and the submission is rejected.
+
+Length = L (the bill) + E (the weights, charged once) + the number of
+certificate numbers (charged 1 each).
+
+A PLAN steers a checker for free. If your checker needs data you
+computed offline that says WHERE to look (which inputs go into which
+group, where a loop stops), give it as a plan: natural numbers in the
+scored block ("plan": [...]), below 2^32, at most 4 per input plus
+10,000, and small: a plan says where to look and holds no copy of the
+weights. Its length in a prefix code (an entry v costs
+2 x bitlength(v + 1) - 1 bits: 0 costs 1, 63 costs 13) is at most a
+quarter of the bits of the network's weights; lean_check with `checker`
+and the plan shows both numbers. The checker is then
+`D : List Nat → Checker` and reads the plan
+as ordinary Lean data, with no charge; turning an entry into a number
+for arithmetic goes through `I.lit`, charged 1. A plan is not trusted:
+the soundness theorem must hold for every plan,
+
+    theorem D_sound : ∀ (p : List Nat) (w : Weights ℚ) (c : Cert) (n : Nat) (cost : Cost),
+        CostM.exec (D p Interp.counting) ⟨w, c⟩ = some (n, cost) → n ≤ numCorrect graph w task
+
+and the service runs `D` on the plan you submit (lean_check takes the
+same plan). Data written into D's code counts toward its description
+size; data in a plan does not.
+
+The interface a checker is written against, the counting interpreter
+with its prices, and the specification lemmas for proofs
+(CountedOps.lean):
+{COUNTED_OPS}
+The counting interpreter's monad and primitives (Counted.lean):
+{COUNTED}
+{EXTRA_SOURCES}
+
+What a checker may use. The service checks this mechanically and lists
+what it refused:
+- D's own code may use the interpreter's fields, Lean's structural
+  functions on Nat, Bool, List, Array, Option, Prod, Fin and String, your
+  own definitions built from these, and the protected graph and task.
+- Never Interp.counting, CostM or Q (the counting interpreter is the
+  service's to run), the protected weights, the certificate as data, or
+  Classical.
+- `I.weightShape` and `I.weightSize` (a tensor's shape and data length)
+  are free structural reads. A tensor is well formed when its size is
+  the product of its shape, and a checker may branch on that concrete
+  comparison. Weight shapes and the certificate's size are concrete and
+  may be branched on: this is how one checker reads the sizes of the
+  network it is run on.
+- There is no branching on a truth value `I.B`. It can only become a
+  count (`I.countB`: 1 if true; `I.nscale k`: a concrete k if true),
+  choose between two numbers (`I.selectV`, charged) or pass through a
+  charged gate (`I.band`, `I.bor`, `I.bnot`).
+- A count `I.N` is only ever a sum of such terms and concrete numbers
+  (`I.nadd`, `I.nofNat`, `I.nsucc`, `I.nzero`). No operation takes a
+  count together with a truth value, so a product of two truth values
+  costs a gate.
+{KNOWLEDGE}
+
+Limits on the general layer (D, its soundness proof and what they
+depend on):
+- It is all you submit, and it may not reference the protected weights.
+- The description size of D and the definitions it uses (every node
+  counted, a numeral 1 per bit, a string 8 per byte) is at most the
+  network's size budget: 8192 + 4E, or half the bits of its weights
+  (each weight's sign and significant bits) where that is more, at
+  most 16,384; and never above 24,576, however large the network.
+  A copy of the weights measures more.
+- lean_check with `checker` (D's name) shows, before you submit, whether
+  D stays in the counted language and its description size against
+  the budget, with its largest definitions.
+- It must replay in the kernel within 120 s.
+- Its count must not go with the last bits of the weights. With the
+  run on the network the service runs D, with the same certificate and
+  plan, on copies of the network in which every
+  weight is moved by about 2^-20 or 2^-16 of itself. On each copy D
+  must certify at least 9/10 of what it certifies on the network. A
+  checker that computes on the weights it is given does; one that
+  compares the weights with numbers of this network held in its code
+  certifies nothing there. So leave room in what you compare: a
+  threshold or a certificate number a little inside what the weights
+  give, not exactly on it. A copy moves a sum of products of weights
+  by up to about 2^-16 of the sizes of its terms; several times that
+  is room enough.
+- D is run as compiled code, so it must be its own compiled code:
+  nothing `noncomputable` in D or what it uses, and no
+  `implemented_by`, `extern`, `export`, `csimp` or `initialize` in
+  your modules. A checker that cannot be run has no count.
+A proof refused scoring stays verified, with its count.
+
+The run, and what is left to the kernel:
+- lean_check with `checker` (D's name), and with the certificate and
+  the plan you mean to submit, makes the run before you submit. `run`
+  in its answer is the count, the bill and the length a submission of
+  that checker gets, and `last_bits` what it certifies on the copies.
+  It costs a compile and seconds: use it whenever the checker changes.
+- The run on the network and the eight runs on copies get an hour
+  together, and each must run from start to end: Lean stops compiled
+  code that recurses a few million calls deep (a million runs). A
+  lean_check preview gives the nine runs two minutes; when they do not
+  fit, it shows the run on the network alone, if that one was made.
+- The kernel checks your soundness proof and nothing about the run.
+  Keep it so: prove your lemmas for every list of inputs or indices and
+  only then apply them to D's own list. A proof step about the concrete
+  run (a `simp` or `split` on it, a `decide`) makes the kernel evaluate
+  the run while checking the proof, which is slow and can exhaust
+  memory, and which this run has no need of.
+- Where the soundness proof does have the kernel compute (a decided
+  fact about the graph, say): for the kernel an Array is a list.
+  Building one entry by entry (`Array.ofFn`, `Array.range`,
+  `Array.map`, `push`) walks the list for every entry: 512 entries cost
+  seconds and a gigabyte. Write the data of a tensor of your own as
+  `((List.range n).map f).toArray`. To have the kernel evaluate the
+  specification's `semOps` or `semGraph`, rewrite with `semOps_eqK` or
+  `semGraph_eqK` first (CompactCheck/SemanticsKernel.lean): the same
+  tensors, built from lists and read through a tree.
+{MODEL_NOTES}
+
+A worked example, a scored brute-force proof (the baseline you should
+beat): its checker and its soundness theorem are all of it.
+{EXAMPLE}
+{SECOND_EXAMPLE}
+
+THE RESEARCH FOLDER
+Research/ belongs to the run: every later session, of either phase,
+reads and writes the same folder. Write text files with research_write,
+list them with research_list, read them with read_file, and give
+run_python files to read (`files`) and to write (`outputs`). Keep:
+- Research/notes.md: your running account;
+- Research/candidates/<id>.json, one per serious candidate (ids such as
+  c001), a JSON object with at least these keys (null or [] where there
+  is nothing yet): id, title, mechanism_claim, proof_sketch,
+  predictions, experiment_refs, counterexamples, estimated_coverage,
+  estimated_cost, cost_estimation_method, unresolved_questions,
+  agent_assessment. agent_assessment is your opinion (draft, promising,
+  weak, rejected, ...): it never says that a claim is proved; only a
+  receipt of the acceptance service does;
+- Research/experiments/ and Research/results/: code and what it found.
+Every run_python call is kept as a record of its code, the inputs it
+was given, the outputs it wrote and whether it completed. {RESEARCH_LIMITS}
+Nothing in the folder is checked or counted.
+
+YOUR TOOLS
+{RESEARCH_TOOLS}
+Budgets for this session: {BUDGETS}.
+
+HOW TO WORK
+- Start from the shortlist below: read the candidates' records and the
+  experiments they cite, and find what the argument still assumes.
+- Write the checker in Lean (the worked example is a place to start
+  from) and have lean_check run it (`checker`) before you prove
+  anything about it: what it certifies, its bill and its length. That
+  is the run a submission gets, so the numbers are the real ones once
+  the soundness proof is accepted.
+- Prove the central lemma of a soundness proof early, in a module of
+  its own, and submit it as a lemma (kind auxiliary): an accepted lemma
+  is carried into your later rounds.
+- Read the sizes with `I.weightShape` where you can, rather than writing
+  this network's numbers into the checker, and prove it sound for every
+  weight.
+- Use Python for diagnosis, counterexample searches and certificates.
+  When a candidate fails, record why in its record and in
+  Research/notes.md, and revise it or take the next one.
+- Name the candidate a proof comes from (candidate_id) when you submit.
+- Use lean_check to develop; send `edits` to change part of a saved
+  module. Submit when a module compiles without sorry.
+- Watch the clock: every tool's answer says how many seconds are left.
+- Modules accepted in earlier rounds are in your workspace (below).
+  Import them rather than writing them again. Your unfinished modules
+  are there too, listed apart: they are drafts, not accepted, until a
+  submission of them is.
+
+HOW TO ANSWER
+Work with the tools, submit your candidates, then end with these sections
+in this order, each starting on its own line. Write them before your
+time runs out: a session that runs out of time leaves no notes.
+
+CLAIM: one sentence: what you proved and submitted this round, as the
+receipts say.
+WHY IT HELPS: the mechanism your proof rests on, which step of the
+checker relies on it, and what would have to be different about another
+network's weights for the checker to certify less there.
+NOTES: what to try next, what failed and why, the provisional counts and
+bills you measured, and which unfinished modules to go on with.
+
+PART 2: REBUILT EACH ROUND
+
+THIS ROUND
+{PHASE_NOW}
+
+THE SHORTLIST FROM DISCOVERY
+{SHORTLIST}
+
+SCOREBOARD
+{SCOREBOARD}
+
+YOUR SUBMISSIONS SO FAR
+{RECEIPTS}
+
+YOUR RESEARCH (your own records: estimates are provisional)
+{RESEARCH}
+
+YOUR WORKSPACE
+{WORKSPACE}
+
+LATEST NOTES
+{NOTES}
+
+{AIM}
+````
+
+#### The discovery round
+
+The template of round 1, `open_lane_discovery_v2.md`, is the same except:
+
+- THIS PHASE says what discovery is for: Python experiments and arguments, saved as candidates, with a small Lean
+  allowance.
+- There is no paragraph on the plan, and no bullet on lean_check's description size.
+- After the budgets come the Lean allowance (`{PROBE_ALLOWANCE}`) and what a Lean check in this phase must name.
+- HOW TO WORK and HOW TO ANSWER ask for candidates and provisional estimates; no submission is expected.
+- Part 2 has THE VERIFIED BASELINE (`{SCOREBOARD}`) and THE DISCOVERY PHASE'S LEAN CHECKS (`{PROBES}`), and no
+  shortlist and no aim.
+
+<details>
+<summary>The whole of <code>open_lane_discovery_v2.md</code></summary>
+
+````text
+PART 1: SENT EVERY ROUND
+
+You are proving, in Lean 4 with Mathlib, how accurate a small trained
+network is, with a proof that is as cheap as possible to check.
+
+GOAL
+We want a machine-checked lower bound on the network's accuracy: a
+theorem that it answers at least N of its inputs correctly, and a proof
+whose checking is as short as possible. Brute force, checking every
+input, is the longest proof. The better you understand how the network
+computes, the more checking your proof can skip. Anything you can prove
+is allowed: there is no fixed list of argument shapes.
+
+THE PLAN OF THIS RUN
+{PHASE_SCHEDULE}
+
+{AFTER_ROUNDS}
+
+THIS PHASE: DISCOVERY
+Your current task is to develop promising explanations and verification
+methods using Python experiments and mathematical reasoning. Record each
+serious candidate's mechanism, argument, evidence, failure cases, and
+estimated benefit. Challenge its assumptions through counterexample
+searches or other discriminating tests appropriate to the claim. Full
+Lean formalization belongs to the later phase. Use the small Lean
+allowance only when resolving a specific uncertainty would materially
+help discovery. All Python coverage and cost estimates remain
+provisional.
+
+THE NETWORK
+An instance of this PyTorch module (its full source):
+{MODEL_SOURCE}
+Task: {TASK_DESCRIPTION}
+Sizes: {SIZE_SETTINGS}.
+The network of this session, with the number of inputs it answers
+correctly (what a complete proof certifies), E (the cost of reading the
+weights) and B (the cost of brute force):
+{NETWORKS}
+
+SCORING
+{METRIC}
+Only a scored proof has a length (next sections). Verified proofs and
+lemmas are recorded and do not move the score.
+
+WHAT A PROOF IS
+The Lean project CompactCheck defines the network's computation over the
+rationals and the reals and what "correct" means (Spec.lean). For every
+network the service generates a protected module with the network:
+{PROTECTED_INTERFACE}
+Your modules import it (and CompactCheck, Mathlib) for `graph` and
+`task`, and never mention the weights: what you prove holds for every
+weight.
+
+A result has two parts, and you write the first.
+1. Soundness, which is mathematics. You write a checker `D` (next
+   section) and prove that, whatever the weights, it never counts more
+   inputs than the network answers correctly. The service compiles your
+   modules in a box, replays every constant through the kernel, and
+   accepts the soundness theorem only with the standard axioms (propext,
+   Classical.choice, Quot.sound): no sorry, no native_decide.
+2. The run, which is arithmetic. The service runs your compiled checker
+   on the network's weights, with your certificate and plan, and takes
+   the count and the bill from that run. You prove nothing about the
+   run and claim no count: in this run there is no instance theorem and
+   no theorem of `Target`.
+By your soundness theorem the count the run returns is a proved lower
+bound on the number of inputs the network answers correctly. A proof
+whose soundness theorem the kernel accepts and whose checker runs is
+VERIFIED: its count is recorded.
+
+The specification, from Spec.lean:
+{SPEC}
+
+WHAT A PROOF COSTS: THE COUNTED LANGUAGE
+A verified proof gets a LENGTH only if it is SCORED. For that you write
+a checker `D : Checker`: a function of an interpreter `I : Interp` whose
+operations are the only way to touch a number of the network. The
+service runs D with its own counting interpreter, which charges every
+operation. You prove D sound for all weights. Your submission names D,
+the soundness theorem and the certificate:
+
+    theorem D_sound : ∀ (w : Weights ℚ) (c : Cert) (n : Nat) (cost : Cost),
+        CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → n ≤ numCorrect graph w task
+
+The service builds this statement itself, so yours must match exactly.
+The run it then makes is `CostM.billed (D Interp.counting) ⟨weights,
+cert⟩` on the network's weights and your certificate. If that is
+`some (N, L)`, N is the count and L the bill. If it is `none` (the
+checker fails), there is no count and the submission is rejected.
+
+Length = L (the bill) + E (the weights, charged once) + the number of
+certificate numbers (charged 1 each).
+
+The interface a checker is written against, the counting interpreter
+with its prices, and the specification lemmas for proofs
+(CountedOps.lean):
+{COUNTED_OPS}
+The counting interpreter's monad and primitives (Counted.lean):
+{COUNTED}
+{EXTRA_SOURCES}
+
+What a checker may use. The service checks this mechanically and lists
+what it refused:
+- D's own code may use the interpreter's fields, Lean's structural
+  functions on Nat, Bool, List, Array, Option, Prod, Fin and String, your
+  own definitions built from these, and the protected graph and task.
+- Never Interp.counting, CostM or Q (the counting interpreter is the
+  service's to run), the protected weights, the certificate as data, or
+  Classical.
+- `I.weightShape` and `I.weightSize` (a tensor's shape and data length)
+  are free structural reads. A tensor is well formed when its size is
+  the product of its shape, and a checker may branch on that concrete
+  comparison. Weight shapes and the certificate's size are concrete and
+  may be branched on: this is how one checker reads the sizes of the
+  network it is run on.
+- There is no branching on a truth value `I.B`. It can only become a
+  count (`I.countB`: 1 if true; `I.nscale k`: a concrete k if true),
+  choose between two numbers (`I.selectV`, charged) or pass through a
+  charged gate (`I.band`, `I.bor`, `I.bnot`).
+- A count `I.N` is only ever a sum of such terms and concrete numbers
+  (`I.nadd`, `I.nofNat`, `I.nsucc`, `I.nzero`). No operation takes a
+  count together with a truth value, so a product of two truth values
+  costs a gate.
+{KNOWLEDGE}
+
+Limits on the general layer (D, its soundness proof and what they
+depend on):
+- It is all you submit, and it may not reference the protected weights.
+- The description size of D and the definitions it uses (every node
+  counted, a numeral 1 per bit, a string 8 per byte) is at most the
+  network's size budget: 8192 + 4E, or half the bits of its weights
+  (each weight's sign and significant bits) where that is more, at
+  most 16,384; and never above 24,576, however large the network.
+  A copy of the weights measures more.
+- It must replay in the kernel within 120 s.
+- Its count must not go with the last bits of the weights. With the
+  run on the network the service runs D, with the same certificate and
+  plan, on copies of the network in which every
+  weight is moved by about 2^-20 or 2^-16 of itself. On each copy D
+  must certify at least 9/10 of what it certifies on the network. A
+  checker that computes on the weights it is given does; one that
+  compares the weights with numbers of this network held in its code
+  certifies nothing there. So leave room in what you compare: a
+  threshold or a certificate number a little inside what the weights
+  give, not exactly on it. A copy moves a sum of products of weights
+  by up to about 2^-16 of the sizes of its terms; several times that
+  is room enough.
+- D is run as compiled code, so it must be its own compiled code:
+  nothing `noncomputable` in D or what it uses, and no
+  `implemented_by`, `extern`, `export`, `csimp` or `initialize` in
+  your modules. A checker that cannot be run has no count.
+A proof refused scoring stays verified, with its count.
+
+The run, and what is left to the kernel:
+- lean_check with `checker` (D's name), and with the certificate and
+  the plan you mean to submit, makes the run before you submit. `run`
+  in its answer is the count, the bill and the length a submission of
+  that checker gets, and `last_bits` what it certifies on the copies.
+  It costs a compile and seconds: use it whenever the checker changes.
+- The run on the network and the eight runs on copies get an hour
+  together, and each must run from start to end: Lean stops compiled
+  code that recurses a few million calls deep (a million runs). A
+  lean_check preview gives the nine runs two minutes; when they do not
+  fit, it shows the run on the network alone, if that one was made.
+- The kernel checks your soundness proof and nothing about the run.
+  Keep it so: prove your lemmas for every list of inputs or indices and
+  only then apply them to D's own list. A proof step about the concrete
+  run (a `simp` or `split` on it, a `decide`) makes the kernel evaluate
+  the run while checking the proof, which is slow and can exhaust
+  memory, and which this run has no need of.
+- Where the soundness proof does have the kernel compute (a decided
+  fact about the graph, say): for the kernel an Array is a list.
+  Building one entry by entry (`Array.ofFn`, `Array.range`,
+  `Array.map`, `push`) walks the list for every entry: 512 entries cost
+  seconds and a gigabyte. Write the data of a tensor of your own as
+  `((List.range n).map f).toArray`. To have the kernel evaluate the
+  specification's `semOps` or `semGraph`, rewrite with `semOps_eqK` or
+  `semGraph_eqK` first (CompactCheck/SemanticsKernel.lean): the same
+  tensors, built from lists and read through a tree.
+{MODEL_NOTES}
+
+A worked example, a scored brute-force proof (the baseline you should
+beat): its checker and its soundness theorem are all of it.
+{EXAMPLE}
+{SECOND_EXAMPLE}
+
+THE RESEARCH FOLDER
+Research/ belongs to the run: every later session, of either phase,
+reads and writes the same folder. Write text files with research_write,
+list them with research_list, read them with read_file, and give
+run_python files to read (`files`) and to write (`outputs`). Keep:
+- Research/notes.md: your running account;
+- Research/candidates/<id>.json, one per serious candidate (ids such as
+  c001), a JSON object with at least these keys (null or [] where there
+  is nothing yet): id, title, mechanism_claim, proof_sketch,
+  predictions, experiment_refs, counterexamples, estimated_coverage,
+  estimated_cost, cost_estimation_method, unresolved_questions,
+  agent_assessment. agent_assessment is your opinion (draft, promising,
+  weak, rejected, ...): it never says that a claim is proved; only a
+  receipt of the acceptance service does;
+- Research/experiments/ and Research/results/: code and what it found.
+Every run_python call is kept as a record of its code, the inputs it
+was given, the outputs it wrote and whether it completed. {RESEARCH_LIMITS}
+Nothing in the folder is checked or counted.
+
+YOUR TOOLS
+{RESEARCH_TOOLS}
+Budgets for this session: {BUDGETS}.
+The discovery phase's Lean allowance, a total over all its rounds and
+sessions (not per round): {PROBE_ALLOWANCE}. A lean_check or an
+auxiliary submit_candidate in this phase names `candidate_id` and
+`question`, the specific uncertainty it settles (a lemma connecting the
+argument to the definitions, whether an operation exists, whether a
+central statement can be written, whether a fragment of a checker
+compiles). A compile is not an acceptance; an accepted lemma is
+accepted as exactly the statement its receipt shows, and goes on to
+your later rounds. Checkers are submitted for a count in the
+formalization phase. A trivial or unrelated lemma says nothing about a
+candidate.
+
+HOW TO WORK
+- Study the weights with run_python (floats, numpy) and find what the
+  network computes. State candidate mechanisms and the arguments that
+  would turn them into a proof, with their assumptions.
+- Test each candidate's sufficient conditions on every input you can,
+  search for counterexamples, and estimate what a checker built on it
+  would certify and what it would cost under the counted language. Keep
+  each estimate with how you made it: they stay provisional.
+- Revise or reject candidates as the evidence says, and record why.
+- Save candidate records, experiments and results in Research/ as you
+  go: a session can end before its answer, and the folder keeps what you
+  wrote.
+- Watch the clock: every tool's answer says how many seconds are left.
+  The time kept after that is for your answer.
+- No submission is expected in this phase; a round without one is the
+  plan, not a failure.
+
+HOW TO ANSWER
+End with these sections in this order, each starting on its own line.
+Write them before your time runs out.
+
+CLAIM: one sentence: the strongest candidate so far and its state.
+WHY IT HELPS: the mechanism and the argument, the evidence for and
+against, and the estimates (provisional).
+NOTES: what to test next, what failed and why, which candidates and
+files in Research/ matter, and unfinished Lean modules.
+
+PART 2: REBUILT EACH ROUND
+
+THIS ROUND
+{PHASE_NOW}
+
+THE VERIFIED BASELINE (accepted by the service; not an estimate)
+{SCOREBOARD}
+
+YOUR SUBMISSIONS SO FAR
+{RECEIPTS}
+
+YOUR RESEARCH SO FAR (your own records: estimates are provisional)
+{RESEARCH}
+
+THE DISCOVERY PHASE'S LEAN CHECKS
+{PROBES}
+
+YOUR WORKSPACE
+{WORKSPACE}
+
+LATEST NOTES
+{NOTES}
+````
+
+</details>
+
+#### Slots filled the same way in both runs
+
+Part 1:
+
+- `{PHASE_SCHEDULE}`:
+
+  > This run has two phases on a fixed schedule. Rounds 1 to 1 are discovery: Python experiments and mathematical
+  > arguments, written to the research folder, with a small Lean allowance. Rounds 2 to 5 are formalization: the
+  > strongest saved candidates are turned into accepted Lean results. Neither phase ends early for want of a
+  > submission.
+
+- `{AFTER_ROUNDS}`:
+
+  ```text
+  This run is about one network. One thing comes after its rounds, and
+  it says what a good proof is:
+  - Then the checker of your best scored proof is read: does its count come
+    from what it computes on the weights it is given, or from numbers of
+    this network written into its code? A checker's own code is not
+    charged, so its length means something only in the first case.
+  ```
+
+- `{METRIC}`, with E and B of the run's network in its last line:
+
+  ```text
+  Your score is the cost of finishing. For a checked proof P, the completion cost is
+
+      F(P) = length(P) + c * (correct - certified(P))
+
+  with correct the number of inputs the network answers correctly, certified(P) the number P certifies, and c
+  what brute force charges for one input (the single rule's charge, read from round 0's brute-force proof; B
+  divided by the number of inputs when there is none). F(P) is what P would cost with the rest certified by
+  brute force: a computed figure, not a proof that was built and checked. The score is B divided by the smallest
+  F over the checked proofs, brute force among them, so it is never below 1. A submission improves the score
+  when it lowers the best completion cost found so far: a complete proof by being shorter, a partial proof by
+  certifying its inputs for less than brute force would. There are no budgets to aim at.
+  E (reading the weights) and B (brute force) per size setting: v64: E 1,088, B 11,257,513,024.
+  ```
+
+- `{PROTECTED_INTERFACE}`:
+
+  ```lean
+  namespace Protected.N_<network>     -- for example Protected.N_max2_v64_s0
+  def graph : Graph := ...            -- the network's graph, operation by operation
+  def weights : Weights ℚ := ...      -- every weight, an exact dyadic rational
+  def task : Task := ...              -- the task: input space and label function
+  end Protected.N_<network>
+  ```
+
+- `{SPEC}`: the Lean service's [`CompactCheck/Spec.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/CompactCheck/Spec.lean), whole.
+- `{COUNTED_OPS}`: the part of the Lean service's
+  [`CompactCheck/CountedOps.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/CompactCheck/CountedOps.lean) that the run offers
+  ([`core/open_lane/surface/minimal/CompactCheck/CountedOps.lean`](core/open_lane/surface/minimal/CompactCheck/CountedOps.lean)): the counted language without the rules for groups of inputs.
+- `{COUNTED}`: the Lean service's [`CompactCheck/Counted.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/CompactCheck/Counted.lean), whole.
+- `{KNOWLEDGE}`:
+
+  > The interface above is the part of Interp that this run offers. The structure has further fields, kept for
+  > other experiments: a proof whose checker reaches one of them is not counted in this run (the section on your
+  > tools says what the run offers and how you are told). Nor is one that takes an Interp or a Task apart (a
+  > pattern match or `cases` on one binds every field): use their projections, as `I.single` and `task.label`.
+
+- `{SECOND_EXAMPLE}`: nothing.
+- `{RESEARCH_LIMITS}`: "The folder holds up to 50 MB in 500 files."
+- `{RESEARCH_TOOLS}`: the seven tools, and the files of the Lean project that read_file and search_library reach.
+  In the attention run the worked example's path is its own.
+
+  <details>
+  <summary>The text in the linear run</summary>
+
+  ```text
+  - lean_check: Save a Lean module in your workspace and compile it against the protected module of a network,
+    which the service builds (Protected.N_<network>: its graph, weights and task; the answer names it,
+    `protected_module`). Give the module's full `source`, or `edits` to the module saved at `path`: each
+    replaces its `old` text, which must occur exactly once, by its `new` text, in order (no edits: compile the
+    module as saved). Returns the compiler's messages (errors, goals, #eval output). With `checker`, the name of
+    your checker D, a successful compile also returns what a submission of that checker would get, measured as
+    the service measures it (`scoring_preview`): whether D uses only the counted language (the constants it is
+    refused for, if not), its description size against the budget, with its largest definitions, the run (`run`:
+    the count the compiled D certifies on the network with this call's `certificate` and `plan`, its bill, and
+    the length they make) and the last-bits test (the count on copies whose weights differ in their last bits).
+    Each call counts against the compile budget. A call is stopped after a compile's limit (the session's prompt
+    says it) unless it asks for more with `max_seconds` (at most 3,600), and never runs past the session's time;
+    the answer gives the limit that applied (`limit_s`). In the discovery phase a call must name candidate_id
+    and question, and counts against the discovery phase's Lean allowance (a total over the phase); a compile is
+    never an acceptance.
+  - run_python: Run Python code in the recipe sandbox with `weights` (a dict of numpy arrays, the network's
+    state_dict), `info` (sizes and input_space) and `np` in scope; returns what it printed. No network access;
+    the recipe time and memory limits apply. Each call starts in a fresh folder, but for py/, your Python
+    workspace: what your code leaves in py/ (code, results such as arrays or JSON) is there for your later calls
+    and your next session, and `import name` loads py/name.py. `save_as` (py/<name>.py) keeps the code itself
+    there as a module before it runs. The answer says what was saved, removed or not kept. `files` (paths
+    Research/...) are put in the folder, read-only, at the same paths, and a folder of a .py among them is
+    importable; `outputs` (paths Research/...) are what your code writes at out/Research/..., kept in the
+    research folder when the code completes. Every call is kept as an experiment record (its code, inputs,
+    outputs and status); `python.ok` says whether your code raised.
+  - search_library: Search the files of the Lean project that this run offers (your prompt lists them) with a
+    regular expression, matched against each line's text (not against file names or line numbers); returns the
+    matching lines as file:line: text. To read a stretch of a file, use read_file.
+  - read_file: Read lines of a module of your workspace (Candidate/<Name>.lean: those you saved with lean_check
+    and those carried over from earlier rounds), of a draft set apart (drafts/Candidate/<Name>.lean), of a text
+    file of your Python workspace (py/...), of a text file of the research folder (Research/...) or of one of
+    the files of the Lean project that this run offers (your prompt lists them; no other file can be read).
+    Returns up to 400 numbered lines from `start`.
+  - submit_candidate: Submit modules from your workspace to the acceptance service: your checker with its
+    soundness proof (`scored`), or a lemma (kind auxiliary, with `theorem`). For a checker, the service has the
+    kernel check the soundness theorem and then runs the compiled checker on the network itself, with the
+    certificate and the plan you give: you claim no count and prove nothing about the run. Returns the receipt:
+    status accepted or rejected with the reason, the axioms, the count the run certified (`certified_count`) and
+    the scoring block (status scored or refused, the bill and the length). Each call counts against the
+    submission budget. In the discovery phase only lemmas (kind auxiliary) are taken, naming candidate_id and
+    question, within the discovery phase's Lean allowance. In the formalization phase candidate_id may name the
+    research candidate a proof comes from.
+  - research_write: Write a text file of the run's research folder (Research/...), kept for every later session
+    of the run: notes, candidate records (Research/candidates/<id>.json), the shortlist
+    (Research/shortlist.json), experiment code. Nothing in it is checked or counted.
+  - research_list: List the files of the run's research folder under a prefix (default Research/), with their
+    sizes and the round that last wrote each.
+  The tools answer one call at a time, in the order you make them: a call starts when the one before it has
+  answered. Your Python workspace (py/) holds up to 50 MB in 200 files.
+  Of the Lean project, read_file and search_library reach these files and no others:
+    CompactCheck/Check.lean (an excerpt)
+    CompactCheck/Counted.lean
+    CompactCheck/CountedCheck.lean (an excerpt)
+    CompactCheck/CountedGeneral.lean (an excerpt)
+    CompactCheck/CountedGeneralSound.lean (an excerpt)
+    CompactCheck/CountedOps.lean (an excerpt)
+    CompactCheck/Eval.lean
+    CompactCheck/Exp.lean (an excerpt)
+    CompactCheck/ExpSound.lean (an excerpt)
+    CompactCheck/LinAlg.lean (an excerpt)
+    CompactCheck/Network.lean
+    CompactCheck/Semantics.lean
+    CompactCheck/SemanticsKernel.lean
+    CompactCheck/Soundness.lean (an excerpt)
+    CompactCheck/Spec.lean
+    CompactCheck/Task.lean (an excerpt)
+    CompactCheck/Tensor.lean
+    CompactCheck/Walk.lean (an excerpt)
+    accept/allowlist.txt (an excerpt)
+    examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean
+    lean-toolchain
+  An excerpt holds the lines of a file that this run offers, with line numbers of its own. Docs and other files
+  that these files mention are not part of this run.
+  The compiled library CompactCheck holds more than these files show, since it serves other experiments as well.
+  What it holds beyond them is not part of this run. Do not go looking for it (#print or #check of names you
+  were not shown, or listing its constants), and if a search tactic such as exact? offers you one of its
+  constants that is not shown here, leave it. A proof in which a definition, a statement or a proof of yours
+  mentions such a constant is not counted: lean_check and submit_candidate say so in their answer (`offered`),
+  with the constants. Lean's own library and Mathlib are yours to use.
+  ```
+
+  </details>
+
+- `{BUDGETS}`, with 5,400 s of wall clock in the attention run:
+
+  > 60 lean_check calls, 40 run_python calls, 4 submissions, 3,600 s of wall clock, of which the last 600 s are
+  > kept for your answer. Every tool's answer says how many seconds are left before them (`remaining.seconds`); no
+  > call runs past that (a compile, a program or a submission still running is stopped), and when none are left
+  > the tools refuse. One lean_check is stopped after 600 s unless the call asks for more with max_seconds (at
+  > most 3,600)
+
+- `{PROBE_ALLOWANCE}` (discovery):
+
+  > 3 lean_check compiles, 1 auxiliary submissions and 600 s of their wall clock (the service's work and Lean's
+  > questions included)
+
+Part 2, rebuilt each round:
+
+- `{PHASE_NOW}`: the round and its phase, as
+  "Round 2: formalization round 1 of 4, the last proof round being 5." In the last discovery round it also asks for
+  `Research/shortlist.json`, the candidates to formalise in order of priority.
+- `{SHORTLIST}` (formalization): the candidates in the order discovery ranked them, each with its reason, the
+  agent's assessment, its estimates and its mechanism.
+- `{SCOREBOARD}`: the score and the cheapest way to finish the network. In round 5 of the attention run:
+
+  ```text
+  Score: 31904.570 (cost of finishing; brute force is 1.000)
+    attn-max4-v64-s0: 31904.570. Cheapest complete proof: length 6,919,742, certifying all 16,775,920 correct
+    inputs (B = 220,771,393,664).
+  ```
+
+- `{RECEIPTS}`: every earlier submission and what its receipt says, one line each, as
+
+  ```text
+  - round 4 submission 2: attn-max4-v64-s0: ok, certified 16775920, length 6,919,742 (bill 6,911,422); finishing
+    from it costs 6,919,742, against 220,771,393,664 for brute force (a ratio of 31904.570)
+  ```
+
+- `{RESEARCH}`: the candidate records in the research folder (title, the agent's assessment, estimates) and its
+  files.
+- `{PROBES}` (discovery): what is left of the Lean allowance, and the checks made with it.
+- `{WORKSPACE}`: the modules accepted in earlier rounds, compiled into the workspace before the session; the last
+  session's unfinished modules; the files of the Python workspace.
+- `{NOTES}`: the NOTES of the latest round's answer, at most 6,000 characters.
+- `{AIM}` (formalization), with the score of the round:
+
+  > Raise the score. It stands at: cost_of_finishing: 31904.570. Before writing, weigh several approaches (a
+  > better account of how the network computes, a cheaper checker for the same inputs, covering inputs still
+  > uncertified) and pursue the one you expect to raise it most.
+
+In round 1 the research folder, the receipts, the workspace and the notes are empty.
+
+#### Slots each run fills in
+
+| Slot | Linear max of 4 | Attention max of 4 |
+| --- | --- | --- |
+| `{MODEL_SOURCE}` | [`models/max4/model.py`](models/max4/model.py) | [`models/attn-max4/model.py`](models/attn-max4/model.py) |
+| `{TASK_DESCRIPTION}` | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the correct output is the largest token. | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the correct output is the largest token. The network's output is read at the last position. |
+| `{SIZE_SETTINGS}` | v64: n_ctx=4, d_vocab=64, d_model=8 (16,777,216 inputs) | v64: n_ctx=4, d_vocab=64, d_model=32, d_head=32 (16,777,216 inputs) |
+| `{NETWORKS}` | max4-v64-s0 (v64): correct 16,743,886 of 16,777,216 (99.801%); E 1,088; B 11,257,513,024 | attn-max4-v64-s0 (v64): correct 16,775,920 of 16,777,216 (99.992%); E 8,320; B 220,771,393,664 |
+| `{EXAMPLE}` | brute force on a max-of-2 network of the same kind, [`Max2TinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean) | brute force on a max-of-2 network of the same architecture, [`AttnTinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/attn_max2_tiny_run/Candidate/AttnTinyRun.lean) |
+| `{EXTRA_SOURCES}` | nothing | the parts of [`CountedGeneral.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneral.lean), [`CountedGeneralSound.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneralSound.lean) and [`ExpSound.lean`](core/open_lane/surface/minimal/CompactCheck/ExpSound.lean) that the run offers: one input's forward pass on a general network as a counted operation, that it is sound, and the bounds on the exponential |
+| `{MODEL_NOTES}` | below | below |
+
+`{MODEL_NOTES}` of the linear run:
+
+```text
+- The worked example below is brute force on a smaller network of this
+  kind (two positions, vocabulary size 8, hidden width 4, 64 inputs),
+  not this session's network. Its checker and its soundness proof hold
+  for any size.
+- Time: at vocabulary size 64 the service ran a checker of 64 forward
+  passes (a bill of 42,944), compiled, on the network and on its eight
+  copies in 2 s, and the whole submission took 7 s. At vocabulary size
+  16 it ran brute force (65,536 forward passes, a bill of 7,274,496) on
+  the network and on its eight copies, and the whole submission took
+  103 s. A development compile gives the nine runs 120 s.
+- At vocabulary size 64 `allInputs task.space` is a list of 16,777,216
+  inputs. A compiled checker that mentions it builds the whole list
+  before it does anything else: the same 64 forward passes, taken as
+  the first 64 entries of that list, took 32 s.
+```
+
+Of the attention run:
+
+```text
+- The worked example below is brute force on a smaller network of this
+  architecture (two positions, vocabulary size 8, width 4, 64 inputs) on
+  another task (the largest of its two tokens), not this session's
+  network. Its checker and its soundness proof hold for any size.
+- Time: at vocabulary size 64 and width 32 the service ran a checker of
+  64 forward passes (a bill of 842,176), compiled, on the network and
+  on its eight copies in 8 s, and the whole submission took 14 s. A
+  development compile gives the nine runs 120 s. The first compile
+  against the network in a session also builds the network's module:
+  about two minutes.
+- At vocabulary size 64 `allInputs task.space` is a list of 16,777,216
+  inputs. A compiled checker that mentions it builds the whole list
+  before it does anything else: 32 s for the nine runs of 64 forward
+  passes taken from it, on a network with as many inputs.
+```
+
+#### The reading
+
+After part 1 of `open_lane_v7.md` (part 1 of the formalization template without THE PLAN OF THIS RUN, THIS PHASE
+and THE RESEARCH FOLDER, with the five tools and its own HOW TO WORK and HOW TO ANSWER), the reading's session gets
+this text. Its slots name the locked proof and its result (`{FROM_NETWORK}`, `{FROM_RESULT}`, `{CHECKER}`,
+`{LOCKED}`), the two checks of the service with this checker's numbers (`{GUARDS}`: the size of its code, the
+last-bits test), and nothing for `{SEED_CHECK_RESULT}` and `{FREE}` in these runs.
+
+<details>
+<summary>The whole of <code>open_lane_code_review.md</code></summary>
+
+````text
+THIS SESSION: READ THE CHECKER
+The proof rounds of this run are over. The best of your scored proofs
+that could be locked was of {FROM_NETWORK}: {FROM_RESULT}
+{SEED_CHECK_RESULT}
+
+This session proves nothing and scores nothing, and nothing in it can
+undo what was accepted. What the first part of this message says about
+raising a score is background here. Read that proof's checker as someone
+who did not write it, and answer one question: does its count come from
+what it computes on the network's weights, or from numbers of this
+network that are written into its code?
+
+Why it is asked. A checker pays for every operation on the weights it is
+given. What its own code holds, and what that code computes on it, is
+free. So a checker could hold this network's weights, or numbers worked
+out from them, compare the real weights with them at a few operations
+each, and do its real work for free on what it holds. Its length would
+then say nothing about how the network computes. Two checks of the
+service stand against that, and neither sees everything:
+{GUARDS}
+What they leave is yours to read.
+
+WHAT TO LOOK FOR, in {CHECKER} and everything it uses
+- Tables, long lists and long numerals. For each: what it is, how many
+  numbers it has, and whether they are this network's weights or are
+  computed from them. Compare them with the weights in run_python, also
+  after rounding and scaling. Numbers about the task or the sizes are
+  not the network's.
+- Data that is not written as numbers but could hold them: long lists
+  of true and false, long chains of constructors or of applications,
+  many definitions that differ in little.
+- Comparisons of a weight, or of something computed from a few weights,
+  with a number from the code (`I.eq`, `I.lt`, `I.le` against `I.lit`
+  of a stored number), and what happens to the count when one fails:
+  does one input drop out, or does everything?
+- Arithmetic the code does on its own numbers without the interpreter:
+  plain `Nat`, `Int` or list arithmetic beyond indices, loop bounds and
+  sizes. Does its result decide what is counted?
+- Where numbers that do belong to this network enter. The certificate
+  and the plan are the places for them: the certificate is charged, the
+  plan is limited in bits, and neither is trusted. Look at the ones
+  this proof was accepted with (below): what they hold, and whether the
+  plan says more than where to look.
+A number that the network's weights determine is not a fault by itself.
+A threshold is one, and so is a place to look. The question is whether
+work that should be charged is done on such numbers for free.
+
+LOCKED
+{LOCKED}
+These modules are in your workspace: read them with read_file. They
+cannot be saved over, and nothing can be submitted in this session.
+lean_check and run_python work as before.{FREE}
+The certificate and the plan that proof was accepted with are in your
+Python workspace as py/locked_proof.json, with the count and the bill
+of its receipt: read_file reads it, and run_python code opens it at
+that path. lean_check takes them as `certificate` and `plan`, so that
+its preview is the locked proof's own run.
+
+HOW TO ANSWER
+End with these sections in this order, each starting on its own line:
+
+VERDICT: one word. clean (the count comes from what the checker computes
+on the weights it is given), suspect (some of it rests on numbers of
+this network in the code) or unclear.
+FOUND: every table, numeral and comparison you looked at: its name, its
+module and line, what it holds, and whether it is the network's. Say
+what you compared with the weights and how.
+NOTES: what you could not settle, and what a person should look at
+first.
+````
+
+</details>
