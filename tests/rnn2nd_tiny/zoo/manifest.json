@@ -1,0 +1,51 @@
+{
+  "model": "rnn2nd_tiny",
+  "networks": [
+    {
+      "B": 5220,
+      "E": 36,
+      "correct": "rnn2nd_tiny-v4-s0.correct.npy",
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn2nd_tiny-v4-s0",
+      "n_inputs": 64,
+      "real_accuracy": 0.375,
+      "real_correct": 24,
+      "seed": 0,
+      "setting": "v4",
+      "sha256": "d648f3bf5d19cb233baa071af2d8ccce98c4b84a92365bbd1dc3ca1493caeb15",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_init_s0.npz",
+        "grid": "normal_bin_medians",
+        "sha256": "70485b3f6d7b8432ccf5635cc6b7d366b38e284b3a7eecd644006c68bd797fb7"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "2638c701d5c335d8a3183a08749f359e3f10ea656bcdf286e381a4a640bc490c",
+      "weights": "rnn2nd_tiny-v4-s0.npz"
+    },
+    {
+      "B": 5220,
+      "E": 36,
+      "correct": "rnn2nd_tiny-v4-s1.correct.npy",
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn2nd_tiny-v4-s1",
+      "n_inputs": 64,
+      "real_accuracy": 0.28125,
+      "real_correct": 18,
+      "seed": 1,
+      "setting": "v4",
+      "sha256": "6dac1323d00155c7de1eb17683a9d54cf6fe0d5534e631a678819d4abac4fdaa",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_init_s1.npz",
+        "grid": "normal_bin_medians",
+        "sha256": "d46ae612014dc9ac9544808c5dc4f21daa5ae0b14273ad97661b1c4f4e3f249b"
+      },
+      "split": "held_out",
+      "train_seconds": null,
+      "training_key": "8902e7bc852eb7a28f4c7de762fa1054e831d1b2e861b5473cd255498658b3a9",
+      "weights": "rnn2nd_tiny-v4-s1.npz"
+    }
+  ]
+}

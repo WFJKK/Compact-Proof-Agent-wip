@@ -45,7 +45,7 @@ MAX_RECIPE_PROCESSES = 2048  # a ceiling against a fork bomb; one recipe needs o
 # The memory limit is enforced on resident memory, from outside. The data-size
 # limit set inside is only a backstop, with headroom because importing torch
 # maps several hundred MB that it never touches.
-DATA_HEADROOM_MB = 1024
+DATA_HEADROOM_MB = 1024  # not a size: megabytes
 MAX_ERROR_CHARS = 2000
 ERROR_FILE_BYTES = 1 << 14
 STDERR_TAIL_BYTES = 1 << 13

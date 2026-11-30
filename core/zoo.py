@@ -102,6 +102,8 @@ def correct_mask(folder: ModelFolder, network_id: str, allow_held_out: bool = Fa
     entry = network_entry(folder, network_id)
     if entry["split"] == "held_out" and not allow_held_out:
         raise ZooError(f"{network_id} is held out")
+    if entry.get("correct") is None:  # a zoo may leave out a large mask (the manifest's count is still there)
+        raise ZooError(f"no correctness mask is stored for {network_id}")
     path = folder.zoo_dir() / entry["correct"]
     if path.suffix == ".npz":
         with np.load(path, allow_pickle=False) as z:

@@ -1,0 +1,120 @@
+{
+  "model": "rnn-2nd-argmax3",
+  "networks": [
+    {
+      "B": 86973088800,
+      "E": 1056,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-k1024-s0",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.9844818012788892,
+      "real_correct": 1057079285,
+      "seed": 0,
+      "setting": "k1024",
+      "sha256": "7f8b8104423432ed189e7301a819f71a8b404ab49e9f37ae2454e2ed89bd8138",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s0.npz",
+        "grid": "normal_bin_medians",
+        "sha256": "eb4a7bd3f58321f62d926d44e9e86b020afc5d1399b0f621d32ab2eae92f60a4"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "a30de1c97bdea541dba0907ac07ca1089fd0c4f18a59dc8fb224cb0da009b12c",
+      "weights": "rnn-2nd-argmax3-k1024-s0.npz"
+    },
+    {
+      "B": 86973088800,
+      "E": 1056,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-k1024-s1",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.892833593301475,
+      "real_correct": 958672771,
+      "seed": 1,
+      "setting": "k1024",
+      "sha256": "e95d8a2359a0c4bd9d1f0634844cea124b03d753518c34efae212c2ed04a0e20",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s1.npz",
+        "grid": "normal_bin_medians",
+        "sha256": "6a1ce6b15464c4fdb9dfcf9760359f0cd9c8639d61d6e909dc16d8aee23e7c0c"
+      },
+      "split": "held_out",
+      "train_seconds": null,
+      "training_key": "cc2e8f598a434a9585335ad3501385bdafac08474fe777ce8238b4c9a0a9dec5",
+      "weights": "rnn-2nd-argmax3-k1024-s1.npz"
+    },
+    {
+      "B": 86973088800,
+      "E": 1056,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-k1024-s2",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.7511583846062422,
+      "real_correct": 806550174,
+      "seed": 2,
+      "setting": "k1024",
+      "sha256": "d871d52ab0380d8b941d06ee82dff4262bf52ce09d46e80dea021997b878e048",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s2.npz",
+        "grid": "normal_bin_medians",
+        "sha256": "3d2abdd4950400d6425ce77fd6cf272e3bd3782ff5ad3e44eb5f06c28d9092c9"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "0edecafffd3aec9ad61a97e0325cd2c218623d3bb0eef3b614fffb0fb8712036",
+      "weights": "rnn-2nd-argmax3-k1024-s2.npz"
+    },
+    {
+      "B": 86973088800,
+      "E": 1056,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-k1024-s3",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.8364612003788352,
+      "real_correct": 898143375,
+      "seed": 3,
+      "setting": "k1024",
+      "sha256": "c5777d4c475d8b07b807e46e800ce6a1bee9ca3e9259ec1a48e303e66dbf29b3",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s3.npz",
+        "grid": "normal_bin_medians",
+        "sha256": "66ef3181172f122d46fbb72490d1a0a969eac6111288d8c14c47d86ccaaf65e1"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "7832719c8213189c574bdef74a796d1e44827ffce345e8f4df35cc94abb80da7",
+      "weights": "rnn-2nd-argmax3-k1024-s3.npz"
+    },
+    {
+      "B": 86973088800,
+      "E": 1056,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-k1024-s4",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.9448348162695765,
+      "real_correct": 1014508659,
+      "seed": 4,
+      "setting": "k1024",
+      "sha256": "e15c499b5b914947485d8e8d2ff52a232c68e4b1b41f0ae6793e92a930eeacc6",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s4.npz",
+        "grid": "normal_bin_medians",
+        "sha256": "08f97b75b9284de7fbf4cc995f8a086322e3d9d8872c0e8523fe7336c9fd31c7"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "c8505eb63739f58c79e6d9f6e234a00de592fb5fe935f5e9bb53df3383ac5e30",
+      "weights": "rnn-2nd-argmax3-k1024-s4.npz"
+    }
+  ]
+}

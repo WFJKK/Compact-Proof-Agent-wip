@@ -1,0 +1,30 @@
+# The second-largest of 3 numbers on the recurrent network of models/rnn-2nd-argmax3 (model.py and task.py,
+# copied), at 4 values per number: 64 inputs, small enough for Lean's kernel to run every forward pass. Its
+# networks are ARC's untrained ones: AlgZoo saves each seed's model before any training (the state dicts
+# 2nd_argmax_4_3_0_<seed>.pth; Mech-Interp-Agent-level1's rnn-e, models/rnn-e/zoo/rnn-e-s<seed>.npz at commit
+# 7cfcc6a), so the network says nothing about the trained ones. Used by the Lean open lane's brute-force example
+# for this architecture (examples/open_lane/rnn_tiny_run) and its tests. The zoo:
+# python3 models/rnn-2nd-argmax3/make_zoo.py --folder tests/rnn2nd_tiny
+size_settings:
+  v4:
+    n_ctx: 3
+    n_values: 4
+    d_hidden: 4
+seeds: [0, 1]
+split:
+  held_out_per_setting: 1
+  seed: 7
+  held_out_seeds:
+    v4: [1]
+training:
+  optimizer: AdamW
+  lr: 0.02
+  weight_decay: 0.001
+  batch_size: 1024
+  steps: 1048576
+zoo_path: zoo
+cost_model: cost-v4
+control_networks: []
+hygiene: []
+grid: normal_bin_medians
+source: "algzoo/2nd_argmax_{d_hidden}_{n_ctx}_init_s{seed}.npz"

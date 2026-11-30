@@ -186,7 +186,7 @@ SCORING_PREVIEW_NOTE_COMPILED = ("What a submission of this checker gets, measur
                                  "bits). Not a verdict: a submission also has the kernel check the soundness theorem and "
                                  "time it, and only then is the count a proved one.")
 PY_MODULE = re.compile(r"^py/[A-Za-z_][A-Za-z0-9_]*\.py$")  # run_python's save_as
-MIB = 1024 * 1024
+MIB = 1024 * 1024  # not a size: bytes in a mebibyte
 SUBMIT_TIMEOUT_S = 4 * 3600
 COMPILE_TIMEOUT_S = 3600  # the most one lean_check may be given (its max_seconds)
 COMPILE_SECONDS = 600  # one lean_check's limit unless the call asks for more (open_lane.compile_seconds)

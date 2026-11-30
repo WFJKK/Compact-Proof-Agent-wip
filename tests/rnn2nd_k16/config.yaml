@@ -1,0 +1,25 @@
+# The second-largest of 3 numbers on ARC's best network of models/rnn-2nd-argmax3 (seed 0; model.py and task.py
+# copied), at 16 values per number: 4,096 inputs, for tests (brute force in a second, by the Python checker and
+# by the Lean service). Not a model to run: at this size a copy of its 48 weights fits a checker's size budget.
+# The zoo: python3 models/rnn-2nd-argmax3/make_zoo.py --folder tests/rnn2nd_k16
+size_settings:
+  v16:
+    n_ctx: 3
+    n_values: 16
+    d_hidden: 4
+seeds: [0]
+split:
+  held_out_per_setting: 0
+  seed: 7
+training:
+  optimizer: AdamW
+  lr: 0.02
+  weight_decay: 0.001
+  batch_size: 1024
+  steps: 1048576
+zoo_path: zoo
+cost_model: cost-v4
+control_networks: []
+hygiene: []
+grid: normal_bin_medians
+source: "algzoo/2nd_argmax_{d_hidden}_{n_ctx}_s{seed}.npz"

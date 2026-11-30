@@ -1,0 +1,28 @@
+{
+  "model": "rnn2nd_k16",
+  "networks": [
+    {
+      "B": 331824,
+      "E": 48,
+      "correct": "rnn2nd_k16-v16-s0.correct.npy",
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn2nd_k16-v16-s0",
+      "n_inputs": 4096,
+      "real_accuracy": 0.883544921875,
+      "real_correct": 3619,
+      "seed": 0,
+      "setting": "v16",
+      "sha256": "b84aa1e29b41849d179f0c79d3059ddc4c1f6a7652b18497b7ec52661f75b9db",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s0.npz",
+        "grid": "normal_bin_medians",
+        "sha256": "eb4a7bd3f58321f62d926d44e9e86b020afc5d1399b0f621d32ab2eae92f60a4"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "9da96582e3a455c59be87b0334e69413cb0b36e4ac67d998daf2d85b7b8db366",
+      "weights": "rnn2nd_k16-v16-s0.npz"
+    }
+  ]
+}
