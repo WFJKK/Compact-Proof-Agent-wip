@@ -334,6 +334,131 @@ together through a gap, and the QK circuit is replaced by a low-rank approximati
 
 No proof better than the agent's is known for this network, so how far it is from the best is open.
 
+### Experiment 3: Recurrent (AlgZoo)
+
+#### Second-largest of 3
+
+##### Architecture and training
+
+- Sizes: 3 numbers per input, each one of 1,024 values, and 4 hidden units.
+- Weights: three matrices and no biases: an input matrix (4 × 1), a recurrent matrix (4 × 4) and a readout
+  (3 × 4), plus a table (1,024 × 1) that turns a token into its number. A ReLU RNN: the hidden state starts at 0;
+  at each step the new state is the ReLU of the number times the input matrix plus the recurrent matrix times the
+  old state; after the third number the readout gives the three outputs.
+- Task: output the position of the second-largest of the three numbers; of two equal numbers, the earlier counts as
+  larger.
+- Inputs: in AlgZoo, three numbers drawn from the standard normal. Here each number is one of 1,024 values, the
+  medians of 1,024 slices of the normal of equal probability (from about −3.3 to 3.3, 0.0024 apart near 0 and 0.32
+  apart at the ends), so the 1,024³ inputs are equally likely and counting them measures the accuracy on the normal.
+  Seed 0 is right on 98.448% of them, against 98.455% on the normal (computed exactly, as a sum of solid angles over
+  the 252 cones its weights cut space into). A coarse grid would not do: with 16 values every error of the network
+  is a tie, ties are 18% of the inputs, and it scores 88.35%.
+- Training: by ARC for [AlgZoo](https://github.com/alignment-research-center/alg-zoo), not by us: AdamW for 2²⁰
+  steps of 1,024 normal inputs. The weights are ARC's published ones, as Mech-Interp-Agent-level1's model
+  rnn-b carries them (sha256 in [`models/rnn-2nd-argmax3/algzoo/README.md`](models/rnn-2nd-argmax3/algzoo/README.md)).
+- Networks: five, ARC's seeds 0 to 4. On the grid they give the second-largest on 75.12% to 98.45% of the
+  1,073,741,824 inputs. The run is on seed 0, which is right on 1,057,079,285 of them (98.448%).
+
+##### Price, runtime, agent, internet, inference
+
+- Price: $69.55 for the run (one discovery round, four proof rounds and the reading of the checker).
+- Runtime: 4 h 33 min for the run's six sessions, including the Lean service's checks, which run inside the
+  sessions. Scoring the five scored proofs took 1 h 47 min of it: the service ran the checkers at about half a
+  million operations a second.
+- Agent: Claude Fable 5.1 (`claude-fable-5-1`), thinking effort extra high (Claude Code's `--effort xhigh`).
+- Agent tools: `run_python` (runs Python in a sandbox, with the network's weights), `lean_check` (compiles a
+  Lean module against the network's protected modules), `read_file` and `search_library` (read the workspace
+  and search the Lean library the run offers), `submit_candidate` (hands a checker and its soundness proof to
+  the Lean service, which checks and scores it), and in the proof rounds `research_write` and
+  `research_list` (a research folder kept across sessions).
+- Hyperparameters: money cap $40 a round and $200 a run; 5 rounds (1 discovery, 4 proof) of at most 90
+  minutes; per session 60 Lean compiles, 40 Python runs and 4 submissions.
+- Internet: not used (Claude Code's own tools are switched off, so there are no web tools, and the agent's
+  Python runs with the network blocked).
+- Inference: not counted (the pipeline does not record how often the agent's Python ran the network).
+
+##### Scores
+
+On seed 0, from the Lean service's receipts. For this network B = 86,973,088,800 and c = 81, and the network is
+right on 1,057,079,285 inputs. The table starts at round 2, whose proof checks every input of a slice one by one;
+round 1 was used for discovery. No proof certifies every right input, and each right input left out costs c, so R
+is far below B / length.
+
+| Proof | Round | Accuracy lower bound | Length (% of brute force) | B / length | R |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Brute force (the network itself) | | 98.45% | 100% | 1 | 1 |
+| Cell.D, first token 0 or 1 | 2 | 0.19% | 0.0556% | 1,799 | 1.02 |
+| Box.D, depth 5 | 3 | 60.73% | 0.0205% | 4,879 | 2.65 |
+| Box.D, depth 6 | 4 | 76.02% | 0.173% | 576 | 4.42 |
+| Zone.D2 | 4 | 45.04% | 0.00228% | 43,831 | 1.87 |
+| Zone.D3, locked | 5 | 78.43% | 0.160% | 624 | 4.96 |
+
+##### Evaluation
+
+As for the other networks, we separate the ideas the agent had, read from the run's records, from what it
+submitted in Lean. The proofs from round 3 on rest on three ideas:
+
+**1. The closed form.** A lemma of round 2 (`sem_closed`, for any weights of the right shapes) says that the
+network's graph computes the recurrence above. Every later proof builds on it.
+
+**2. Boxes with a corner test.** A box is a range of tokens for each of the three positions. Its test has three
+parts:
+
+- The three ranges do not overlap, so the order of the three numbers, and with it the label, is the same on the
+  whole box.
+- Each of the 12 pre-activations (4 units, 3 steps) has the same sign at the 8 corners. With no biases, each is
+  linear on the box once the earlier steps' signs are fixed, so its sign is then the same on the whole box, and the
+  network is linear there.
+- The label's output beats the other two at the 8 corners. A linear function on a box is smallest at a corner, so
+  the margins are positive on the whole box:
+
+$$\min_{x \in \mathrm{box}} \mathrm{margin}(x) = \min_{x \in \mathrm{corners}} \mathrm{margin}(x)$$
+
+One test costs 531 operations, whatever the box's size. Its corners are numbers, so the test holds for every real
+input in the box, not only for the grid's.
+
+**3. A tree of boxes.** The checker splits the cube of 1,024³ inputs into eight boxes, and those again, and counts a
+box that passes when no larger box around it passed. Its code cannot see a test's result (the counted language
+has no branching), so where to split is fixed in advance: by a depth in Box.D (5, down to boxes of 32 values a
+side; 6, down to 16), and by the plan in Zone.D3: a map of the 4,096 blocks of 64³, 2,251 of them marked to split
+down to 16, and down to 8 near the ties. Zone.D2 stops at 64: the 1,845 blocks of 64³ that pass, 45% of the inputs,
+at a length of 2 million.
+
+Round 2's Cell.D uses none of this: for each pair of first two tokens it computes the first two steps once and then
+checks each third token, about 23 operations per input against brute force's 81, on the two slices with first token
+0 or 1.
+
+**Understanding and inference optimisation.** The corner test uses what holds for any ReLU network without biases,
+that it is linear wherever no unit switches and that a linear margin is smallest at a corner, and that the label
+depends only on the order. It does not use how this network computes the second-largest. The plan's map, made by
+testing in Python, marks exactly the 64-blocks that fail the test at side 64: 736 straddle a tie and 1,515 fail the
+corner test. The 215 million right inputs the locked proof leaves out lie in the smallest boxes that still cross a
+tie or a plane where a unit switches, or that hold an error.
+
+The reading of the locked checker found it clean: every number comes from the weights through charged operations,
+and its literals are box sizes and indices. Its last-bits test holds to 2⁻¹²; at 2⁻⁸ the count drops to 0 only
+because the check that the 1,024 values increase fails, as neighbouring values are as little as 0.4% apart.
+
+**Against known proofs.** No compact proof of this network is known. Its exact accuracy on the normal, 98.455%,
+has been computed as a sum of solid angles over the 252 cones, which is not a proof in Lean.
+
+**What the agent had but did not finish.** From its notes:
+
+- Runs certified at their ends (c001, its primary candidate after round 1): for each pair of first two tokens the
+  right third tokens form about 3 runs, 3.12 million in all, and with the first two steps fixed each margin is
+  linear along a run between switches, so a run is settled at its two ends. It estimated 90 to 150 million
+  operations for every right input, which would give R in the hundreds. The counted language cannot find the ends
+  at run time (no branching, and no number becomes an index), so they would have to come in the plan: about 24
+  million bits, against the 13,755 allowed. A copy of the weights in the plan, from which the checker's uncounted
+  code would find the ends (c004), needs about 32,000 bits, also over the budget, and the agent judged that a reader
+  might flag it.
+- A search for the run ends built from `selectV` choices (c006): 0.7 to 1.2 billion operations, too slow to score.
+- Run time: scoring round 4's 151-million-operation proof took 43 minutes of the round's 90, so the agent kept its
+  proofs below about 150 million operations.
+
+The five sessions of the rounds all ended early by the agent's choice (after 47 to 62 of 90 minutes), and the run
+used about a third of its budget.
+
 ## More implementation details
 
 ### The prompt
