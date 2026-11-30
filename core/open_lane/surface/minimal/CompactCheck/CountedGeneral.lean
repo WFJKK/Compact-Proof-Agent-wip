@@ -28,6 +28,7 @@ def gopCost (g : Graph) (vals : Array GVal) (out : DT) : Op → Nat
     | none => 0
   | .exp _ => shapeSize out.shape
   | .softmax _ _ => 3 * shapeSize out.shape
+  | .relu _ => shapeSize out.shape
   | _ => 0
 
 /-- Run the operations in order, as `gevalOps` does, and add up the charge of every one of them under

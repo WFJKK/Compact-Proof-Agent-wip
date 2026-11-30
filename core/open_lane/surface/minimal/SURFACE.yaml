@@ -68,6 +68,10 @@ probes:
     - CompactCheck.CostM.weight
     - CompactCheck.Task.label
     - CompactCheck.maxTask
+    - CompactCheck.secondArgmaxTask
+    - CompactCheck.secondArgmaxLabel
+    - CompactCheck.SecondArgmax.rankOf
+    - CompactCheck.SecondArgmax.ranksAbove
     - CompactCheck.allInputs
     - CompactCheck.strictMaxAt
     - CompactCheck.singleOk

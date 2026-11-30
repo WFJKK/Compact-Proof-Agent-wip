@@ -129,7 +129,7 @@ other operations are those `evalOp` does not run. -/
 
 section bridge
 
-variable {α : Type} [Zero α] [One α] [Add α] [Mul α] [Neg α] [ExpDiv α]
+variable {α : Type} [Zero α] [One α] [Add α] [Mul α] [Neg α] [ExpDiv α] [Max α]
 
 theorem semOp_of_evalOp {g : Graph} {w : Weights α} {x : Input} {vals : Array (Tensor α)}
     {op : Op} {v : Tensor α} (h : evalOp g w x vals op = some v) :
