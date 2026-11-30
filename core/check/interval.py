@@ -268,6 +268,13 @@ def _exp_endpoint(X: int, e: int, upper: bool) -> int:
     return hi if upper else lo
 
 
+def relu(x: IT) -> IT:
+    """max(x, 0) elementwise, exactly: it never decreases, so each end of an interval is the end's ReLU, and an
+    exact tensor stays exact (as drelu in the Lean checker's General.lean)."""
+    lo = _obj(np.maximum(x.lo, 0))
+    return IT(lo, lo if x.is_exact else _obj(np.maximum(x.hi, 0)), x.exp)
+
+
 def exp(x: IT) -> IT:
     """Elementwise exp, at exponent -PRECISION."""
     flat_lo = x.lo.reshape(-1)

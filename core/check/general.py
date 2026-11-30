@@ -3,10 +3,10 @@
 A network whose model.py uses only nn.Linear, sums and additions is checked by
 core.check.evaluate, exactly. Any other network is traced here with torch.fx
 and must use only the operations in OPS below. The interpreter evaluates the
-traced graph on interval tensors (core.check.interval): sums and products are
-exact, exp and the division in softmax are enclosed by rational bounds rounded
-outwards, so every value the network computes lies inside the interval the
-interpreter computes for it.
+traced graph on interval tensors (core.check.interval): sums, products and
+ReLU are exact, exp and the division in softmax are enclosed by rational bounds
+rounded outwards, so every value the network computes lies inside the interval
+the interpreter computes for it.
 
 Single leaves run the graph on concrete inputs. Interval leaves run it on a
 box of inputs: the input may then only be multiplied by a weight matrix (a
@@ -32,7 +32,7 @@ import numpy as np
 from .arith import Exact
 from .cost import Counter
 from .evaluate import CheckError
-from .interval import IT, concat, exp, softmax
+from .interval import IT, concat, exp, relu, softmax
 from .tokens import TokenBox, TokenEvaluator, Var
 from .trace import UnsupportedOp
 
@@ -64,6 +64,7 @@ _SIGNATURES = {
     "stack": (2, {"dim"}),
     "softmax": (2, {"dim", "dtype", "_stacklevel"}),
     "exp": (1, set()),
+    "relu": (1, set()),
     "sum": (2, {"dim"}),
     "zeros_like": (1, set()),
     "unsqueeze": (2, {"dim"}),
@@ -98,6 +99,7 @@ def _torch_functions() -> dict:
         torch.softmax: "softmax",
         torch.nn.functional.softmax: "softmax",
         torch.exp: "exp",
+        torch.relu: "relu",
         torch.sum: "sum",
         torch.zeros_like: "zeros_like",
         torch.unsqueeze: "unsqueeze",
@@ -372,6 +374,10 @@ class GeneralProgram:
             x = self._tensor(args[0])
             charge(math.prod(x.shape))
             return exp(x)
+        if k == "relu":
+            out = relu(self._tensor(args[0]))
+            charge(math.prod(out.shape))
+            return out
         if k == "softmax":
             x = self._tensor(args[0])
             dim = int(_dim(args, kwargs, 1))

@@ -320,14 +320,15 @@ def test_symmetry_is_refused_when_positions_are_not_summed_first(tmp_path):
 def test_unsupported_ops_stop_the_check(tmp_path):
     from tests.conftest import STUB
 
-    dst = tmp_path / "relu"
+    # tanh: ReLU was the example until the checker took it (models/rnn-2nd-argmax3)
+    dst = tmp_path / "tanh"
     shutil.copytree(STUB, dst, ignore=shutil.ignore_patterns("zoo", "__pycache__"))
-    src = (dst / "model.py").read_text().replace("self.out(self.inp(x.sum(dim=1)))", "self.out(torch.relu(self.inp(x.sum(dim=1))))")
+    src = (dst / "model.py").read_text().replace("self.out(self.inp(x.sum(dim=1)))", "self.out(torch.tanh(self.inp(x.sum(dim=1))))")
     (dst / "model.py").write_text(src)
     folder = load_model_folder(dst)
     install(folder, "perfect", min_task_weights(V), "tiny")
     r = check_proof(brute_force_proof(folder, "perfect"), folder, "perfect")
-    assert r["status"] == "rejected" and "relu" in r["reason"]
+    assert r["status"] == "rejected" and "tanh" in r["reason"]
 
 
 # arithmetic and counting --------------------------------------------------------
