@@ -1,0 +1,21 @@
+# For the dry start of rnn-2nd-argmax3-ptl-1 alone, never a run: that run's settings, with a probe module given to
+# start from, so that the dry start has something to compile, run and submit on rnn-2nd-argmax3-k1024-s0 before
+# any agent works on it:
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax3-dry.yaml --sandbox seatbelt --check
+#
+# The probe (config/pilot/start/rnn-2nd-argmax3-probe/Probe.lean, the attention probe's checker and proof on this
+# network) is the general single rule on the 1,024 inputs whose first two tokens are 0, with its soundness
+# proof. READY means: the Lean service exports the network, compiles a module against it, checks the soundness
+# theorem, runs the compiled checker on the network and on its eight copies, and scores it.
+# The run itself (rnn-2nd-argmax3-ptl-1.yaml) starts from nothing: it is never given this module.
+extends: rnn-2nd-argmax3-ptl-1.yaml
+run_id: rnn-2nd-argmax3-dry
+open_lane:
+  start_drafts:
+    - path: Candidate/Probe.lean
+      with: config/pilot/start/rnn-2nd-argmax3-probe/Probe.lean
+      note: >-
+        A probe for the dry start: the general single rule on the inputs whose first two tokens are 0, with
+        its soundness proof.
+      scored: {checker: Candidate.Probe.D, sound: Candidate.Probe.D_sound, certificate: []}

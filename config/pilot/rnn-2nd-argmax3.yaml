@@ -1,0 +1,18 @@
+# The pilot on the recurrent network for the second-largest of 3 numbers (models/rnn-2nd-argmax3 at k1024: one
+# layer of 4 units, a ReLU, no biases, each number one of 1,024 values): 1,073,741,824 inputs, 1,056 weights.
+# Brute force is never run at this size: B comes from the shapes (a forward pass of 81), and round 0 replays no
+# baselines.
+#   proof rounds on  rnn-2nd-argmax3-k1024-s0, the best of the five seeds
+#   seed check on    rnn-2nd-argmax3-k1024-s4, the same sizes, the next best (s1 is held out)
+# How many inputs each gets right is in models/rnn-2nd-argmax3/zoo/manifest.json. Everything else is
+# config/pilot/base.yaml.
+extends: base.yaml
+run_id: pilot-rnn-2nd-argmax3
+model: models/rnn-2nd-argmax3
+networks: [rnn-2nd-argmax3-k1024-s0]
+baselines: false
+# One run_python call may hold more than the default 2 GB: the network on all 1,073,741,824 inputs is worked
+# through in chunks (one array of all inputs would be 26 GB as 64-bit integers).
+memory_limit_mb: 4096
+open_lane:
+  seed_check: {network: rnn-2nd-argmax3-k1024-s4}
