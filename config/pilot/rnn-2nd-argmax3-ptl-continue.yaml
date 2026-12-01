@@ -1,0 +1,36 @@
+# Continues run rnn-2nd-argmax3-ptl-1 (30 November 2026: one discovery round and four formalization rounds on
+# rnn-2nd-argmax3-k1024-s0; its locked proof certifies 842,152,448 inputs at length 139,269,887, a ratio of
+# 4.956) in a new run, with the Lean service at policy v17, which that run cannot resume with: three
+# formalization rounds of 90 minutes, from its accepted modules, drafts, Python files, notes and research folder
+# (docs/OPEN_LANE.md, "Continuing an earlier run"), then a reading of the best proof's checker.
+#
+# Why: in rounds 4 and 5 of that run a score took 43 and 40 of the session's 90 minutes, because the service
+# made the checker's nine runs one after another. Since policy v17 they go at once, one for each core.
+#
+# The earlier run must be in runs_dir; otherwise give its folder's path in open_lane.continue_from. Before
+# starting it, the dry start with this config (no agent and no API call: READY or NOT READY):
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax3-ptl-continue.yaml --sandbox seatbelt --check
+#
+# Budget, when billed to an API key (--auth api_key): at most $40 a session and $120 for the run.
+extends: rnn-2nd-argmax3.yaml
+run_id: rnn-2nd-argmax3-ptl-2
+rounds_max: 3
+api_budget: {run_usd: 120, round_usd: 40}
+open_lane:
+  workflow_mode: python_then_lean
+  instance: compiled
+  discovery_rounds: 0
+  worker_seconds: 5400
+  seed_check: null
+  scaling: false
+  code_review: true
+  start_drafts: []
+  continue_from: rnn-2nd-argmax3-ptl-1
+  continue_note: |
+    The acceptance service has changed since the earlier run (policy v17).
+    It now makes a checker's nine runs, the one on the network and the
+    eight on its copies, at the same time, one for each core of the
+    machine, and not one after another. So the times of a score and of a
+    preview in the earlier run's receipts and notes no longer hold: a
+    preview or a submission of this run gives the times as they are now.
