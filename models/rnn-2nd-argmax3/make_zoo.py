@@ -19,6 +19,12 @@ The mask itself is stored only up to MASK_INPUTS inputs: compressed, a billion i
 serves diagnostics of the fixed rules lane alone, which a run at that size does not use (the open lane reads the
 manifest's count). Above that the entry's `correct` is null and core.zoo.correct_mask says so.
 
+Above COUNT_INPUTS inputs (ten numbers of 1,024 values are 2^100 inputs) nothing is listed: the network's
+accuracy is the share it gets right of SAMPLES inputs drawn evenly from the grid, with a fixed seed, and the
+manifest's `real_correct` is that share of all inputs, an estimate, with the sample beside it (`real_sample`).
+The open lane treats the count as a reference that may be inexact (core/open_lane/records.py), and a score that
+uses it is an estimate too.
+
 A weight file that exists and holds these weights is kept as it is (its hash stays the manifest's); a mask is
 recomputed. Resumable: the manifest is written after every network.
 """
@@ -45,6 +51,10 @@ from core.util import sha256_file  # noqa: E402
 from core.zoo import read_manifest, split_assignment, write_manifest  # noqa: E402
 
 MASK_INPUTS = 1 << 27  # the largest mask stored (not a size of the model)
+COUNT_INPUTS = 1 << 31  # the largest space whose inputs are all run (not a size of the model)
+SAMPLES = 1 << 24  # inputs drawn for a larger space (not a size of the model)
+SAMPLE_BLOCK = 1 << 18  # of them at a time (not a size of the model)
+SAMPLE_SEED = 20261201
 
 
 def grid_values(n_values: int, kind: str) -> np.ndarray:
@@ -116,6 +126,25 @@ def correct_mask(folder, setting: str, module) -> np.ndarray:
     return out
 
 
+def sampled_right(folder, setting: str, module, samples: int = SAMPLES, seed: int = SAMPLE_SEED) -> int:
+    """How many of `samples` inputs drawn evenly from the space the network gets right."""
+    space = folder.input_space(setting)
+    sizes = folder.sizes(setting)
+    rng = np.random.default_rng(seed)
+    toks = inputs.random_inputs(space, 4096, rng)
+    with torch.no_grad():
+        if not torch.equal(module(folder.encode(toks, setting).double()), logits_by_index(module, toks)):
+            raise RuntimeError("the forward pass by indexing differs from the module's")
+    right, left = 0, samples
+    with torch.no_grad():
+        while left:
+            toks = inputs.random_inputs(space, min(left, SAMPLE_BLOCK), rng)
+            labels = np.asarray(folder.task.label(toks, sizes), dtype=np.int64)
+            right += int(strictly_right(logits_by_index(module, toks), labels).sum())
+            left -= len(toks)
+    return right
+
+
 def same_weights(path: Path, weights: dict) -> bool:
     if not path.exists():
         return False
@@ -144,8 +173,16 @@ def main(argv=None) -> None:
             wpath = folder.zoo_dir() / f"{nid}.npz"
             if not same_weights(wpath, weights):
                 np.savez(wpath, **weights)
-            correct = correct_mask(folder, setting, module_of(folder, setting, weights))
-            if len(correct) > MASK_INPUTS:
+            n_inputs = folder.n_inputs(setting)
+            if n_inputs > COUNT_INPUTS:
+                right = sampled_right(folder, setting, module_of(folder, setting, weights))
+                sample = {"inputs": SAMPLES, "right": right, "seed": SAMPLE_SEED,
+                          "standard_error": float(np.sqrt(right * (SAMPLES - right) / SAMPLES) / SAMPLES)}
+                real_correct, real_accuracy, correct = n_inputs * right // SAMPLES, right / SAMPLES, None
+            else:
+                correct = correct_mask(folder, setting, module_of(folder, setting, weights))
+                sample, real_correct, real_accuracy = None, int(correct.sum()), float(correct.mean())
+            if correct is None or len(correct) > MASK_INPUTS:
                 cpath = None
             elif len(correct) > LARGE_MASK:
                 cpath = folder.zoo_dir() / f"{nid}.correct.npz"
@@ -163,9 +200,10 @@ def main(argv=None) -> None:
                 "weights": wpath.name,
                 "sha256": sha,
                 "correct": None if cpath is None else cpath.name,
-                "n_inputs": int(len(correct)),
-                "real_correct": int(correct.sum()),
-                "real_accuracy": float(correct.mean()),
+                "n_inputs": n_inputs,
+                "real_correct": real_correct,
+                "real_accuracy": real_accuracy,
+                **({"real_sample": sample} if sample else {}),
                 "final_loss": None,
                 "training_key": training_key(folder, setting, seed),
                 "train_seconds": None,
@@ -179,7 +217,8 @@ def main(argv=None) -> None:
             manifest["networks"] = sorted(by_id.values(), key=lambda n: (n["setting"], n["seed"]))
             write_manifest(folder, manifest)
             print(f"{nid}: right on {entry['real_correct']:,} of {entry['n_inputs']:,} "
-                  f"({100 * entry['real_accuracy']:.4f}%), {entry['split']}, {time.time() - t0:.0f} s", flush=True)
+                  f"({100 * entry['real_accuracy']:.4f}%" + (f", from {SAMPLES:,} drawn inputs" if sample else "") +
+                  f"), {entry['split']}, {time.time() - t0:.0f} s", flush=True)
 
 
 if __name__ == "__main__":

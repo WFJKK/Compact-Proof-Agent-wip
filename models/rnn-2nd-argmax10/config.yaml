@@ -1,0 +1,72 @@
+# The second-largest of 10 numbers on ARC's AlgZoo recurrent networks (one layer of 16 units, a ReLU, no biases:
+# input 16, recurrent 256 and readout 160 weights, 432 in all), on a grid. Change values here, never in code.
+# The architecture, the task and the grid are models/rnn-2nd-argmax3's, at 10 numbers and 16 units.
+#
+# AlgZoo's inputs are real numbers, each from the standard normal distribution. Here each number is one of
+# n_values values: the medians of n_values bins of the standard normal of equal probability, so the inputs are
+# equally likely and approach ten independent standard normals. A token is a number's bin; the network reads
+# the bin's median through its first weight, `values`.
+#
+# At 1,024 values there are 2^100 inputs (about 1.27 * 10^30). Nothing lists them: there is no brute force, and
+# the number of inputs a network gets right is not counted but estimated, from 16,777,216 inputs drawn evenly
+# from the grid (make_zoo.py; the manifest's `real_sample`). So `real_correct`, and every score that uses it, is
+# an estimate here.
+#
+# The networks are ARC's, not trained here (algzoo/README.md):
+#     python3 models/rnn-2nd-argmax3/make_zoo.py --folder models/rnn-2nd-argmax10
+#     python -m core.check.costs models/rnn-2nd-argmax10
+size_settings:
+  k1024:
+    n_ctx: 10
+    n_values: 1024
+    d_hidden: 16
+
+# Seeds 0 to 4 are AlgZoo's five seeds of this size. Seed 5 is not of that series: it is the network of ARC's
+# challenge (AlgZoo's example_2nd_argmax), the one their post discusses.
+seeds: [0, 1, 2, 3, 4, 5]
+
+# Seed 5 is the run's network. Seed 1 is held out.
+split:
+  held_out_per_setting: 1
+  seed: 20261201
+  held_out_seeds:
+    k1024: [1]
+
+# AlgZoo's recipe for seeds 0 to 4, for the record: core.train never runs on this folder (make_zoo.py writes each
+# network's training key, so the trainer finds them up to date). AdamW, learning rate 0.02 warmed up over 2^14
+# steps and decayed to 1% of it, weight decay 0.001, batches of 1,024 fresh inputs, 2^20 steps, float32.
+training:
+  optimizer: AdamW
+  lr: 0.02
+  weight_decay: 0.001
+  batch_size: 1024
+  steps: 1048576
+
+zoo_path: zoo
+cost_model: cost-v4
+control_networks: []
+# The prompt never says where the networks come from.
+hygiene: ["AlgZoo", "Alignment Research Center", "alg-zoo", "alg_zoo"]
+
+grid: normal_bin_medians
+source: "algzoo/2nd_argmax_{d_hidden}_{n_ctx}_s{seed}.npz"
+
+open_lane:
+  compiled:
+    example: examples/open_lane/rnn_tiny_run/Candidate/RnnTinyRun.lean
+    notes: |
+      - The worked example below is brute force on a much smaller network of
+        this architecture (three positions, 4 values, 4 units, 64 inputs),
+        not this session's network. Its checker and its soundness proof
+        hold for any size.
+      - At 10 positions of 1,024 values `allInputs task.space` is a list of
+        2^100 inputs: it cannot be built, and no checker can run on every
+        input.
+      - The number of inputs this network gets right is not known exactly:
+        it was estimated from 16,777,216 inputs drawn evenly from the
+        space. Scores that use it are estimates.
+      - Elaborating a proof that leaves Lean to unfold `task.space` (as
+        unifying a checker with its definition can) reaches Lean's
+        recursion limit at 1,024 values, where `List.range 1024` is
+        unfolded: rewrite with the definitions (`rw [CostM.exec, D] at h`)
+        instead.
