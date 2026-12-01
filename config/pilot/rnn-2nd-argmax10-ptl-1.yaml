@@ -1,0 +1,33 @@
+# Run rnn-2nd-argmax10-ptl-1: the open lane on rnn-2nd-argmax10-k1024-s5 (ARC's 432-weight network for the
+# second-largest of 10 numbers), set up as rnn-2nd-argmax3-ptl-1 was: Python, then Lean, the run compiled; one
+# discovery round and four formalization rounds of at most 90 minutes, then a reading of the best checker.
+#
+# What is different from the 3-number network: there are 2^100 inputs. No proof can list them, and the number
+# the network gets right is an estimate (95.22% of them, from 16,777,216 drawn inputs), so the ratio a locked
+# proof is given is an estimate too. With so many inputs it is close to
+# 1 / (0.9522 - the certified share of all inputs), whatever the proof's length.
+#
+# Before starting it, the dry start (no agent and no API call: READY or NOT READY):
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax10-dry.yaml --sandbox seatbelt --check
+#     caffeinate -i python3 -m core.loop run --config config/pilot/rnn-2nd-argmax10-ptl-1.yaml --sandbox seatbelt --auth api_key
+#
+# Budget, when billed to an API key (--auth api_key): at most $40 a session and $200 for the run.
+extends: rnn-2nd-argmax10.yaml
+run_id: rnn-2nd-argmax10-ptl-1
+rounds_max: 5
+api_budget: {run_usd: 200, round_usd: 40}
+open_lane:
+  workflow_mode: python_then_lean
+  instance: compiled
+  discovery_rounds: 1
+  probe_compile_calls: 3
+  probe_auxiliary_submissions: 1
+  probe_seconds: 600
+  worker_seconds: 5400
+  seed_check: null
+  scaling: false
+  # The checker of the best scored proof is read after the rounds, in a session that proves and submits nothing,
+  # for numbers of the network written into its code. A language model's reading: an alarm for a person.
+  code_review: true
+  start_drafts: []

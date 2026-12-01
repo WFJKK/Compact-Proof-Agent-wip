@@ -1,0 +1,11 @@
+# The second-largest of 10 numbers on ARC's 432-weight recurrent network, on the 1,024-value grid: 2^100 inputs.
+# The network is seed 5 of models/rnn-2nd-argmax10, the one of ARC's challenge (95.22% right on the grid, by a
+# sample: the inputs cannot be listed, so the count of right inputs and every score that uses it are estimates).
+extends: base.yaml
+run_id: pilot-rnn-2nd-argmax10
+model: models/rnn-2nd-argmax10
+networks: [rnn-2nd-argmax10-k1024-s5]
+baselines: false
+memory_limit_mb: 4096
+open_lane:
+  seed_check: {network: rnn-2nd-argmax10-k1024-s2}
