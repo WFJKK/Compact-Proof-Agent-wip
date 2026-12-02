@@ -160,3 +160,57 @@ def test_e_and_b_are_what_the_lean_service_charges():
     small = load_model_folder(REPO / "tests" / "rnn2nd_real3")
     for n in networks(small, split=None):  # 154 a cell: the bill the service's test measured in Lean (1 December)
         assert n["E"] == 4 + 16 + 12 + 2 * 1023 and n["B"] == n["E"] + 1024 ** 3 * 154
+
+
+def _scored(e, certified, length, k=1, i=0):
+    return {"run_id": "r", "round": k, "attempt": 0, "record_id": f"r{k}/{i}", "network": e["id"], "lane": "open", "submission": i,
+            "claimed_count": certified, "setting": e["setting"], "status": "ok", "certified": certified, "n_inputs": e["n_inputs"],
+            "length": length, "length_by_rule": {"bill": length - e["E"], "extract": e["E"], "read": 0}, "knob": 1.0}
+
+
+def test_the_real_runs_first_prompts_build(tmp_path, monkeypatch):
+    """The real run's own config, as the loop starts it, up to the prompts of round 1 (no proof yet) and round 2
+    (one scored proof), as tests/test_rnn_2nd_argmax10.py does for the grid run (whose first start on the Mac
+    stopped in the scoreboard on 2 December 2026). From the Lean project's sources; no service call and no model.
+    The scoreboard speaks of cells and of the rule for one cell, and its numbers are those of 2^100 cells."""
+    from tests.test_surface import PROJECT
+
+    if PROJECT is None or not (PROJECT / "CompactCheck" / "SpecReal.lean").is_file():
+        pytest.skip("needs the Lean project's sources with networks on real inputs (policy v20)")
+    from core.archive import RunDir
+    from core.loop import select_networks
+    from core.open_lane import workflow
+    from core.open_lane.prompt import build_open_lane_prompt
+    from core.open_lane.session import Session
+    from core.run_config import merge, read_run_config_file
+
+    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax10-real-ptl-1.yaml")
+    raw.update(backend="fake", runs_dir=str(tmp_path / "runs"), sandbox="auto")
+    raw["open_lane"] = {**raw["open_lane"], "lean_project": str(PROJECT), "work_dir": str(tmp_path / "work"), "fake_scripts": []}
+    cfg = merge(raw)
+    assert cfg["open_lane"]["inputs"] == "real" and cfg["metric"] == "cost_of_finishing"
+    folder = load_model_folder(REPO / cfg["model"])
+    entries = select_networks(folder, cfg)
+    assert [(e["id"], e["n_inputs"]) for e in entries] == [(RUN, N)]
+    e = entries[0]
+    run = RunDir(tmp_path / "runs", cfg["run_id"])
+    run.create(cfg)
+    workflow.record(run.path, cfg)
+    run.round_path(0).mkdir(parents=True)
+    run.mark_done(0)  # no baseline record: the rule for one cell on 2^100 cells is not run
+    monkeypatch.setattr(Session, "_service", lambda self, args, timeout_s: {"ok": True, "messages": ""})
+    first = build_open_lane_prompt(cfg, folder, entries, run, 1)
+    flat = " ".join(first.part1.split())
+    assert "95.310%" in flat and f"{N:,} cells" in flat and "def CellsBound" in first.part1
+    assert "Score: 1.000 (cost of finishing; the rule for one cell on every cell is 1.000)" in first.part2
+    assert f"B = {e['B']:,}" in first.part2 and "brute force" not in first.part2
+    run.round_path(1).mkdir(parents=True, exist_ok=True)
+    run.append_archive([_scored(e, N // 8, 5_000_000)])
+    run.mark_done(1)
+    second = build_open_lane_prompt(cfg, folder, entries, run, 2)
+    left = e["real_correct"] - N // 8
+    ratio = e["B"] / (5_000_000 + left * 5865)
+    assert 1.20 < ratio < 1.22
+    assert f"Score: {ratio:.3f} (cost of finishing; the rule for one cell on every cell is 1.000)" in second.part2
+    assert f"certifying {N // 8:,} of the {e['real_correct']:,} right cells (estimated)" in second.part2
+    assert f"plus {left:,} cells by the rule for one cell at 5,865 each" in second.part2

@@ -1,0 +1,14 @@
+# The second-largest of 10 numbers on ARC's 432-weight recurrent network, on real inputs: ten independent standard
+# normal numbers, as ARC states the network's accuracy (95.3%). The network is seed 5 of
+# models/rnn-2nd-argmax10-real, the one of ARC's challenge. A proof counts cells (one bin per position of 1,024
+# bins of equal probability: 2^100 cells) and claims count / 2^100 <= P(right); the probability is estimated
+# from drawn inputs (95.31%), so the count it comes to, and every score that uses it, is an estimate.
+extends: base.yaml
+run_id: pilot-rnn-2nd-argmax10-real
+model: models/rnn-2nd-argmax10-real
+networks: [rnn-2nd-argmax10-real-k1024-s5]
+baselines: false
+memory_limit_mb: 4096
+open_lane:
+  instance: compiled
+  seed_check: {network: rnn-2nd-argmax10-real-k1024-s2}

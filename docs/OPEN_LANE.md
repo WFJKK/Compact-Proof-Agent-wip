@@ -531,6 +531,56 @@ max2 and attn-max2 network the two agree. The run halts on a count above the exa
 above the float count alone is flagged in the record (`reference_warning`), since that count is an
 approximation.
 
+## Networks on real inputs (2 December 2026)
+
+A network can read real numbers, each from the standard normal distribution, as ARC's AlgZoo networks do
+(`models/rnn-2nd-argmax10-real`). The Lean service's policy v20 (its docs/REAL_INPUTS.md) gives such a network a
+claim about cells: each number's line is cut into bins of equal probability, a cell is one bin per position, and
+a count n of the C cells claims n / C <= P(the network answers correctly). A cell counts only if every real
+input in it is answered correctly.
+
+- **The model folder.** task.py says `ENCODING = "real"` (core/inputs.py): the module reads one number per
+  position, shape (batch, positions, 1), and the input space is the cells (bins per position). config.yaml says
+  `open_lane.inputs: real`, and the folder loader checks that the two agree. The weights hold the table of
+  cut-point bounds, `bin_lo` and `bin_hi` (`core.inputs.normal_cut_table`, equal to the service's
+  scripts/normal_table.py), as parameters the forward pass does not read; the service tests the table exactly.
+- **The zoo** (`models/rnn-2nd-argmax10-real/make_zoo.py`). P(right) is estimated from 2^24 real inputs drawn
+  from the normal (`real_sample`), and `real_correct` is that share of the cells: an estimate that no count
+  reaches, since a cell whose inputs do not all have one label is never right everywhere. There is no mask.
+- **E and B** (`core.check.checker.extraction_and_cell_costs`): E counts every weight, the table included, as the
+  service does; B is E plus, per cell, the charge of the rule for one cell (`I.rcell`: twice the single rule's
+  price of each operation and the final comparison; 5,865 on the 432-weight network). The fallback of cost of
+  finishing is that charge per cell.
+- **The run.** A run takes `open_lane.inputs` from the folder (it cannot set it) and must be compiled
+  (`open_lane.instance: compiled`; the service runs a checker on such a network compiled, after testing its
+  table). Its templates are `open_lane_discovery_real_v1`, `open_lane_formalization_real_v1` and
+  `open_lane_real_v1`: the compiled run's with the passages about inputs, brute force and the specification
+  rewritten and nothing else (core/open_lane/real_inputs.py; tests/test_real_inputs_prompt.py checks each
+  against its token template). The soundness statement asked of a checker is
+
+      ∀ w c n cost, QuantileBounds task.bins w →
+        CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → CellsBound n graph w task
+
+- **What the agent is shown** is the minimal surface for such networks, `minimal-real` (core/open_lane/surface/;
+  a surface may now extend another): the minimal one with the specification on real inputs, counting cells and
+  the rule for one cell, and nothing that names the fixed rules. Not the measure theory behind the count, nor how
+  the rule for one cell bounds the network over a cell.
+- **The configs**: `config/pilot/rnn-2nd-argmax10-real.yaml`, its run `-ptl-1` (as the grid run's) and its dry
+  start `-dry`, whose probe runs the rule for one cell on 1,024 cells
+  (`config/pilot/start/rnn-2nd-argmax10-real-probe/Probe.lean`). The dry start is READY in the cloud (landlock,
+  2 December 2026): the probe is accepted and scored, 0 cells, bill 5,982,300 (1,020 cells run at 5,865), and its
+  check took 91 s.
+- **What the rule for one cell certifies.** On ARC's 3-number network, 69% of all cells (200,000 drawn). On the
+  10-number network, none: the rule bounds the network over a cell's box with intervals, which widen two to three
+  times a step (mean width of a hidden unit 0.011 after the first step, 83 after the tenth; the logits' ranges
+  about 1,900), while the logits move by about 0.6 within a cell. None of 194,255 drawn cells in a float
+  computation, none of the probe's 1,020 in Lean. So on that network the score's reference, the rule for one
+  cell on every cell, is a price and not a proof, and any certified probability is the agent's own argument.
+  (A bound that keeps the hidden units' dependence on the inputs, affine arithmetic, accepts 188 of 200 drawn
+  cells, all of those right at 258 points each: measured in floats, not in the library.)
+- `tests/rnn2nd_real_tiny` (3 numbers in 8 bins, ARC's untrained networks) and `tests/rnn2nd_real3` (ARC's trained
+  3-number networks in 1,024 bins) are the service's test networks on real inputs.
+
 ## Backends
 
 - `fake`: `open_lane.fake_scripts` lists JSON scripts of tool calls (`core/open_lane/backends.py`),

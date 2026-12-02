@@ -1,0 +1,39 @@
+# Run rnn-2nd-argmax10-real-ptl-1: the open lane on rnn-2nd-argmax10-real-k1024-s5 (ARC's 432-weight network for
+# the second-largest of 10 numbers) on real inputs, set up as rnn-2nd-argmax10-ptl-1 was on the grid: Python, then
+# Lean, the run compiled; one discovery round and four formalization rounds of at most 90 minutes, then a reading
+# of the best checker.
+#
+# What is different from the grid: the claim is about real numbers. A count n of cells claims
+# n / 2^100 <= P(the network answers right), each cell counting only if every real input in it is answered right
+# (the Lean service's docs/REAL_INPUTS.md). The rule for one cell bounds the network over a cell's box with
+# intervals. At 1,024 bins a box is narrow, but the intervals widen two to three times a step, and after ten steps
+# the rule accepts no cell of this network (2 December 2026: none of 194,255 drawn cells in a float computation,
+# none of the dry start's 1,020 in Lean; on ARC's 3-number network it accepts 69% of all cells). So "the rule
+# for one cell on every cell", the score's 1.000, is a price, not a proof that exists: certifying any of the
+# probability takes an argument of the agent's own. The ratio of a locked proof is close to
+# 1 / (0.9531 - the certified share of the probability), whatever the proof's length: read the certified share.
+#
+# Before starting it, the dry start (no agent and no API call: READY or NOT READY):
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax10-real-dry.yaml --sandbox seatbelt --check
+#     caffeinate -i python3 -m core.loop run --config config/pilot/rnn-2nd-argmax10-real-ptl-1.yaml --sandbox seatbelt --auth api_key
+#
+# Budget, when billed to an API key (--auth api_key): at most $40 a session and $200 for the run.
+extends: rnn-2nd-argmax10-real.yaml
+run_id: rnn-2nd-argmax10-real-ptl-1
+rounds_max: 5
+api_budget: {run_usd: 200, round_usd: 40}
+open_lane:
+  workflow_mode: python_then_lean
+  instance: compiled
+  discovery_rounds: 1
+  probe_compile_calls: 3
+  probe_auxiliary_submissions: 1
+  probe_seconds: 600
+  worker_seconds: 5400
+  seed_check: null
+  scaling: false
+  # The checker of the best scored proof is read after the rounds, in a session that proves and submits nothing,
+  # for numbers of the network written into its code. A language model's reading: an alarm for a person.
+  code_review: true
+  start_drafts: []
