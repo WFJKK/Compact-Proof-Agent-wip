@@ -99,3 +99,26 @@ def test_the_scoreboard_of_a_real_run_counts_cells():
     text = prompt.finishing_scoreboard([], entries, 4.0, real=True)
     assert "the rule for one cell" in text and "brute force" not in text
     assert prompt.finishing_scoreboard([], entries, 4.0) == prompt.finishing_scoreboard([], entries, 4.0, real=False)
+
+
+def test_the_real_surface_fits_the_library_the_lean_project_built(monkeypatch):
+    """The probes of the minimal surface for networks on real inputs, asked of the library the Lean project built,
+    as a run's preflight asks them (offered.self_check): the specification on real inputs, the table's test,
+    counting cells and the rule for one cell come out shown; the measure theory behind the count (Normal.lean) and
+    the rule's soundness over a cell's box (GeneralReal.lean) closed; what the shown definitions mention of those
+    two files comes out exposed."""
+    from core.open_lane import inspect, offered
+    from tests.test_surface import BUILT, LEAN, PROJECT
+
+    if LEAN is None or PROJECT is None or not {"CompactCheck.SpecReal", "CompactCheck.CellRule", "CompactCheck.SemanticsKernel"} <= set(BUILT):
+        pytest.skip("needs the library the Lean project built, with networks on real inputs (policy v20)")
+    monkeypatch.setattr(inspect, "lean_binary", lambda project: LEAN)
+    cfg = load_run_config(REAL_RUN)
+    cfg["open_lane"]["lean_project"] = str(PROJECT)
+    s = surface.of_run(cfg)
+    assert len(s["probes"]["closed"]) > len(surface.definition("minimal")["probes"]["closed"])
+    lib = offered.self_check(s, PROJECT)  # raises unless every probe comes out as the surface says
+    mentioned = ["CompactCheck.Normal.TableBounds", "CompactCheck.Normal.stdNormalVec", "CompactCheck.realBox", "CompactCheck.boxDT"]
+    got = offered.classify(s, PROJECT, mentioned)
+    assert [got["classes"][n] for n in mentioned] == ["exposed"] * 4
+    assert len(lib["exposed"]) < 80, lib["exposed"]

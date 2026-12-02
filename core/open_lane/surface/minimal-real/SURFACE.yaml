@@ -50,4 +50,18 @@ probes:
     - CompactCheck.binTables
     - CompactCheck.Normal.bin
     - CompactCheck.Normal.tableOk
-  # (the minimal surface's closed probes apply; the real library's are added once Lean has read it)
+  # with the minimal surface's closed probes: the measure theory behind the count (Normal.lean) and how the rule for
+  # one cell bounds the network over a cell (GeneralReal.lean), as Lean read the library on 2 December 2026. What
+  # a shown definition mentions of them (TableBounds and stdNormalVec in QuantileBounds and probCorrect, realBox
+  # and boxDT in CostM.rcell) comes out exposed, not closed.
+  closed:
+    - CompactCheck.Normal.tableOk_sound
+    - CompactCheck.Normal.cells_le_measure
+    - CompactCheck.Normal.exists_quantiles
+    - CompactCheck.Normal.stdNormal_bin
+    - CompactCheck.Normal.cdf_eq
+    - CompactCheck.Normal.G_series
+    - CompactCheck.Normal.cell
+    - CompactCheck.realBox_correct
+    - CompactCheck.gevalGraphIn_sim
+    - CompactCheck.boxDT_encl
