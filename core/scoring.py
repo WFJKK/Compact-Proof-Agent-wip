@@ -228,6 +228,8 @@ def q_above(points: list[dict], entry: dict, line: dict) -> float:
         return line_certified(line, L) / n
 
     breaks = [p["length"] for p in points]
+    if line["c"] and line["coverage"] > LINE_STEPS_IN_NUMPY:
+        return _q_above_straight_line(points, line, lo_limit, float(B), a_max, breaks)
     if line["c"] and line["coverage"] > LINE_STEPS_IN_PYTHON:
         return _q_above_many_steps(points, line, lo_limit, float(B), a_max, breaks)
     if line["c"]:
@@ -265,6 +267,39 @@ def _q_above_many_steps(points: list[dict], line: dict, lo_limit: float, B: floa
                  np.minimum(float(line["coverage"]), np.floor((left - float(line["E"])) / float(line["c"])))) / line["n"]
     gain = math.fsum(np.maximum(a - b, 0.0) * width)
     room = math.fsum(np.maximum(a_max - b, 0.0) * width)
+    return gain / room if room > 0 else 0.0
+
+
+# Above this many steps the line's steps are not listed at all: the line is taken as the straight line through
+# the ends of its steps, b(L) = min(coverage, (L - E) / c) / n. The staircase lies within 1/n below it, so each
+# of the two log areas is off by at most log(1000) / n, under 2e-7 here. A space of 2^100 inputs has no list of
+# steps (2 December 2026: a run's first prompt on such a space stopped in numpy's arange), and at 2^30
+# inputs the list took gigabytes.
+LINE_STEPS_IN_NUMPY = 1 << 26
+
+
+def _q_above_straight_line(points: list[dict], line: dict, lo_limit: float, B: float, a_max: float,
+                           breaks: list[float]) -> float:
+    """q_above's two log areas with the brute-force line as a straight line, in closed form on each piece
+    between the frontier's lengths."""
+    E, n = float(line["E"]), line["n"]
+    top = line["coverage"] / n  # the line's ceiling
+    slope = 1.0 / (float(line["c"]) * n)  # b(L) = min(top, slope * (L - E)) for L >= E
+    reaches_top = E + float(line["c"]) * line["coverage"]
+
+    def area(v: float, x: float, y: float) -> float:
+        """The integral of max(v - b(L), 0) over log L on [x, y], for E <= x < y."""
+        total = 0.0
+        u = min(y, reaches_top if v >= top else E + v / slope)  # up to here the line climbs below v
+        if u > x:
+            total += (v + slope * E) * math.log(u / x) - slope * (u - x)
+        if v > top and y > max(x, reaches_top):
+            total += (v - top) * math.log(y / max(x, reaches_top))
+        return total
+
+    xs = sorted({lo_limit, B, *(x for x in breaks if lo_limit < x < B)})
+    gain = math.fsum(area(accuracy_within(points, lo), lo, hi) for lo, hi in zip(xs, xs[1:]))
+    room = area(a_max, lo_limit, B)
     return gain / room if room > 0 else 0.0
 
 

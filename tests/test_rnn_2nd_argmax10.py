@@ -83,3 +83,82 @@ def test_the_module_is_the_recurrence_on_ten_numbers():
     assert ours.shape == (200, 10) and np.allclose(ours, h @ U.T, rtol=0, atol=1e-10)
     labels = f.task.label(toks, f.sizes("k1024"))
     assert np.array_equal(labels, np.argsort(-toks, axis=1, kind="stable")[:, 1])
+
+
+def _scored(e, certified, length, k=1, i=0):
+    return {"run_id": "r", "round": k, "attempt": 0, "record_id": f"r{k}/{i}", "network": e["id"], "lane": "open", "submission": i,
+            "claimed_count": certified, "setting": e["setting"], "status": "ok", "certified": certified, "n_inputs": e["n_inputs"],
+            "length": length, "length_by_rule": {"bill": length - e["E"], "extract": e["E"], "read": 0}, "knob": 1.0}
+
+
+def test_the_scoreboard_is_computed_on_a_space_nothing_lists():
+    """2 December 2026: the run's first prompt stopped in the scoreboard, where the brute-force line was summed
+    with one number per input. Every metric of the network is computed with no proof and with one, in no time,
+    and the scoreboard the agent reads says what finishing costs."""
+    import math
+    import time
+
+    from core.open_lane.prompt import scoreboard
+    from core.scoring import summarize
+
+    f = load_model_folder(MODEL)
+    e = next(n for n in networks(f, split=None) if n["id"] == RUN)
+    t0 = time.time()
+    none = summarize([], [e])["k1024"]["networks"][RUN]
+    assert none["Q_above"] == 0.0  # and the scoreboard below gives brute force its 1.000
+    eighth = _scored(e, N // 8, 5_000_000)
+    one = summarize([eighth], [e])["k1024"]["networks"][RUN]
+    left = e["real_correct"] - N // 8
+    assert abs(one["cost_of_finishing"] - e["B"] / (5_000_000 + left * 2947)) < 1e-9 and 1.2 < one["cost_of_finishing"] < 1.22
+    # Q_above by hand: an eighth of the inputs from the range's start, the line b(L) = L / B up to the share of
+    # right inputs (E is nothing against B), both areas over log L from B/1000 to B
+    a, top = 1 / 8, e["real_correct"] / N
+    by_hand = (a * math.log(1000 * a) - (a - 1 / 1000)) / (top * math.log(1000 * top) - (top - 1 / 1000))
+    assert abs(one["Q_above"] - by_hand) < 1e-9 and 0.085 < by_hand < 0.087
+    board = scoreboard([eighth], [e], None, "cost_of_finishing")
+    assert "Score: 1.209 (cost of finishing; brute force is 1.000)" in board
+    assert f"certifying {N // 8:,} of the {e['real_correct']:,} correct inputs" in board
+    assert "Score: 1.000" in scoreboard([], [e], None, "cost_of_finishing")
+    assert time.time() - t0 < 5
+
+
+def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
+    """The run's own config, as the loop starts it, up to the prompts of round 1 (no proof yet) and round 2 (one
+    scored proof): the step no test reached before the run's first start on the Mac. From the Lean project's
+    sources (the minimal-knowledge surface shows them); no service call and no model."""
+    import pytest
+
+    from tests.test_surface import PROJECT
+
+    if PROJECT is None:
+        pytest.skip("needs the Lean project's sources (COMPACT_PROOF_LEAN or its usual places)")
+    from core.archive import RunDir
+    from core.loop import select_networks
+    from core.open_lane import workflow
+    from core.open_lane.prompt import build_open_lane_prompt
+    from core.open_lane.session import Session
+    from core.run_config import merge, read_run_config_file
+
+    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax10-ptl-1.yaml")
+    raw.update(backend="fake", runs_dir=str(tmp_path / "runs"), sandbox="auto")
+    raw["open_lane"] = {**raw["open_lane"], "lean_project": str(PROJECT), "work_dir": str(tmp_path / "work"), "fake_scripts": []}
+    cfg = merge(raw)
+    folder = load_model_folder(REPO / cfg["model"])
+    entries = select_networks(folder, cfg)
+    assert [(e["id"], e["n_inputs"]) for e in entries] == [(RUN, N)]
+    run = RunDir(tmp_path / "runs", cfg["run_id"])
+    run.create(cfg)
+    workflow.record(run.path, cfg)
+    run.round_path(0).mkdir(parents=True)
+    run.mark_done(0)  # round 0 has no baseline record: brute force on 2^100 inputs cannot be built
+    monkeypatch.setattr(Session, "_service", lambda self, args, timeout_s: {"ok": True, "messages": ""})
+    first = build_open_lane_prompt(cfg, folder, entries, run, 1)
+    e = entries[0]
+    assert f"correct {e['real_correct']:,} of {N:,} (95.219%)" in first.part1
+    assert f"Score: 1.000 (cost of finishing; brute force is 1.000)" in first.part2 and f"B = {e['B']:,}" in first.part2
+    run.round_path(1).mkdir(parents=True, exist_ok=True)
+    run.append_archive([_scored(e, N // 8, 5_000_000)])
+    run.mark_done(1)
+    second = build_open_lane_prompt(cfg, folder, entries, run, 2)
+    assert "Score: 1.209 (cost of finishing; brute force is 1.000)" in second.part2
+    assert f"plus {e['real_correct'] - N // 8:,} inputs by brute force at 2,947 each" in second.part2

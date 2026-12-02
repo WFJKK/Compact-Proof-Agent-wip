@@ -211,6 +211,50 @@ def test_q_above_on_a_line_of_many_steps_is_the_same_sum(monkeypatch):
     assert sc.q_above(cases[2], entry, line) > 0.0
 
 
+def test_q_above_on_a_line_too_long_to_list_is_the_straight_lines_area(monkeypatch):
+    """Above LINE_STEPS_IN_NUMPY steps the brute-force line's steps are not listed: the line is the straight line
+    through the ends of its steps, and the two log areas are closed forms (2 December 2026: with 2^100 inputs the
+    first prompt of rnn-2nd-argmax10-ptl-1 stopped where numpy was asked for one number per input). The staircase
+    lies within 1/n below the straight line, so each area is off by at most log(1000)/n: on lines that can be
+    listed the two ways agree to that, and on 2^100 inputs the closed form gives 0 with no proof, 1 for every right
+    input at the range's start, and more for a proof that certifies more."""
+    import math
+    import random
+
+    import core.scoring as sc
+
+    rng = random.Random(11)
+    for n in (250_000, 3_000_000):
+        E, c = 1088.0, 671.0
+        B, right = E + c * n, n - n // 80
+        line = {"c": c, "E": E, "coverage": right, "n": n}
+        entry = {"E": E, "B": B, "real_correct": right}
+        cases = [[], [{"length": B / 1000, "certified": int(0.8 * n), "n_inputs": n}],
+                 [{"length": E + c * 1_000, "certified": 1_000, "n_inputs": n}, {"length": E + c * (n // 5), "certified": int(0.96 * n), "n_inputs": n}],
+                 [{"length": B * 1.5, "certified": right, "n_inputs": n}]]
+        for _ in range(6):
+            cases.append(sorted(({"length": rng.uniform(E, B), "certified": rng.randint(0, right), "n_inputs": n}
+                                 for _ in range(rng.randint(1, 5))), key=lambda p: p["length"]))
+        for pts in cases:
+            listed = sc.q_above(pts, entry, line)
+            monkeypatch.setattr(sc, "LINE_STEPS_IN_NUMPY", 0)
+            straight = sc.q_above(pts, entry, line)
+            monkeypatch.setattr(sc, "LINE_STEPS_IN_NUMPY", 1 << 26)
+            assert abs(listed - straight) < 4 * math.log(1000) / n, (n, pts, listed, straight)
+    n, E, c = 1024 ** 10, 1456, 2947
+    B, right = E + n * c, n * 15975217 // (1 << 24)
+    entry = {"id": "x", "n_inputs": n, "E": E, "B": B, "real_correct": right}
+    line = sc.brute_force_line(entry, [])
+    assert line["coverage"] == right > sc.LINE_STEPS_IN_NUMPY and line["c"] == c
+    assert sc.q_above([], entry, line) == 0.0
+    assert sc.q_above([{"length": B * 0.9, "certified": right // 2, "n_inputs": n}], entry, line) == 0.0  # below the line
+    assert abs(sc.q_above([{"length": B / 1000, "certified": right, "n_inputs": n}], entry, line) - 1.0) < 1e-12
+    half = sc.q_above([{"length": B / 100, "certified": right // 2, "n_inputs": n}], entry, line)
+    more = sc.q_above([{"length": B / 100, "certified": 3 * right // 4, "n_inputs": n}], entry, line)
+    sooner = sc.q_above([{"length": B / 500, "certified": right // 2, "n_inputs": n}], entry, line)
+    assert 0.0 < half < more < 1.0 and half < sooner < 1.0
+
+
 def test_q_above_counts_only_what_beats_the_brute_force_line():
     """Q_above (26 October 2026): the frontier's log-area above the brute-force line b(L) = min(coverage,
     floor((L - E) / c)) / n over the room above it. Checked: brute force on any subset scores 0 (the max2
