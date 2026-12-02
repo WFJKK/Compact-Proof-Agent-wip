@@ -565,6 +565,10 @@ input in it is answered correctly.
   a surface may now extend another): the minimal one with the specification on real inputs, counting cells and
   the rule for one cell, and nothing that names the fixed rules. Not the measure theory behind the count, nor how
   the rule for one cell bounds the network over a cell.
+- **The Lean project** at the lock's commit, built with Mathlib's measure theory and every module the surface
+  shows: `lake exe cache get`, then `lake build CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest
+  CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound
+  compactcheck acceptcheck` (the run's preflight asks Lean about each shown module).
 - **The configs**: `config/pilot/rnn-2nd-argmax10-real.yaml`, its run `-ptl-1` (as the grid run's) and its dry
   start `-dry`, whose probe runs the rule for one cell on 1,024 cells
   (`config/pilot/start/rnn-2nd-argmax10-real-probe/Probe.lean`). The dry start is READY in the cloud (landlock,
