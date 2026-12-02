@@ -47,15 +47,15 @@ def random_inputs(space: list[int], n: int, rng: np.random.Generator) -> np.ndar
 
 
 @functools.lru_cache(maxsize=16)
-def _medians(n_bins: int) -> tuple:
+def _medians(count: int) -> tuple:
     nd = NormalDist()
-    return tuple(nd.inv_cdf((k + 0.5) / n_bins) for k in range(n_bins))
+    return tuple(nd.inv_cdf((k + 0.5) / count) for k in range(count))
 
 
-def bin_medians(n_bins: int) -> np.ndarray:
-    """The median of each of n_bins bins of equal probability of the standard normal distribution, float64:
-    bin k holds the numbers whose probability below lies between k / n_bins and (k + 1) / n_bins."""
-    return np.array(_medians(int(n_bins)), dtype=np.float64)
+def bin_medians(count: int) -> np.ndarray:
+    """The median of each of count bins of equal probability of the standard normal distribution, float64:
+    bin k holds the numbers whose probability below lies between k / count and (k + 1) / count."""
+    return np.array(_medians(int(count)), dtype=np.float64)
 
 
 # The test a table of cut points must pass (the Lean service's NormalTable.lean, `entryOk`), in exact fractions:
@@ -84,19 +84,19 @@ def _lower_ok(t: Fraction, p: Fraction) -> bool:
 
 
 @functools.lru_cache(maxsize=4)
-def _cut_table(n_bins: int) -> tuple:
+def _cut_table(count: int) -> tuple:
     def f32(x) -> Fraction:
         return Fraction(float(np.float32(x)))
 
     up, down = np.float32(np.inf), np.float32(-np.inf)
-    lo, hi = [None] * n_bins, [None] * n_bins
+    lo, hi = [None] * count, [None] * count
     nd = NormalDist()
-    for j in range((n_bins + 1) // 2, n_bins):
-        p = Fraction(j, n_bins) - Fraction(1, 2)
+    for j in range((count + 1) // 2, count):
+        p = Fraction(j, count) - Fraction(1, 2)
         if p == 0:
             lo[j] = hi[j] = np.float32(0.0)
             continue
-        a = b = np.float32(nd.inv_cdf(j / n_bins))
+        a = b = np.float32(nd.inv_cdf(j / count))
         while not _lower_ok(f32(a), p):
             a = np.nextafter(a, down)
         while _lower_ok(f32(np.nextafter(a, up)), p):
@@ -106,20 +106,20 @@ def _cut_table(n_bins: int) -> tuple:
         while _upper_ok(f32(np.nextafter(b, down)), p):
             b = np.nextafter(b, down)
         lo[j], hi[j] = a, b
-    for j in range(1, n_bins):
+    for j in range(1, count):
         if lo[j] is None:  # below the middle: the mirror image of the bound above it
-            lo[j], hi[j] = -hi[n_bins - j], -lo[n_bins - j]
+            lo[j], hi[j] = -hi[count - j], -lo[count - j]
     return tuple(lo[1:]), tuple(hi[1:])
 
 
-def normal_cut_table(n_bins: int) -> tuple[np.ndarray, np.ndarray]:
-    """Bounds of the cut points of n_bins bins of equal probability of the standard normal distribution, float32:
-    lo[j - 1] <= q_j <= hi[j - 1] for j = 1 .. n_bins - 1, where q_j is the number below which the probability is
-    j / n_bins. As the Lean service's scripts/normal_table.py makes it: for each cut point the largest float32
+def normal_cut_table(count: int) -> tuple[np.ndarray, np.ndarray]:
+    """Bounds of the cut points of count bins of equal probability of the standard normal distribution, float32:
+    lo[j - 1] <= q_j <= hi[j - 1] for j = 1 .. count - 1, where q_j is the number below which the probability is
+    j / count. As the Lean service's scripts/normal_table.py makes it: for each cut point the largest float32
     that passes the lower half of the service's test and the smallest that passes the upper half, computed in
     exact fractions (0 for the middle cut point; below the middle the mirror image of the bound above). A table is
     evidence of nothing by itself: the service runs its test in Lean before it relies on one."""
-    lo, hi = _cut_table(int(n_bins))
+    lo, hi = _cut_table(int(count))
     return np.array(lo, dtype=np.float32), np.array(hi, dtype=np.float32)
 
 
