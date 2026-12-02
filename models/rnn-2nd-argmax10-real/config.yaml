@@ -1,0 +1,50 @@
+# The second-largest of 10 numbers on ARC's AlgZoo recurrent networks (one layer of 16 units, a ReLU, no biases:
+# input 16, recurrent 256 and readout 160 weights, 432 in all), on real inputs: ten independent numbers from the
+# standard normal distribution, as AlgZoo trains and scores them. Change values here, never in code.
+#
+# A proof counts cells. Each number's line is cut into n_bins bins of equal probability (the cut points are the
+# normal's quantiles), and a cell is one bin per position: 1,024^10 = 2^100 cells, each of probability 2^-100. A
+# count of n claims n / 2^100 <= P(the network answers right), and a cell counts only if the network is right on
+# every real input in it (the Lean service's CellsBound, its docs/REAL_INPUTS.md). The cut points are irrational:
+# the weights carry rational bounds of them, bin_lo and bin_hi (float32), which the service tests exactly.
+#
+# P(right) is estimated from 16,777,216 inputs drawn from the normal (make_zoo.py; the manifest's real_sample), and
+# real_correct is that share of the 2^100 cells: an estimate, as every score that uses it is. Cells whose inputs
+# do not all have one label (two of the three largest numbers in one bin) can never count, so no proof reaches it.
+#
+# The networks are ARC's, not trained here (algzoo/README.md):
+#     python3 models/rnn-2nd-argmax10-real/make_zoo.py
+#     python -m core.check.costs models/rnn-2nd-argmax10-real
+size_settings:
+  k1024:
+    n_ctx: 10
+    n_bins: 1024
+    d_hidden: 16
+
+# Seeds 0 to 4 are AlgZoo's five seeds of this size. Seed 5 is the network of ARC's challenge (AlgZoo's
+# example_2nd_argmax), the one their post discusses.
+seeds: [0, 1, 2, 3, 4, 5]
+
+# Seed 5 is the run's network. Seed 1 is held out, as in models/rnn-2nd-argmax10.
+split:
+  held_out_per_setting: 1
+  seed: 20261202
+  held_out_seeds:
+    k1024: [1]
+
+# AlgZoo's recipe for seeds 0 to 4, for the record: core.train never runs on this folder (make_zoo.py writes each
+# network's training key, so the trainer finds them up to date).
+training:
+  optimizer: AdamW
+  lr: 0.02
+  weight_decay: 0.001
+  batch_size: 1024
+  steps: 1048576
+
+zoo_path: zoo
+cost_model: cost-v4
+control_networks: []
+# The prompt never says where the networks come from.
+hygiene: ["AlgZoo", "Alignment Research Center", "alg-zoo", "alg_zoo"]
+
+source: "algzoo/2nd_argmax_{d_hidden}_{n_ctx}_s{seed}.npz"

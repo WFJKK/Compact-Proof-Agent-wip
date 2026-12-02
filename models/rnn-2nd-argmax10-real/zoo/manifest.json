@@ -1,0 +1,185 @@
+{
+  "model": "rnn-2nd-argmax10-real",
+  "networks": [
+    {
+      "B": 7434770770338565439778164299532718,
+      "E": 2478,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax10-real-k1024-s0",
+      "n_inputs": 1267650600228229401496703205376,
+      "real_accuracy": 0.9099190831184387,
+      "real_correct": 1153459471874209003113099034624,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 15265909,
+        "seed": 20261202,
+        "standard_error": 6.989688759069079e-05
+      },
+      "seed": 0,
+      "setting": "k1024",
+      "sha256": "5075e88ac34f165b8730a24cf4df59346d0ad078d7315b47ab29185572054930",
+      "source": {
+        "file": "algzoo/2nd_argmax_16_10_s0.npz",
+        "inputs": "real",
+        "sha256": "352293974dccb4c90ea406c789532477a963a0deec5cded6f59d78344a8dfc08"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "a951574e1cb39e1a5ab74076e415159d3f5c47c70ce3747ad51155ea25d6e327",
+      "weights": "rnn-2nd-argmax10-real-k1024-s0.npz"
+    },
+    {
+      "B": 7434770770338565439778164299532718,
+      "E": 2478,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax10-real-k1024-s1",
+      "n_inputs": 1267650600228229401496703205376,
+      "real_accuracy": 0.8801140189170837,
+      "real_correct": 1115677064349520449344653754368,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 14765863,
+        "seed": 20261202,
+        "standard_error": 7.930374965941927e-05
+      },
+      "seed": 1,
+      "setting": "k1024",
+      "sha256": "518a811ac7f6bcb07da6ac27ed1830b778381d5fcbf4506184c7a7628e2bfd18",
+      "source": {
+        "file": "algzoo/2nd_argmax_16_10_s1.npz",
+        "inputs": "real",
+        "sha256": "6f289710fc468390910c452c1fcdfb72f801fd85905f0ff3f5a05eb3188ea31f"
+      },
+      "split": "held_out",
+      "train_seconds": null,
+      "training_key": "3cc6f76e5852217543a440a95153dfb65c411ee38e2233482f1fbdb283c631a5",
+      "weights": "rnn-2nd-argmax10-real-k1024-s1.npz"
+    },
+    {
+      "B": 7434770770338565439778164299532718,
+      "E": 2478,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax10-real-k1024-s2",
+      "n_inputs": 1267650600228229401496703205376,
+      "real_accuracy": 0.9484399557113647,
+      "real_correct": 1202290479137946830652154314752,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 15912182,
+        "seed": 20261202,
+        "standard_error": 5.3988543801656604e-05
+      },
+      "seed": 2,
+      "setting": "k1024",
+      "sha256": "eb9fa38d32213c8e38743a6b36c76993dee85e5718df99d150dcf40b97e35aa1",
+      "source": {
+        "file": "algzoo/2nd_argmax_16_10_s2.npz",
+        "inputs": "real",
+        "sha256": "bd41ad4fe3a0c949f02dfe924b8f40c497f8e7dd44074d635b0d69b81744cc35"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "f23272aec3aecd47c2a2b73c79f9374b35b3e1bfc69afa34b8390357b422e4f0",
+      "weights": "rnn-2nd-argmax10-real-k1024-s2.npz"
+    },
+    {
+      "B": 7434770770338565439778164299532718,
+      "E": 2478,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax10-real-k1024-s3",
+      "n_inputs": 1267650600228229401496703205376,
+      "real_accuracy": 0.9320619702339172,
+      "real_correct": 1181528916016931270606014382080,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 15637405,
+        "seed": 20261202,
+        "standard_error": 6.143543252618595e-05
+      },
+      "seed": 3,
+      "setting": "k1024",
+      "sha256": "a2f33d1b70d819a0488528e9d58575671c4d705e86eb1fe92756db0307e20ca1",
+      "source": {
+        "file": "algzoo/2nd_argmax_16_10_s3.npz",
+        "inputs": "real",
+        "sha256": "b8f1ad11977a5b0fc48594977d38839283ba3ff432fdcf6008062b70794ede42"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "dec4bdc5da25472927402a8a1409974355dc31929ca56b8d4bb44293bec7c237",
+      "weights": "rnn-2nd-argmax10-real-k1024-s3.npz"
+    },
+    {
+      "B": 7434770770338565439778164299532718,
+      "E": 2478,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax10-real-k1024-s4",
+      "n_inputs": 1267650600228229401496703205376,
+      "real_accuracy": 0.889536440372467,
+      "real_correct": 1127621402563040437419397611520,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 14923945,
+        "seed": 20261202,
+        "standard_error": 7.652995200980057e-05
+      },
+      "seed": 4,
+      "setting": "k1024",
+      "sha256": "f6b78fcadc7a581f5c6adf9594d46b63627f984c355c1eee6d95638e2213cb14",
+      "source": {
+        "file": "algzoo/2nd_argmax_16_10_s4.npz",
+        "inputs": "real",
+        "sha256": "441e1c508dfcefbec107ce84cf8ffbde856e736e52f3a6489fda578245b4ac05"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "f9483f7ae526e2ec10d29baa7fba97f9548c47e49c7f4f98320049c17e021605",
+      "weights": "rnn-2nd-argmax10-real-k1024-s4.npz"
+    },
+    {
+      "B": 7434770770338565439778164299532718,
+      "E": 2478,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax10-real-k1024-s5",
+      "n_inputs": 1267650600228229401496703205376,
+      "real_accuracy": 0.953097939491272,
+      "real_correct": 1208195175072399583198712954880,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 15990330,
+        "seed": 20261202,
+        "standard_error": 5.161842851907247e-05
+      },
+      "seed": 5,
+      "setting": "k1024",
+      "sha256": "2186ce48638aff441741bbaed8fba0079904f90ec646b96d5a16464647b02d1c",
+      "source": {
+        "file": "algzoo/2nd_argmax_16_10_s5.npz",
+        "inputs": "real",
+        "sha256": "93ec78ef68b5ca1af97fcea09195e672011d451502db6f18456d6812f4a1bc8c"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "99a06ebe1177bc28e8f7546344813f7e4e6ac191899497306dea2803e3dba278",
+      "weights": "rnn-2nd-argmax10-real-k1024-s5.npz"
+    }
+  ]
+}
