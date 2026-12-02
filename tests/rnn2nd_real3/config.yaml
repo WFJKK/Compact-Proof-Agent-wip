@@ -26,3 +26,5 @@ cost_model: cost-v4
 control_networks: []
 hygiene: []
 source: "algzoo/2nd_argmax_{d_hidden}_{n_ctx}_s{seed}.npz"
+open_lane:
+  inputs: real

@@ -50,6 +50,10 @@ TEMPLATES = {DISCOVERY: "open_lane_discovery_v1", FORMALIZATION: "open_lane_form
 KERNEL, COMPILED = "kernel", "compiled"
 TEMPLATES_COMPILED = {DISCOVERY: "open_lane_discovery_v2", FORMALIZATION: "open_lane_formalization_v2"}
 GENERAL_COMPILED = "open_lane_v7"  # the first part of the prompt of a session after the proof rounds, in such a run
+# A run on a network that reads real numbers (open_lane.inputs real; it is always compiled): the compiled templates
+# with the passages about inputs, brute force and the specification rewritten (core.open_lane.real_inputs).
+TEMPLATES_REAL = {DISCOVERY: "open_lane_discovery_real_v1", FORMALIZATION: "open_lane_formalization_real_v1"}
+GENERAL_REAL = "open_lane_real_v1"
 STATE_FILE = "workflow.json"
 PROBES_FILE = "probes.json"
 TRANSITION_FILE = "transition.json"
@@ -92,13 +96,22 @@ def is_compiled(cfg: dict) -> bool:
     return instance(cfg) == COMPILED
 
 
+def is_real(cfg: dict) -> bool:
+    """Whether the run is about a network on real inputs (open_lane.inputs, the model folder's)."""
+    return (cfg.get("open_lane") or {}).get("inputs") == "real"
+
+
 def templates(cfg: dict) -> dict:
     """The phases' prompt templates of a python_then_lean run."""
+    if is_real(cfg):
+        return TEMPLATES_REAL
     return TEMPLATES_COMPILED if is_compiled(cfg) else TEMPLATES
 
 
 def general_template(cfg: dict) -> str:
     """The template whose first part a session outside the phases gets (a session after the proof rounds)."""
+    if is_real(cfg):
+        return GENERAL_REAL
     return GENERAL_COMPILED if is_compiled(cfg) else cfg["prompt_template"]
 
 

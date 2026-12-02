@@ -52,7 +52,7 @@ def check(cfg: dict, log=print, runner=None) -> dict:
     data, messages = _parse_output(out)
     init = cli_init(out)
     answer = _join(messages) if messages else str((data or {}).get("result") or "")
-    terms = surfaces.definition(cfg["open_lane"]["knowledge"])["forbidden"]
+    terms = surfaces.definition(surfaces.surface_name(cfg["open_lane"]))["forbidden"]
     terms += [re.escape(t) for t in forbidden(load_model_folder(resolve(cfg["model"])))]
     found = sorted({m.group(0) for t in terms for m in re.finditer(t, answer, re.I)})
     lines = [l for l in answer.splitlines() if re.search(MARKERS, l, re.I)]

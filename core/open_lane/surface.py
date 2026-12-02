@@ -18,6 +18,11 @@ named surface, one per knowledge condition, in core/open_lane/surface/<condition
   library which the run does not show is not counted (core.open_lane.offered), and `probes` names constants
   that must come out shown and closed, as a check of that reading against the library the project built.
 
+A surface may extend another (`extends`): it shows what that one shows and what it lists itself, its own
+excerpt of a file in place of the other's, and nothing the other forbids. A run on a network that reads real
+numbers (open_lane.inputs real) gets its knowledge condition's surface for such networks, `<condition>-real`,
+which adds the specification on real inputs and the rule for one cell.
+
 A run's worked examples (open_lane.example, split_example, second_example) are added: each file alone, or,
 for a surface of folders, the example's folder.
 
@@ -47,25 +52,40 @@ class SurfaceError(ValueError):
     """Why a run may not start: something shown to the agent is not what the surface allows."""
 
 
-def definition(knowledge: str) -> dict:
-    """The surface of a knowledge condition, as its SURFACE.yaml states it."""
+def definition(knowledge: str, _seen: tuple = ()) -> dict:
+    """The surface of a knowledge condition, as its SURFACE.yaml states it (with the surface it extends, if any).
+    `excerpt_dirs` says which surface's folder holds each excerpt."""
     path = SURFACES / knowledge / "SURFACE.yaml"
     if not path.is_file():
         raise SurfaceError(f"no surface is defined for the {knowledge}-knowledge condition ({path})")
+    if knowledge in _seen:
+        raise SurfaceError(f"{path}: the surfaces extend each other in a circle")
     d = yaml.safe_load(path.read_text()) or {}
     probes = d.get("probes") or {}
-    out = {"knowledge": knowledge, "whole": list(d.get("whole") or []), "excerpts": list(d.get("excerpts") or []),
-           "prefixes": list(d.get("prefixes") or []), "forbidden": list(d.get("forbidden") or []),
-           "library": d.get("library") or None,
-           "probes": {"shown": list(probes.get("shown") or []), "closed": list(probes.get("closed") or [])}}
+    base = definition(d["extends"], (*_seen, knowledge)) if d.get("extends") else {
+        "whole": [], "excerpts": [], "excerpt_dirs": {}, "prefixes": [], "forbidden": [], "library": None,
+        "probes": {"shown": [], "closed": []}}
+    own_excerpts = list(d.get("excerpts") or [])
+    excerpts = [rel for rel in base["excerpts"] if rel not in own_excerpts] + own_excerpts
+    out = {"knowledge": knowledge,
+           "whole": [rel for rel in base["whole"] if rel not in own_excerpts] + [
+               rel for rel in d.get("whole") or [] if rel not in base["whole"]],
+           "excerpts": excerpts,
+           "excerpt_dirs": {**{rel: base["excerpt_dirs"][rel] for rel in base["excerpts"] if rel not in own_excerpts},
+                            **{rel: str(SURFACES / knowledge) for rel in own_excerpts}},
+           "prefixes": base["prefixes"] + [x for x in d.get("prefixes") or [] if x not in base["prefixes"]],
+           "forbidden": base["forbidden"] + [x for x in d.get("forbidden") or [] if x not in base["forbidden"]],
+           "library": d.get("library") or base["library"],
+           "probes": {k: base["probes"][k] + [x for x in probes.get(k) or [] if x not in base["probes"][k]]
+                      for k in ("shown", "closed")}}
     if out["library"] is not None and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", str(out["library"])):
         raise SurfaceError(f"{path}: library {out['library']!r} is not the name of a Lean library")
     for rel in out["whole"] + out["excerpts"] + out["prefixes"]:
         if not isinstance(rel, str) or rel.startswith("/") or ".." in rel:
             raise SurfaceError(f"{path}: {rel!r} is not a path inside the Lean project")
     for rel in out["excerpts"]:
-        if not (SURFACES / knowledge / rel).is_file():
-            raise SurfaceError(f"{path} lists the excerpt {rel}, but {SURFACES / knowledge / rel} is missing")
+        if not (Path(out["excerpt_dirs"][rel]) / rel).is_file():
+            raise SurfaceError(f"{path} lists the excerpt {rel}, but {Path(out['excerpt_dirs'][rel]) / rel} is missing")
     for rx in out["forbidden"]:
         try:
             re.compile(rx, re.I)
@@ -96,18 +116,25 @@ def example_folders(ol: dict) -> list[str]:
     return out
 
 
+def surface_name(ol: dict) -> str:
+    """The surface of a run's knowledge condition, for the network it is about: `<condition>-real` for a network
+    on real inputs (open_lane.inputs), the condition's own otherwise."""
+    knowledge = ol.get("knowledge", "minimal")
+    return f"{knowledge}-real" if ol.get("inputs") == "real" else knowledge
+
+
 def of_run(cfg: dict) -> dict:
     """The surface of a run: its knowledge condition's, with the run's worked examples. `files` maps each
     path the agent may name to the file it is served from (the Lean project's, or an excerpt's). A surface
     of single files gets each example's file; a surface of folders gets each example's folder."""
     ol = cfg["open_lane"]
-    d = definition(ol.get("knowledge", "minimal"))
+    d = definition(surface_name(ol))
     project = Path(ol["lean_project"]).expanduser().resolve()
     prefixes = list(d["prefixes"])
     if prefixes:
         prefixes += [f for f in example_folders(ol) if not f.startswith(tuple(prefixes))]
     files = {rel: str(project / rel) for rel in d["whole"] + ([] if prefixes else examples(ol))}
-    files.update({rel: str(SURFACES / d["knowledge"] / rel) for rel in d["excerpts"]})
+    files.update({rel: str(Path(d["excerpt_dirs"][rel]) / rel) for rel in d["excerpts"]})
     return {"knowledge": d["knowledge"], "files": dict(sorted(files.items())), "excerpts": d["excerpts"],
             "prefixes": prefixes, "forbidden": d["forbidden"], "library": d["library"], "probes": d["probes"]}
 

@@ -214,6 +214,9 @@ open_lane:
   # whose prompt or files would show something that surface forbids (an earlier proof as second_example, say)
   # does not start.
   knowledge: minimal
+  # What the network reads: tokens, or real numbers (a proof then counts cells and bounds a probability: the Lean
+  # service's docs/REAL_INPUTS.md). The model folder's config.yaml says which (open_lane.inputs), not a run.
+  inputs: tokens
   # How the proof rounds are organised (docs/OPEN_LANE.md, "Choosing a workflow"; core/open_lane/workflow.py),
   # chosen before a run starts and kept for its whole life:
   #   interleaved       the agent explores in Python and develops and submits Lean proofs in every round

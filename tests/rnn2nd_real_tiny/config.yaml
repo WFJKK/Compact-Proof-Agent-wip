@@ -1,0 +1,31 @@
+# The second-largest of 3 numbers on real inputs, on the recurrent network of models/rnn-2nd-argmax10-real
+# (model.py and task.py, copied) at 3 numbers and 4 units, with 8 bins: 8^3 = 512 cells, few enough for a checker
+# to run the rule for one cell on every one of them. Its networks are ARC's untrained ones, as tests/rnn2nd_tiny's
+# (AlgZoo saves each seed's model before any training), so the network says nothing about the trained ones; at
+# this width of bins the rule accepts some cells of an untrained network and none of a trained one. Used by the
+# Lean service's worked example for networks on real inputs (examples/open_lane/rnn_real_tiny_run) and its tests.
+# The zoo: python3 models/rnn-2nd-argmax10-real/make_zoo.py --folder tests/rnn2nd_real_tiny --samples 1048576
+size_settings:
+  k8:
+    n_ctx: 3
+    n_bins: 8
+    d_hidden: 4
+seeds: [0, 1]
+split:
+  held_out_per_setting: 1
+  seed: 7
+  held_out_seeds:
+    k8: [1]
+training:
+  optimizer: AdamW
+  lr: 0.02
+  weight_decay: 0.001
+  batch_size: 1024
+  steps: 1048576
+zoo_path: zoo
+cost_model: cost-v4
+control_networks: []
+hygiene: []
+source: "algzoo/2nd_argmax_{d_hidden}_{n_ctx}_init_s{seed}.npz"
+open_lane:
+  inputs: real

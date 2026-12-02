@@ -80,7 +80,8 @@ def read_run_config_file(path: str | Path, _seen: tuple = ()) -> dict:
     return out
 
 
-MODEL_OPEN_LANE_KEYS = ("example", "extra_sources", "notes", "task_text")
+MODEL_OPEN_LANE_KEYS = ("example", "extra_sources", "notes", "task_text", "inputs")
+INPUT_KINDS = ("tokens", "real")  # open_lane.inputs, the model folder's (core.model_folder: OPEN_LANE_FACTS)
 INSTANCES = ("kernel", "compiled")  # open_lane.instance: who runs the checker on the network (the Lean service's scored.run)
 
 
@@ -295,7 +296,8 @@ OPEN_LANE_KEYS = {"enabled", "lean_project", "work_dir", "python", "compile_call
                   "max_turns", "worker_seconds", "notes_reserve_seconds", "python_workspace_mb", "python_workspace_files", "stall_rounds", "fake_scripts", "task_text", "example", "extra_sources", "knowledge", "second_example", "notes",
                   "seed_check", "scaling", "code_review", "split_example", "workflow_mode", "discovery_rounds", "probe_compile_calls",
                   "probe_auxiliary_submissions", "probe_seconds", "research_workspace_mb", "research_workspace_files",
-                  "continue_from", "continue_note", "carried_replace", "instance", "start_drafts", "scaling_steps", "scaling_names"}
+                  "continue_from", "continue_note", "carried_replace", "instance", "start_drafts", "scaling_steps", "scaling_names",
+                  "inputs"}
 # The scaling proofs after a run (core/open_lane/scaling). A step is the session for the general checker, the
 # sessions for every size of the network (one each), or the session for one size, named by its symbol.
 SCALING_GENERAL = "general"
@@ -491,6 +493,12 @@ def open_lane_errors(cfg: dict) -> list[str]:
                       "(open_lane.continue_from) starts from that run's modules")
     if ol.get("knowledge") not in KNOWLEDGE_CONDITIONS:
         errors.append(f"open_lane.knowledge must be one of {', '.join(KNOWLEDGE_CONDITIONS)}")
+    if ol.get("inputs", "tokens") not in INPUT_KINDS:
+        errors.append(f"open_lane.inputs must be one of {', '.join(INPUT_KINDS)} (the model folder's config.yaml says which)")
+    elif ol.get("inputs", "tokens") != model_open_lane(cfg.get("model")).get("inputs", "tokens"):
+        errors.append("open_lane.inputs is the model folder's to say (its config.yaml), not a run's")
+    elif ol.get("inputs") == "real" and ol.get("instance") != "compiled":
+        errors.append("a network on real inputs is scored with its checker run by the Lean service: open_lane.instance compiled")
     errors += workflow_errors(cfg, ol)
     errors = [f"open_lane: {e}" if not e.startswith("open_lane") else e for e in errors]
     if ol.get("enabled") is True and not errors:

@@ -1,0 +1,53 @@
+# What a minimal-knowledge run on a network that reads real numbers shows the agent of the Lean project
+# (core/open_lane/surface.py; open_lane.inputs real). Everything the minimal surface shows, and what such a network
+# adds: the specification on real inputs (what the network computes on numbers, what "correct" means, the
+# probability of a correct answer and what a count of cells claims), the table of cut-point bounds and its test,
+# counting cells, and the rule for one cell (Interp.rcell) with what it is charged and that it is right. Not the
+# measure theory behind the count (Normal.lean), nor how the rule for one cell bounds the network over a cell
+# (GeneralRealDef.lean, GeneralReal.lean).
+extends: minimal
+
+whole:
+  - CompactCheck/SpecReal.lean
+  - CompactCheck/CorrectReal.lean
+  - CompactCheck/SemanticsReal.lean
+  - CompactCheck/TaskRealDef.lean
+  - CompactCheck/TaskReal.lean
+  - CompactCheck/NormalTable.lean
+  - CompactCheck/QuantileTest.lean
+  - CompactCheck/CellCount.lean
+  - CompactCheck/CellRuleDef.lean
+  - CompactCheck/CellRule.lean
+
+# In place of the minimal surface's: CountedOps and the allowlist with the rule for one cell (and the real
+# task's data); Bins without its import of Mathlib's order intervals.
+excerpts:
+  - CompactCheck/CountedOps.lean
+  - accept/allowlist.txt
+  - CompactCheck/Bins.lean
+
+probes:
+  shown:
+    - CompactCheck.Interp.rcell
+    - CompactCheck.Interp.counting_rcell
+    - CompactCheck.CostM.rcell
+    - CompactCheck.CostM.rcell_correct
+    - CompactCheck.CostM.rcell_cellRight
+    - CompactCheck.CellRight
+    - CompactCheck.numCellsRight
+    - CompactCheck.CellsBound
+    - CompactCheck.QuantileBounds
+    - CompactCheck.cellsBound_of_le
+    - CompactCheck.quantileBounds_of_ok
+    - CompactCheck.quantileBoundsOk
+    - CompactCheck.probCorrect
+    - CompactCheck.CorrectAt
+    - CompactCheck.RTask
+    - CompactCheck.RTask.space
+    - CompactCheck.RTask.cellLabel
+    - CompactCheck.secondArgmaxRealTask
+    - CompactCheck.secondArgmaxRealLabel
+    - CompactCheck.binTables
+    - CompactCheck.Normal.bin
+    - CompactCheck.Normal.tableOk
+  # (the minimal surface's closed probes apply; the real library's are added once Lean has read it)
