@@ -1198,7 +1198,7 @@ LATEST NOTES
 
 </details>
 
-#### Slots filled the same way in both runs
+#### Slots filled the same way in every run
 
 Part 1:
 
@@ -1262,7 +1262,7 @@ Part 1:
 - `{SECOND_EXAMPLE}`: nothing.
 - `{RESEARCH_LIMITS}`: "The folder holds up to 50 MB in 500 files."
 - `{RESEARCH_TOOLS}`: the seven tools, and the files of the Lean project that read_file and search_library reach.
-  In the attention run the worked example's path is its own.
+  In the attention and the recurrent run the worked example's path is its own.
 
   <details>
   <summary>The text in the linear run</summary>
@@ -1351,7 +1351,7 @@ Part 1:
 
   </details>
 
-- `{BUDGETS}`, with 5,400 s of wall clock in the attention run:
+- `{BUDGETS}`, with 5,400 s of wall clock in the attention and the recurrent run:
 
   > 60 lean_check calls, 40 run_python calls, 4 submissions, 3,600 s of wall clock, of which the last 600 s are
   > kept for your answer. Every tool's answer says how many seconds are left before them (`remaining.seconds`); no
@@ -1402,15 +1402,15 @@ In round 1 the research folder, the receipts, the workspace and the notes are em
 
 #### Slots each run fills in
 
-| Slot | Linear max of 4 | Attention max of 4 |
-| --- | --- | --- |
-| `{MODEL_SOURCE}` | [`models/max4/model.py`](models/max4/model.py) | [`models/attn-max4/model.py`](models/attn-max4/model.py) |
-| `{TASK_DESCRIPTION}` | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. Which output is correct is defined by the label function of the protected module's task (`task.label`). | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. The network's output is read at the last position. Which output is correct is defined by the label function of the protected module's task (`task.label`). |
-| `{SIZE_SETTINGS}` | v64: n_ctx=4, d_vocab=64, d_model=8 (16,777,216 inputs) | v64: n_ctx=4, d_vocab=64, d_model=32, d_head=32 (16,777,216 inputs) |
-| `{NETWORKS}` | max4-v64-s0 (v64): correct 16,743,886 of 16,777,216 (99.801%); E 1,088; B 11,257,513,024 | attn-max4-v64-s0 (v64): correct 16,775,920 of 16,777,216 (99.992%); E 8,320; B 220,771,393,664 |
-| `{EXAMPLE}` | brute force on a max-of-2 network of the same kind, [`Max2TinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean) | brute force on a max-of-2 network of the same architecture, [`AttnTinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/attn_max2_tiny_run/Candidate/AttnTinyRun.lean) |
-| `{EXTRA_SOURCES}` | nothing | the parts of [`CountedGeneral.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneral.lean), [`CountedGeneralSound.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneralSound.lean) and [`ExpSound.lean`](core/open_lane/surface/minimal/CompactCheck/ExpSound.lean) that the run offers: one input's forward pass on a general network as a counted operation, that it is sound, and the bounds on the exponential |
-| `{MODEL_NOTES}` | below | below |
+| Slot | Linear max of 4 | Attention max of 4 | Second-largest of 3 |
+| --- | --- | --- | --- |
+| `{MODEL_SOURCE}` | [`models/max4/model.py`](models/max4/model.py) | [`models/attn-max4/model.py`](models/attn-max4/model.py) | [`models/rnn-2nd-argmax3/model.py`](models/rnn-2nd-argmax3/model.py) |
+| `{TASK_DESCRIPTION}` | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. Which output is correct is defined by the label function of the protected module's task (`task.label`). | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. The network's output is read at the last position. Which output is correct is defined by the label function of the protected module's task (`task.label`). | Each input is a sequence of n_ctx tokens in {0, ..., n_values - 1}, given as one-hot vectors; the output is one of the positions 0 to n_ctx - 1. Which output is correct is defined by the label function of the protected module's task (`task.label`). |
+| `{SIZE_SETTINGS}` | v64: n_ctx=4, d_vocab=64, d_model=8 (16,777,216 inputs) | v64: n_ctx=4, d_vocab=64, d_model=32, d_head=32 (16,777,216 inputs) | k1024: n_ctx=3, n_values=1024, d_hidden=4 (1,073,741,824 inputs) |
+| `{NETWORKS}` | max4-v64-s0 (v64): correct 16,743,886 of 16,777,216 (99.801%); E 1,088; B 11,257,513,024 | attn-max4-v64-s0 (v64): correct 16,775,920 of 16,777,216 (99.992%); E 8,320; B 220,771,393,664 | rnn-2nd-argmax3-k1024-s0 (k1024): correct 1,057,079,285 of 1,073,741,824 (98.448%); E 1,056; B 86,973,088,800 |
+| `{EXAMPLE}` | brute force on a max-of-2 network of the same kind, [`Max2TinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean) | brute force on a max-of-2 network of the same architecture, [`AttnTinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/attn_max2_tiny_run/Candidate/AttnTinyRun.lean) | brute force on a smaller network of the same architecture, `RnnTinyRun.lean` (`examples/open_lane/rnn_tiny_run/` in the Lean service) |
+| `{EXTRA_SOURCES}` | nothing | the parts of [`CountedGeneral.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneral.lean), [`CountedGeneralSound.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneralSound.lean) and [`ExpSound.lean`](core/open_lane/surface/minimal/CompactCheck/ExpSound.lean) that the run offers: one input's forward pass on a general network as a counted operation, that it is sound, and the bounds on the exponential | nothing |
+| `{MODEL_NOTES}` | below | below | below |
 
 `{MODEL_NOTES}` of the linear run:
 
@@ -1448,6 +1448,27 @@ Of the attention run:
   inputs. A compiled checker that mentions it builds the whole list
   before it does anything else: 32 s for the nine runs of 64 forward
   passes taken from it, on a network with as many inputs.
+```
+
+Of the recurrent run:
+
+```text
+- The worked example below is brute force on a smaller network of this
+  architecture (three positions, 4 values, 4 units, 64 inputs), not
+  this session's network. Its checker and its soundness proof hold for
+  any size.
+- At 1,024 values `allInputs task.space` is a list of 1,073,741,824
+  inputs: far too many to build. A checker that runs the single rule
+  on every input does not finish.
+- Elaborating a proof that leaves Lean to unfold `task.space` (as
+  unifying a checker with its definition can) reaches Lean's
+  recursion limit at 1,024 values, where `List.range 1024` is
+  unfolded: rewrite with the definitions (`rw [CostM.exec, D] at h`)
+  instead. Measured on 30 November 2026 (the Lean service at policy
+  v16): the single rule on 1,024 inputs of this network, compiled,
+  on the network and its eight copies, with the whole submission,
+  12 s; the first submission also exports the network and builds
+  its module, 82 s.
 ```
 
 #### The reading
