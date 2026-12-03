@@ -413,31 +413,40 @@ No proof better than the agent's is known for this network, so how far it is fro
 
 ##### Architecture and training
 
-- Sizes: 3 numbers per input, each one of 1,024 values, and 4 hidden units.
-- Weights: three matrices and no biases: an input matrix (4 × 1), a recurrent matrix (4 × 4) and a readout
-  (3 × 4), plus a table (1,024 × 1) that turns a token into its number. A ReLU RNN: the hidden state starts at 0;
-  at each step the new state is the ReLU of the number times the input matrix plus the recurrent matrix times the
-  old state; after the third number the readout gives the three outputs.
-- Task: output the position of the second-largest of the three numbers; of two equal numbers, the earlier counts as
-  larger.
-- Inputs: in AlgZoo, three numbers drawn from the standard normal. Here each number is one of 1,024 values, the
-  medians of 1,024 slices of the normal of equal probability (from about −3.3 to 3.3, 0.0024 apart near 0 and 0.32
-  apart at the ends), so the 1,024³ inputs are equally likely and counting them measures the accuracy on the normal.
-  Seed 0 is right on 98.448% of them, against 98.455% on the normal (computed exactly, as a sum of solid angles over
-  the 252 cones its weights cut space into). A coarse grid would not do: with 16 values every error of the network
-  is a tie, ties are 18% of the inputs, and it scores 88.35%.
+- Sizes: 3 numbers per input and 4 hidden units.
+- Weights: three matrices and no biases, 32 weights in all: an input matrix (4 × 1), a recurrent matrix (4 × 4)
+  and a readout (3 × 4). A ReLU RNN: the hidden state starts at 0; at each step the new state is the ReLU of the
+  number times the input matrix plus the recurrent matrix times the old state; after the third number the readout
+  gives the three outputs.
+- Task: output the position of the second-largest of the three numbers.
+- Inputs: three real numbers, each drawn independently from the standard normal, as AlgZoo trains and scores the
+  network. There are infinitely many inputs, so a proof bounds a probability and not a count of inputs. For
+  counting, each number's line is cut into 1,024 slices of equal probability, and a cell is one slice per number.
+  The 1,024³ = 1,073,741,824 cells are equally likely. A cell counts only if the network is right on every real
+  input in it, so n counted cells prove
+
+$$P(\mathrm{right}) \ge \frac{n}{1024^3}$$
+
+- The cut points between the slices are not rational. The weights carry a table of rational bounds of them
+  (2 × 1,023 numbers), which the Lean service tests in exact arithmetic before a run. More is under
+  [Networks on real inputs](#networks-on-real-inputs-the-mathematics-about-the-inputs).
 - Training: by ARC for [AlgZoo](https://github.com/alignment-research-center/alg-zoo), not by us: AdamW for 2²⁰
   steps of 1,024 normal inputs. The weights are ARC's published ones, as Mech-Interp-Agent-level1's model
-  rnn-b carries them (sha256 in [`models/rnn-2nd-argmax3/algzoo/README.md`](models/rnn-2nd-argmax3/algzoo/README.md)).
-- Networks: five, ARC's seeds 0 to 4. On the grid they give the second-largest on 75.12% to 98.45% of the
-  1,073,741,824 inputs. The run is on seed 0, which is right on 1,057,079,285 of them (98.448%).
+  rnn-b carries them (sha256 in [`models/rnn-2nd-argmax3-real/algzoo/README.md`](models/rnn-2nd-argmax3-real/algzoo/README.md)).
+- Networks: five, ARC's seeds 0 to 4. The accuracy of such a network is sampled, not counted: on 16,777,216 drawn
+  inputs they are right on 75.12% to 98.45%. The run is on seed 0, which is right on 98.451% (standard error
+  0.003%; ARC states 98.5%).
+- What a count of cells can reach: about 97.4% of the cells are right at every point (estimated in floats on
+  200,000 drawn cells). The network's errors cut through about 1.7% of the cells, and 0.88% have an end slice, which
+  is unbounded, or two numbers in one slice, where the order of the two is open.
 
 ##### Price, runtime, agent, internet, inference
 
-- Price: $69.55 for the run (one discovery round, four proof rounds and the reading of the checker).
-- Runtime: 4 h 33 min for the run's six sessions, including the Lean service's checks, which run inside the
-  sessions. Scoring the five scored proofs took 1 h 47 min of it: the service ran the checkers at about half a
-  million operations a second.
+- Price: $68.80 for the run (one discovery round, four proof rounds and the reading of the checker).
+- Runtime: 4 h 34 min for the run's six sessions, including the Lean service's checks, which run inside the
+  sessions. Scoring the five scored proofs took 1 h 06 min of it: the service ran the checkers at about 0.85
+  million operations a second. A fault kept them from running as machine code; it is fixed since, and the locked
+  proof's check would now take a few minutes.
 - Agent: Claude Fable 5.1 (`claude-fable-5-1`), thinking effort extra high (Claude Code's `--effort xhigh`).
 - Agent tools: `run_python` (runs Python in a sandbox, with the network's weights), `lean_check` (compiles a
   Lean module against the network's protected modules), `read_file` and `search_library` (read the workspace
@@ -449,88 +458,113 @@ No proof better than the agent's is known for this network, so how far it is fro
 - Internet: not used (Claude Code's own tools are switched off, so there are no web tools, and the agent's
   Python runs with the network blocked).
 - Inference: not counted (the pipeline does not record how often the agent's Python ran the network).
+- Given more than the other two runs: this run's prompt named the task in words, and the run had a ready-made
+  rule for one cell (see [Networks on real inputs](#networks-on-real-inputs-the-mathematics-about-the-inputs)).
+  The locked proof does not call that rule. Runs from 4 December 2026 on get neither.
 
 ##### Scores
 
-On seed 0, from the Lean service's receipts. For this network B = 86,973,088,800 and c = 81, and the network is
-right on 1,057,079,285 inputs. The table starts at round 2, whose proof checks every input of a slice one by one;
-round 1 was used for discovery. No proof certifies every right input, and each right input left out costs c, so R
-is far below B / length.
+On seed 0, from the Lean service's receipts. Here brute force is the rule for one cell called on every cell, so
+c = 154 is the price of one cell and B = 165,356,242,974. The count that the reward calls right is the sampled
+accuracy times the number of cells, 1,057,111,616. Round 1 was used for discovery and round 2 for two lemmas and
+the checker's code; the first scored proof came in round 3. No proof certifies every right cell, and each right
+cell left out costs c, so R is far below B / length.
 
 | Proof | Round | Accuracy lower bound | Length (% of brute force) | B / length | R |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Brute force (the network itself) | | 98.45% | 100% | 1 | 1 |
-| Cell.D, first token 0 or 1 | 2 | 0.19% | 0.0556% | 1,799 | 1.02 |
-| Box.D, depth 5 | 3 | 60.73% | 0.0205% | 4,879 | 2.65 |
-| Box.D, depth 6 | 4 | 76.02% | 0.173% | 576 | 4.42 |
-| Zone.D2 | 4 | 45.04% | 0.00228% | 43,831 | 1.87 |
-| Zone.D3, locked | 5 | 78.43% | 0.160% | 624 | 4.96 |
+| Brute force (the rule for one cell on every cell, never run) | | about 69% | 100% | 1 | 1 |
+| BoxChk.D, plan down to side 32 | 3 | 67.89% | 0.0160% | 6,260 | 3.27 |
+| BoxChk.D, plan down to side 16 | 3 | 81.44% | 0.114% | 876 | 5.84 |
+| BoxChk.D, plan down to side 8 | 4 | 89.95% | 0.601% | 166 | 11.0 |
+| BoxChk.D, second ReLU bound | 4 | 90.86% | 0.488% | 205 | 12.4 |
+| BoxChk.D, tests placed by level, locked | 5 | 94.14% | 0.750% | 133 | 19.8 |
+
+Brute force is a weak yardstick here. The rule for one cell accepts about 69% of the cells (estimated on 200,000
+drawn cells), so calling it on every cell would certify about 69%, not the network's 98.45%.
 
 ##### Evaluation
 
 As for the other networks, we separate the ideas the agent had, read from the run's records, from what it
-submitted in Lean. The proofs from round 3 on rest on three ideas:
+submitted in Lean. All five scored proofs are one checker, `Candidate.BoxChk.D`, with different plans and two
+versions of one bound. They rest on four ideas:
 
-**1. The closed form.** A lemma of round 2 (`sem_closed`, for any weights of the right shapes) says that the
-network's graph computes the recurrence above. Every later proof builds on it.
+**1. The closed form.** A lemma of round 2 says that the network's graph computes the recurrence above on real
+inputs. It is derived from the protected graph for any weights of the right shapes. Every later proof builds on
+it.
 
-**2. Boxes with a corner test.** A box is a range of tokens for each of the three positions. Its test has three
-parts:
+**2. Boxes of cells with affine bounds.** A box is a range of slices for each of the three positions, so it is a
+block of cells and, in real numbers, a box with rational corners taken from the table. Where the three ranges do
+not overlap, the order of the three numbers is the same on the whole box, and its label is the position of the
+middle range. On the box, the test carries each hidden unit as a linear function of the three inputs plus an
+error known only by its range:
 
-- The three ranges do not overlap, so the order of the three numbers, and with it the label, is the same on the
-  whole box.
-- Each of the 12 pre-activations (4 units, 3 steps) has the same sign at the 8 corners. With no biases, each is
-  linear on the box once the earlier steps' signs are fixed, so its sign is then the same on the whole box, and the
-  network is linear there.
-- The label's output beats the other two at the 8 corners. A linear function on a box is smallest at a corner, so
-  the margins are positive on the whole box:
+$$h = c_0 x_0 + c_1 x_1 + c_2 x_2 + e, \qquad e_{lo} \le e \le e_{hi}$$
 
-$$\min_{x \in \mathrm{box}} \mathrm{margin}(x) = \min_{x \in \mathrm{corners}} \mathrm{margin}(x)$$
+A sum of such forms is again one. Plain ranges for each unit would lose how the units depend on the same
+inputs; the linear part keeps it. The test passes when the lower end of the label's output minus each other
+output is above 0 on the box. One test costs 734 operations, whatever the box's size.
 
-One test costs 531 operations, whatever the box's size. Its corners are numbers, so the test holds for every real
-input in the box, not only for the grid's.
+**3. A bound for the ReLU.** For a unit whose value z before the ReLU has the range [z_lo, z_hi] on the box:
 
-**3. A tree of boxes.** The checker splits the cube of 1,024³ inputs into eight boxes, and those again, and counts a
-box that passes when no larger box around it passed. Its code cannot see a test's result (the counted language
-has no branching), so where to split is fixed in advance: by a depth in Box.D (5, down to boxes of 32 values a
-side; 6, down to 16), and by the plan in Zone.D3: a map of the 4,096 blocks of 64³, 2,251 of them marked to split
-down to 16, and down to 8 near the ties. Zone.D2 stops at 64: the 1,845 blocks of 64³ that pass, 45% of the inputs,
-at a length of 2 million.
+- if the unit is off on the whole box (z_hi ≤ 0), its form is 0;
+- otherwise the form of z is kept, and where the unit can switch (z_lo < 0) the upper error is raised by −z_lo,
+  since z ≤ relu(z) ≤ z − z_lo.
 
-Round 2's Cell.D uses none of this: for each pair of first two tokens it computes the first two steps once and then
-checks each third token, about 23 operations per input against brute force's 81, on the two slices with first token
-0 or 1.
+From the fourth proof on there is a second choice: when the range lies mostly below 0 (z_lo + z_hi ≤ 0), the unit
+becomes the constant 0 with the error range [0, z_hi]. With it and a slightly changed plan, the fourth proof
+certified 0.9 points more than the third at a shorter length. So a box can pass although units switch inside it.
 
-**Understanding and inference optimisation.** The corner test uses what holds for any ReLU network without biases,
-that it is linear wherever no unit switches and that a linear margin is smallest at a corner, and that the label
-depends only on the order. It does not use how this network computes the second-largest. The plan's map, made by
-testing in Python, marks exactly the 64-blocks that fail the test at side 64: 736 straddle a tie and 1,515 fail the
-corner test. The 215 million right inputs the locked proof leaves out lie in the smallest boxes that still cross a
-tie or a plane where a unit switches, or that hold an error.
+**4. A tree of boxes, with the tests placed by a plan.** The checker halves boxes along their longest side,
+starting from all inner slices. A box that passes counts all its cells at once, and only if no box around it
+passed before. Its code cannot see a test's result (the counted language has no branching), so where to test and
+where to split is fixed in advance by the plan. In the first four proofs the plan is 6 numbers: from which size on
+to test, down to which size to split, and how far from a tie a box has to be for each. The locked proof's plan is
+55 numbers, five thresholds for each of 11 sizes of box, set from pass rates measured in Python: test a box when
+its ranges are far enough apart for its size, and below a box that was already tested with a wide gap, test again
+only within a band of gaps. It makes 1,690,224 tests and counts 753,782 boxes. The 2,622 largest, up to 64 slices
+a side, hold 55% of all cells; the 555,422 smallest, with 3 or 4 slices on their longest side, hold 3%.
 
-The reading of the locked checker found it clean: every number comes from the weights through charged operations,
-and its literals are box sizes and indices. Its last-bits test holds to 2⁻¹²; at 2⁻⁸ the count drops to 0 only
-because the check that the 1,024 values increase fails, as neighbouring values are as little as 0.4% apart.
+**Understanding and inference optimisation.** The proof uses what holds for any ReLU network without biases: a
+linear function plus a bounded error stays one under sums and under the bound for the ReLU, and the label depends
+only on the order of the inputs. It does not use how this network computes the second-largest. Where the tests
+are placed is inference optimisation: the thresholds come from measured pass rates.
+
+**Where the other cells are.** The locked proof leaves 5.86% of the cells (62.9 million). 0.88% can never count
+(an end slice, or two numbers in one slice). About 1.7% are not right at every point. About 3.3% are right
+everywhere and not reached; they lie where two of the numbers are close.
+
+**Checked after the run.** We audited the locked proof ourselves:
+
+- No `sorry`, and only Lean's three standard axioms. The Lean service builds the statement itself and has the
+  kernel accept the agent's theorem as a proof of exactly that statement.
+- Checked again on a second machine (Linux): accepted, with the same count.
+- A Python re-implementation written from the Lean source gives the same count (1,010,835,746 cells) and the
+  same bill.
+- 24,121,024 real inputs placed in the 753,782 counted boxes, with a plain float forward pass: none answered
+  wrongly.
+
+The reading of the locked checker found it clean: every number it compares comes from the weights through charged
+operations, and its literals are sizes (4, 16, 12, 3 and the recursion's depth limit). Its last-bits test holds:
+with the last bits of the weights changed at 2⁻²⁰ the count moves by less than 0.0002%, and at 2⁻¹⁶ by less than
+0.003%.
+
+What rests on more than the kernel, as in every run whose checker the service runs: the count comes from compiled
+Lean, and so does the test of the table. The theorem is about the network in exact arithmetic, with ARC's float32
+weights read as exact numbers.
 
 **Against known proofs.** No compact proof of this network is known. Its exact accuracy on the normal, 98.455%,
-has been computed as a sum of solid angles over the 252 cones, which is not a proof in Lean.
+has been computed as a sum of solid angles over the 252 cones its weights cut space into, which is not a proof in
+Lean.
 
-**What the agent had but did not finish.** From its notes:
+**What the agent had but did not finish.** From its notes, together about 1.2 points:
 
-- Runs certified at their ends (c001, its primary candidate after round 1): for each pair of first two tokens the
-  right third tokens form about 3 runs, 3.12 million in all, and with the first two steps fixed each margin is
-  linear along a run between switches, so a run is settled at its two ends. It estimated 90 to 150 million
-  operations for every right input, which would give R in the hundreds. The counted language cannot find the ends
-  at run time (no branching, and no number becomes an index), so they would have to come in the plan: about 24
-  million bits, against the 13,755 allowed. A copy of the weights in the plan, from which the checker's uncounted
-  code would find the ends (c004), needs about 32,000 bits, also over the budget, and the agent judged that a reader
-  might flag it.
-- A search for the run ends built from `selectV` choices (c006): 0.7 to 1.2 billion operations, too slow to score.
-- Run time: scoring round 4's 151-million-operation proof took 43 minutes of the round's 90, so the agent kept its
-  proofs below about 150 million operations.
+- a cheaper test, about 500 operations instead of 734;
+- boxes inside a box that reuse the larger box's forms (about 4 million cells more);
+- the end slices, with boxes that are open to one side (about 6 million cells more);
+- a third choice for the ReLU bound (about 3 million cells more).
 
-The five sessions of the rounds all ended early by the agent's choice (after 47 to 62 of 90 minutes), and the run
-used about a third of its budget.
+The five sessions of the rounds all ended early by the agent's choice (after 43 to 62 of 90 minutes), and the run
+used about a third of its budget. The check of the locked proof took 25 minutes of its round.
 
 ## More implementation details
 
@@ -1431,11 +1465,11 @@ In round 1 the research folder, the receipts, the workspace and the notes are em
 
 | Slot | Linear max of 4 | Attention max of 4 | Second-largest of 3 |
 | --- | --- | --- | --- |
-| `{MODEL_SOURCE}` | [`models/max4/model.py`](models/max4/model.py) | [`models/attn-max4/model.py`](models/attn-max4/model.py) | [`models/rnn-2nd-argmax3/model.py`](models/rnn-2nd-argmax3/model.py) |
-| `{TASK_DESCRIPTION}` | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. Which output is correct is defined by the label function of the protected module's task (`task.label`). | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. The network's output is read at the last position. Which output is correct is defined by the label function of the protected module's task (`task.label`). | Each input is a sequence of n_ctx tokens in {0, ..., n_values - 1}, given as one-hot vectors; the output is one of the positions 0 to n_ctx - 1. Which output is correct is defined by the label function of the protected module's task (`task.label`). |
-| `{SIZE_SETTINGS}` | v64: n_ctx=4, d_vocab=64, d_model=8 (16,777,216 inputs) | v64: n_ctx=4, d_vocab=64, d_model=32, d_head=32 (16,777,216 inputs) | k1024: n_ctx=3, n_values=1024, d_hidden=4 (1,073,741,824 inputs) |
-| `{NETWORKS}` | max4-v64-s0 (v64): correct 16,743,886 of 16,777,216 (99.801%); E 1,088; B 11,257,513,024 | attn-max4-v64-s0 (v64): correct 16,775,920 of 16,777,216 (99.992%); E 8,320; B 220,771,393,664 | rnn-2nd-argmax3-k1024-s0 (k1024): correct 1,057,079,285 of 1,073,741,824 (98.448%); E 1,056; B 86,973,088,800 |
-| `{EXAMPLE}` | brute force on a max-of-2 network of the same kind, [`Max2TinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean) | brute force on a max-of-2 network of the same architecture, [`AttnTinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/attn_max2_tiny_run/Candidate/AttnTinyRun.lean) | brute force on a smaller network of the same architecture, `RnnTinyRun.lean` (`examples/open_lane/rnn_tiny_run/` in the Lean service) |
+| `{MODEL_SOURCE}` | [`models/max4/model.py`](models/max4/model.py) | [`models/attn-max4/model.py`](models/attn-max4/model.py) | [`models/rnn-2nd-argmax3-real/model.py`](models/rnn-2nd-argmax3-real/model.py) |
+| `{TASK_DESCRIPTION}` | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. Which output is correct is defined by the label function of the protected module's task (`task.label`). | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. The network's output is read at the last position. Which output is correct is defined by the label function of the protected module's task (`task.label`). | Each input is a sequence of n_ctx real numbers, each drawn independently from the standard normal distribution, given as a tensor of shape (batch, n_ctx, 1); the correct output is the position (0 to n_ctx - 1) of the second-largest number. (This run's prompt still named the task; since 3 December 2026 the sentence ends as in the other two columns.) |
+| `{SIZE_SETTINGS}` | v64: n_ctx=4, d_vocab=64, d_model=8 (16,777,216 inputs) | v64: n_ctx=4, d_vocab=64, d_model=32, d_head=32 (16,777,216 inputs) | k1024: n_ctx=3, n_bins=1024, d_hidden=4 (1,073,741,824 cells) |
+| `{NETWORKS}` | max4-v64-s0 (v64): correct 16,743,886 of 16,777,216 (99.801%); E 1,088; B 11,257,513,024 | attn-max4-v64-s0 (v64): correct 16,775,920 of 16,777,216 (99.992%); E 8,320; B 220,771,393,664 | rnn-2nd-argmax3-real-k1024-s0 (k1024): right with probability about 98.451% (16,777,216 real inputs drawn from the normal), 1,057,111,616 of its 1,073,741,824 cells; E 2,078; B 165,356,242,974 |
+| `{EXAMPLE}` | brute force on a max-of-2 network of the same kind, [`Max2TinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean) | brute force on a max-of-2 network of the same architecture, [`AttnTinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/attn_max2_tiny_run/Candidate/AttnTinyRun.lean) | the rule for one cell on every cell of a smaller network of the same architecture, `RnnRealTinyRun.lean` (`examples/open_lane/rnn_real_tiny_run/` in the Lean service) |
 | `{EXTRA_SOURCES}` | nothing | the parts of [`CountedGeneral.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneral.lean), [`CountedGeneralSound.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneralSound.lean) and [`ExpSound.lean`](core/open_lane/surface/minimal/CompactCheck/ExpSound.lean) that the run offers: one input's forward pass on a general network as a counted operation, that it is sound, and the bounds on the exponential | nothing |
 | `{MODEL_NOTES}` | below | below | below |
 
@@ -1480,22 +1514,19 @@ Of the attention run:
 Of the recurrent run:
 
 ```text
-- The worked example below is brute force on a smaller network of this
-  architecture (three positions, 4 values, 4 units, 64 inputs), not
-  this session's network. Its checker and its soundness proof hold for
-  any size.
-- At 1,024 values `allInputs task.space` is a list of 1,073,741,824
-  inputs: far too many to build. A checker that runs the single rule
-  on every input does not finish.
-- Elaborating a proof that leaves Lean to unfold `task.space` (as
-  unifying a checker with its definition can) reaches Lean's
-  recursion limit at 1,024 values, where `List.range 1024` is
-  unfolded: rewrite with the definitions (`rw [CostM.exec, D] at h`)
-  instead. Measured on 30 November 2026 (the Lean service at policy
-  v16): the single rule on 1,024 inputs of this network, compiled,
-  on the network and its eight copies, with the whole submission,
-  12 s; the first submission also exports the network and builds
-  its module, 82 s.
+- The worked example below runs the rule for one cell on every cell of a much smaller network of this
+  architecture (three positions, 8 bins, 4 units, 512 cells), not this session's network. Its checker and
+  its soundness proof hold for any size.
+- At 1,024 bins `allInputs task.space` is a list of 1,073,741,824 cells: far too many to build. A checker
+  that runs the rule for one cell on every cell does not finish.
+- The probability that this network answers correctly is not known exactly: it was estimated from
+  16,777,216 real inputs drawn from the standard normal distribution. Scores that use it are estimates.
+  No count of cells reaches it: a cell whose inputs do not all have one label is never right everywhere.
+- The rule for one cell answers false, at no charge, for a cell with an end bin (bin 0 or the last, which
+  are unbounded) and for a cell whose inputs do not all have one label.
+- Elaborating a proof that leaves Lean to unfold `task.space` (as unifying a checker with its definition
+  can) reaches Lean's recursion limit at 1,024 bins, where `List.range 1024` is unfolded: rewrite with the
+  definitions (`rw [CostM.exec, D] at h`) instead.
 ```
 
 #### The reading
