@@ -106,8 +106,8 @@ run does not show is accepted but not counted. In the linear run, for example, t
 its own (linearity of the network, a separable margin, a lemma for boxes of inputs and counted matrix products)
 before its first scored proof.
 
-Every operation with its price, and what the prompt carries, are under
-[More implementation details](#more-implementation-details).
+Every operation with its price, what the prompt carries, and what a run on real inputs is given about its
+inputs are under [More implementation details](#more-implementation-details).
 
 ## Results
 
@@ -561,6 +561,33 @@ Every operation a checker can use on the network's numbers, with its price.
 
 There is no division, no square root and no logarithm. A product is `muladd` from zero, and ReLU is `max` with
 zero. Loops and indexing are ordinary Lean and free, and they can never see a number of the network.
+
+### Networks on real inputs: the mathematics about the inputs
+
+A network whose inputs are real numbers (independent, each standard normal) has infinitely many inputs. A proof
+then bounds a probability, and the agent is also given how a count is turned into one. This part is about the
+normal distribution only. It is the same for every such network and says nothing about the weights.
+
+- Slices. Φ(x) is the probability that a standard normal number is below x. The cut points q_1 < ... < q_1023
+  are where Φ(q_j) = j / 1024, so each of the 1,024 slices between them has probability 1/1024.
+- Cells. A cell is one slice per input. The inputs are independent, so with 3 inputs a cell has probability
+  1/1024³.
+- Counting. Cells do not overlap. If the network answers every input of n cells correctly, then
+  P(right) ≥ n / 1024³. This is the theorem a soundness proof ends with (`cellsBound_of_le`).
+- The table. The cut points are not rational, so the weights carry a lower and an upper bound of each, and the
+  service tests the table in exact arithmetic before a run.
+
+The run shows this as `SpecReal`, `CorrectReal`, `CellCount`, `Bins`, `NormalTable`, `QuantileTest`, `TaskReal`,
+`TaskRealDef` and `SemanticsReal`. The proofs about the normal distribution behind the counting theorem are
+not shown and not needed. The agent may prove the bound on the probability any other way.
+
+The accuracy of such a network is itself an estimate: it is measured on 16,777,216 drawn inputs, where a network
+on tokens is counted on every input.
+
+The first run on real inputs (rnn-2nd-argmax3-real-ptl-1, 3 December 2026) was given one thing more: a ready-made
+rule for one cell, with its source and its proof. That rule bounds every operation of the network over the cell
+by a range, which is interval arithmetic. It is more than the rule for one input of the other runs. The run's
+locked checker does not call it.
 
 ### What the prompt carries
 
