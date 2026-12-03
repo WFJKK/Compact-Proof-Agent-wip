@@ -207,6 +207,10 @@ def scored_line(receipt: dict, log) -> bool:
     unit = "cells" if receipt.get("inputs") == "real" else "inputs"  # a network on real inputs: a count of cells
     log(f"accepted and scored: {receipt.get('certified_count')} {unit}, length {scoring.get('length'):,}; {size}"
         + how.get(receipt.get("run"), ""))
+    ran = next((s for s in receipt.get("steps") or [] if s.get("step") == "run" and s.get("code")), None)
+    if ran:  # the service's policy v18: the checker's own code as machine code where it can be built and loaded
+        log("  the checker's own code ran " + ("as machine code" if ran["code"] == "native" else "interpreted")
+            + f" ({str(ran.get('native') or '')[:400]})")
     last = scoring.get("last_bits") or {}
     if last.get("runs"):  # the service's last-bits test (its policy v14)
         fewest = min(r["count"] for r in last["runs"] if r["level"] in last["levels"])
