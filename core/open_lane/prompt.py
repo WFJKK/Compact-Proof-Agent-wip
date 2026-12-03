@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import re
+import textwrap
 from pathlib import Path
 
 from ..agent.build_prompt import CHARS_PER_TOKEN, Prompt, PromptError, fill, forbidden, grid_text, load_template, metric_scores, metric_text
@@ -67,7 +68,7 @@ AIM_UNCOVERED_TEXT = (
 )
 # The same aims on real inputs, where a proof counts cells (WORDS below).
 AIM_REAL = (("for the same inputs, covering inputs still uncertified", "for the same cells, covering cells still uncertified"),
-            ("no proof beats brute force there", "no proof beats the rule for one cell on every cell there"))
+            ("no proof beats brute force there", "no proof beats the cell-by-cell price there"))
 
 
 # In a run with a seed check, when the proof the score rests on cannot be taken there.
@@ -304,9 +305,17 @@ def second_example_text(rel: str | None) -> str:
 
 
 def extra_sources_text(project: Path, rels: list[str], surface: dict) -> str:
-    if not rels:
-        return ""
-    return "\n".join(f"From {rel}:\n{lean_block(_read(project, rel, surface))}" for rel in rels)
+    """What the prompt pastes of the Lean project after the counted language: the files the surface has every
+    prompt paste (`pasted`, under the surface's note on them), then the run's own (open_lane.extra_sources)."""
+    pasted = [rel for rel in surface.get("pasted") or [] if rel not in rels]
+    parts = []
+    if pasted:
+        note = str(surface.get("pasted_note") or "").strip()
+        parts.append((textwrap.fill(note, width=72) + "\n" if note else "") + "\n".join(
+            f"From {rel}:\n{lean_block(_read(project, rel, surface))}" for rel in pasted))
+    if rels:
+        parts.append("\n".join(f"From {rel}:\n{lean_block(_read(project, rel, surface))}" for rel in rels))
+    return "\n".join(parts)
 
 
 def protected_interface(instance: str = workflow.KERNEL) -> str:
@@ -383,13 +392,13 @@ def metric_text_real(cfg: dict, entries: list[dict]) -> str:
             "    F(P) = length(P) + c * (correct - certified(P))\n\n"
             "with correct the network's probability of answering correctly times the number of cells (an estimate "
             "from drawn real inputs, which no count of cells reaches), certified(P) the number of cells P certifies, "
-            "and c what the rule for one cell charges (B divided by the number of cells). F(P) is what P would cost "
-            "with the rest certified one cell at a time: a computed figure, not a proof that was built and checked. "
+            "and c the price of one cell in B (B divided by the number of cells). F(P) is what P would cost "
+            "with every right cell it leaves charged c: a computed figure, not a proof that was built and checked. "
             "The score is B divided by the smallest F over the checked proofs, so it is never below 1. A submission "
             "improves the score when it lowers the best completion cost found so far. With this many cells, the "
             "score follows the share of the probability a proof certifies far more than its length. There are no "
-            f"budgets to aim at.\nE (reading the weights, the table of cut points included) and B (the rule for one "
-            f"cell on every cell): {eb}.")
+            f"budgets to aim at.\nE (reading the weights, the table of cut points included) and B (the cell-by-cell "
+            f"price: every cell at c): {eb}.")
 
 
 def networks_text(entries: list[dict]) -> str:
@@ -505,11 +514,12 @@ def is_real(cfg: dict) -> bool:
 
 
 # How the scoreboard and the receipts name what a proof counts and what finishing costs: inputs and brute force
-# on tokens; on real inputs cells, and the rule for one cell run on each of them (the service's longest proof).
+# on tokens; on real inputs cells, and the cell-by-cell price (every cell at what the Lean service's rule for
+# one cell charges; a price and no supplied proof, since runs are not given that rule).
 WORDS = {False: {"brute": "brute force", "units": "inputs", "unit": "input", "right": "correct inputs",
                  "rest": "inputs by brute force"},
-         True: {"brute": "the rule for one cell on every cell", "units": "cells", "unit": "cell",
-                "right": "right cells (estimated)", "rest": "cells by the rule for one cell"}}
+         True: {"brute": "the cell-by-cell price", "units": "cells", "unit": "cell",
+                "right": "right cells (estimated)", "rest": "cells at the cell-by-cell price"}}
 
 
 def _num(x: float) -> str:
@@ -542,7 +552,7 @@ def finishing_scoreboard(records: list[dict], entries: list[dict], budget_ratio,
                 lines.append(f"  {nid}: 1.000. No proof yet: finishing is {w['brute']}, B = {e['B']:,}.")
             elif d["total"] >= e["B"]:
                 lines.append(f"  {nid}: 1.000. No proof beats {w['brute']} yet (B = {e['B']:,}; one {w['unit']} by "
-                             f"{'the rule for one cell' if real else 'brute force'} costs {_num(d['per_input'])}).")
+                             f"{'that price' if real else 'brute force'} costs {_num(d['per_input'])}).")
             elif d["uncovered"] == 0:
                 lines.append(f"  {nid}: {d['ratio']:.3f}. Cheapest complete proof: length {d['length']:,}, certifying all "
                              f"{e['real_correct']:,} {w['right']} (B = {e['B']:,}).")
@@ -867,7 +877,7 @@ def aim(records: list[dict], entries: list[dict], cfg: dict, k: int, stall: bool
         text = AIM_TEXT.format(scores=f"{cfg['metric']}: " + metric_scores(summary, cfg["metric"]))
     if stall and stalled(records, k, cfg["open_lane"]["stall_rounds"]):
         text += "\n" + STALL_TEXT.format(n=cfg["open_lane"]["stall_rounds"])
-    if is_real(cfg):  # a proof on real inputs counts cells, and its longest proof is the rule for one cell on each
+    if is_real(cfg):  # a proof on real inputs counts cells, and what finishing costs is the cell-by-cell price
         for old, new in AIM_REAL:
             text = text.replace(old, new)
     return text

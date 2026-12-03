@@ -10,6 +10,6 @@ open_lane:
     - path: Candidate/Probe.lean
       with: config/pilot/start/rnn-2nd-argmax10-real-probe/Probe.lean
       note: >-
-        A probe for the dry start: the rule for one cell on the 1,024 cells whose first nine bins are fixed, with
-        its soundness proof.
+        A probe for the dry start: arithmetic on ranges with the table of cut-point bounds, for the first 32 inner
+        bins each with every inner bin (196,224 operations), no cell counted, with its soundness proof.
       scored: {checker: Candidate.Probe.D, sound: Candidate.Probe.D_sound, certificate: []}

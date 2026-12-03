@@ -5,20 +5,28 @@
 #
 # What is different from the grid: the claim is about real numbers. A count n of cells claims
 # n / 2^100 <= P(the network answers right), each cell counting only if every real input in it is answered right
-# (the Lean service's docs/REAL_INPUTS.md). The rule for one cell bounds the network over a cell's box with
-# intervals. At 1,024 bins a box is narrow, but the intervals widen two to three times a step, and after ten steps
-# the rule accepts no cell of this network (2 December 2026: none of 194,255 drawn cells in a float computation,
-# none of the dry start's 1,020 in Lean; on ARC's 3-number network it accepts 69% of all cells). So "the rule
-# for one cell on every cell", the score's 1.000, is a price, not a proof that exists: certifying any of the
-# probability takes an argument of the agent's own. The ratio of a locked proof is close to
-# 1 / (0.9531 - the certified share of the probability), whatever the proof's length: read the certified share.
+# (the Lean service's docs/REAL_INPUTS.md).
 #
-# The Lean service at the commit lean-checker.lock names, with Mathlib's measure theory and every module the
-# minimal-real surface shows built (in the Lean project):
+# What the run is given, as every run since 3 December 2026 (docs/decisions/ranges-for-every-run.md): arithmetic on
+# ranges, pasted into every prompt (CompactCheck/RangeOps.lean, CompactCheck/Ranges.lean), and the mathematics
+# about its inputs (bins, the table of cut-point bounds and what it says of a bin's numbers, counting cells). No
+# rule for a cell: the Lean service's Interp.rcell is a maximum-knowledge rule since its policy v21, and the
+# worked example goes through every cell with a test that accepts none.
+#
+# B, the score's 1.000, is every cell at what that rule charges. It is a price, not a proof that exists: the rule
+# bounds the network over a cell with ranges, which widen two to three times a step, and after ten steps it
+# accepts no cell of this network (2 December 2026: none of 194,255 drawn cells in a float computation; on ARC's
+# 3-number network it accepts 69% of all cells). Certifying any of the probability takes an argument of the
+# agent's own. The ratio of a locked proof is close to 1 / (0.9531 - the certified share of the probability),
+# whatever the proof's length: read the certified share.
+#
+# The Lean service at the commit lean-checker.lock names (policy v21), with Mathlib's measure theory and every
+# module the minimal-real surface shows built (in the Lean project):
 #
 #     lake exe cache get
-#     lake build CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest CompactCheck.SemanticsKernel \
-#       CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound compactcheck acceptcheck
+#     lake build CompactCheck.Ranges CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest \
+#       CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound \
+#       compactcheck acceptcheck
 #
 # Before starting it, the dry start (no agent and no API call: READY or NOT READY):
 #

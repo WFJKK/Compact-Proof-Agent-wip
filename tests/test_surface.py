@@ -243,6 +243,7 @@ def test_the_minimal_surface_fits_the_lean_project_and_shows_no_method(tmp_path)
     assert set(s["files"]) == {
         "CompactCheck/Spec.lean", "CompactCheck/Counted.lean", "CompactCheck/Tensor.lean", "CompactCheck/Network.lean",
         "CompactCheck/Eval.lean", "CompactCheck/Semantics.lean", "CompactCheck/SemanticsKernel.lean", "lean-toolchain",
+        "CompactCheck/RangeOps.lean", "CompactCheck/Ranges.lean",  # arithmetic on ranges, for every run (3 December 2026)
         "CompactCheck/CountedOps.lean",
         "CompactCheck/Task.lean", "CompactCheck/Walk.lean", "CompactCheck/LinAlg.lean", "CompactCheck/Check.lean",
         "CompactCheck/CountedCheck.lean", "CompactCheck/CountedGeneral.lean", "CompactCheck/CountedGeneralSound.lean",
@@ -996,3 +997,40 @@ def test_on_the_whole_library_taking_the_task_apart_is_a_use_of_its_hidden_field
     assert all(offered.takes_apart(c) for cs in uses.values() for c in cs)
     assert "Candidate.Apart.labelOf" not in uses
     assert offered.note(verdict).endswith("use its projections instead")
+
+
+@needs_project
+def test_every_run_is_given_arithmetic_on_ranges_and_nothing_that_applies_it_to_a_network(tmp_path):
+    """docs/decisions/ranges-for-every-run.md: the minimal surface shows RangeOps.lean and Ranges.lean whole and has
+    every prompt paste them, under a note that they are arithmetic. Neither file names a graph, a task, the
+    weights, an input or a group of inputs, so nothing in them says how to follow a network with bounds; the
+    range functions are on the allowlist a checker is shown, and the rule for one cell is not."""
+    from core.open_lane.prompt import extra_sources_text
+
+    d = surface.definition("minimal")
+    assert d["pasted"] == ["CompactCheck/RangeOps.lean", "CompactCheck/Ranges.lean"] and set(d["pasted"]) <= set(d["whole"])
+    assert "rules of arithmetic" in d["pasted_note"] and "nothing about a network" in d["pasted_note"]
+    assert surface.definition("minimal-real")["pasted"] == d["pasted"] and surface.definition("maximum")["pasted"] == []
+    s = surface.of_run(pilot_config(PROJECT, tmp_path))
+    text = extra_sources_text(PROJECT, [], s)
+    assert text.startswith("Arithmetic on ranges") and text.index("From CompactCheck/RangeOps.lean:") < text.index("From CompactCheck/Ranges.lean:")
+    assert "def radd (cat : String) (a b : I.V × I.V) : I.M (I.V × I.V)" in text and "theorem add (hx : InRange a x)" in text
+    again = extra_sources_text(PROJECT, ["CompactCheck/Ranges.lean"], s)  # a file the run pastes itself is pasted once
+    assert again.count("From CompactCheck/Ranges.lean:") == 1 and again.count("From CompactCheck/RangeOps.lean:") == 1
+    assert extra_sources_text(PROJECT, [], surface.legacy([])) == ""
+    for rel in d["pasted"]:
+        source = (PROJECT / rel).read_text()
+        for word in ("Graph", "Task", "Weights", "Input", "semGraph", "weight ", "logit", "label", "cell", "single"):
+            assert word not in source.replace("nothing about a network", "").replace("Nothing here is about a network", ""), (rel, word)
+        assert not surface.matches(source, s["forbidden"]), rel
+    shown = Path(s["files"]["accept/allowlist.txt"]).read_text().split()
+    assert "CompactCheck.Interp.rscale" in shown and "CompactCheck.Interp.rexp" in shown and "CompactCheck.Interp.rcell" not in shown
+
+
+def test_a_surface_may_paste_only_what_it_shows(tmp_path, monkeypatch):
+    d = tmp_path / "odd"
+    d.mkdir()
+    (d / "SURFACE.yaml").write_text("whole: [CompactCheck/Spec.lean]\npasted: [CompactCheck/Ranges.lean]\n")
+    monkeypatch.setattr(surface, "SURFACES", tmp_path)
+    with pytest.raises(surface.SurfaceError, match="not a file this surface shows"):
+        surface.definition("odd")

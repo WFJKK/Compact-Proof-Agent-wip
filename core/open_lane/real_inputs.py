@@ -9,14 +9,20 @@ bounds in the weights, and runs it compiled (open_lane.instance compiled).
 The run's prompt templates are the compiled run's (core.open_lane.workflow) with the passages about inputs,
 brute force and the specification rewritten and nothing else moved: PASSAGES, applied by `rewrite`, and a test
 checks that each real template is its token template rewritten so (tests/test_real_inputs_prompt.py).
+
+Version 2 of the real templates (3 December 2026). The first run on real inputs was given a ready-made rule for
+one cell, and version 1 spoke of it in three passages (the longest proof, B, the worked
+example). That rule bounds the network over a cell, which is a method applied to the network, so runs no longer
+get it (docs/decisions/ranges-for-every-run.md): B is a price, every cell at what one cell cost under that rule,
+and the worked example goes through every cell with a test that accepts none.
 """
 
 from __future__ import annotations
 
 # The compiled run's templates and the real-input templates made from them.
-TEMPLATES = {"open_lane_discovery_v2": "open_lane_discovery_real_v1",
-             "open_lane_formalization_v2": "open_lane_formalization_real_v1",
-             "open_lane_v7": "open_lane_real_v1"}
+TEMPLATES = {"open_lane_discovery_v2": "open_lane_discovery_real_v2",
+             "open_lane_formalization_v2": "open_lane_formalization_real_v2",
+             "open_lane_v7": "open_lane_real_v2"}
 
 # (the token template's text, the real template's), in the order they are applied; each old text occurs in a
 # template at most once, and every one occurs in at least one template.
@@ -34,11 +40,11 @@ checking is as short as possible. The count N is of cells: each
 number's line is cut into bins of equal probability (the cut points
 are the normal's quantiles), a cell is one bin per position, there are
 C cells of probability 1 / C each, and a cell counts only if the
-network answers every real input in it correctly. Running the rule
-for one cell on every cell is the longest proof. The better you
-understand how the network computes, the more checking your proof can
-skip. Anything you can prove is allowed: there is no fixed list of
-argument shapes."""),
+network answers every real input in it correctly. Settling every cell
+one at a time is the longest proof the score prices (B below); no
+test of a cell is supplied. The better you understand how the network
+computes, the more checking your proof can skip. Anything you can
+prove is allowed: there is no fixed list of argument shapes."""),
     ("""The network of this session, with the number of inputs it answers
 correctly (what a complete proof certifies), E (the cost of reading the
 weights) and B (the cost of brute force):""",
@@ -47,8 +53,9 @@ correctly as a number of cells (that probability times the number of
 cells, estimated from drawn real inputs: no count reaches it, since a
 cell whose inputs do not all have one label is never right
 everywhere), E (the cost of reading the weights, the table of cut
-points included) and B (the cost of the rule for one cell on every
-cell):"""),
+points included) and B (the price of settling every cell one at a
+time: per cell, twice the network's operations on one input and the
+final comparison):"""),
     ("""The Lean project CompactCheck defines the network's computation over the
 rationals and the reals and what "correct" means (Spec.lean). For every
 network the service generates a protected module with the network:""",
@@ -105,9 +112,10 @@ group, where a loop stops)"""),
      """prove your lemmas for every list of cells or indices and"""),
     ("""A worked example, a scored brute-force proof (the baseline you should
 beat): its checker and its soundness theorem are all of it.""",
-     """A worked example, a scored proof that runs the rule for one cell on
-every cell (the baseline you should beat): its checker and its
-soundness theorem are all of it."""),
+     """A worked example, a scored proof that goes through every cell with a
+test of one cell that accepts none, so it certifies nothing: its
+checker and its soundness theorem are all of it. What establishes
+that the network is right on a cell is yours to build."""),
     ("""- Test each candidate's sufficient conditions on every input you can,""",
      """- Test each candidate's sufficient conditions on every cell you can,"""),
 ]

@@ -52,8 +52,8 @@ TEMPLATES_COMPILED = {DISCOVERY: "open_lane_discovery_v2", FORMALIZATION: "open_
 GENERAL_COMPILED = "open_lane_v7"  # the first part of the prompt of a session after the proof rounds, in such a run
 # A run on a network that reads real numbers (open_lane.inputs real; it is always compiled): the compiled templates
 # with the passages about inputs, brute force and the specification rewritten (core.open_lane.real_inputs).
-TEMPLATES_REAL = {DISCOVERY: "open_lane_discovery_real_v1", FORMALIZATION: "open_lane_formalization_real_v1"}
-GENERAL_REAL = "open_lane_real_v1"
+TEMPLATES_REAL = {DISCOVERY: "open_lane_discovery_real_v2", FORMALIZATION: "open_lane_formalization_real_v2"}
+GENERAL_REAL = "open_lane_real_v2"
 STATE_FILE = "workflow.json"
 PROBES_FILE = "probes.json"
 TRANSITION_FILE = "transition.json"

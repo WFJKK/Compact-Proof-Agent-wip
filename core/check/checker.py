@@ -294,10 +294,11 @@ def extraction_and_cell_costs(folder: ModelFolder, network_id: str) -> tuple[int
     E is one per number of the weights, the table of the cut points between bins (bin_lo, bin_hi) included: the
     service counts every weight of the network file it exports, and the forward pass does not use the table.
     The operations that do not depend on the input are charged to E too (as for any network beyond linear maps).
-    B is the length of the proof that runs the supplied rule for one cell (CostM.rcell in the Lean service) on
-    every cell: E plus, per cell, what cost-v3 charges an interval leaf from the cell's box of numbers, twice
+    B is the cell-by-cell price: the length of a proof that runs the Lean service's rule for one cell (CostM.rcell)
+    on every cell: E plus, per cell, what cost-v3 charges an interval leaf from the cell's box of numbers, twice
     each operation's single-leaf price and the final comparison. The rule refuses a cell with an end bin, or
-    whose inputs do not all have one label, at no charge, so B is the most that proof costs. Neither depends on
+    whose inputs do not all have one label, at no charge, so B is the most that proof costs. Since the service's
+    policy v21 the rule is a maximum-knowledge rule and a run's agent is not given it: B is a price. Neither depends on
     the weights, so this uses the module's own initial weights and loads nothing from the zoo.
     """
     from .general import GeneralProgram, build_general_graph

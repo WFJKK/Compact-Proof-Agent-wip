@@ -49,9 +49,22 @@ CompactCheck.Interp.nadd
 CompactCheck.Interp.nofNat
 CompactCheck.Interp.single
 CompactCheck.Interp.gsingle
-# The rule for one cell of a network on real inputs: CostM.rcell, soundness CostM.rcell_correct (1 December
-# 2026). To such a network what gsingle is to a network on tokens: the rule for one unit of the count.
-CompactCheck.Interp.rcell
+# Ranges (RangeOps.lean, 3 December 2026): arithmetic on a pair of numbers (a lower and an upper end), each
+# function written for every interpreter from the fields above, so that it is charged what they are charged
+# and makes, reads or converts no number by itself. General arithmetic: none of them takes a graph or a task.
+CompactCheck.Interp.rpoint
+CompactCheck.Interp.radd
+CompactCheck.Interp.rsub
+CompactCheck.Interp.rneg
+CompactCheck.Interp.rscale
+CompactCheck.Interp.rmuladd
+CompactCheck.Interp.rmul
+CompactCheck.Interp.rmax
+CompactCheck.Interp.rmin
+CompactCheck.Interp.rrelu
+CompactCheck.Interp.rexp
+CompactCheck.Interp.rlt
+CompactCheck.Interp.rle
 CompactCheck.instMonadInterp
 CompactCheck.Checker
 

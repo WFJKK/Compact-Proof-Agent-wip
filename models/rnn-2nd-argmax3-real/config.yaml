@@ -18,7 +18,8 @@
 #     python3 models/rnn-2nd-argmax10-real/make_zoo.py --folder models/rnn-2nd-argmax3-real
 #     python -m core.check.costs models/rnn-2nd-argmax3-real
 size_settings:
-  # The runs': 1,073,741,824 cells. B comes from the shapes; the rule for one cell is never run on all of them.
+  # The runs': 1,073,741,824 cells. B comes from the shapes: every cell at the price of the Lean service's rule for
+  # one cell (154), which is never run on all of them and which a run's agent is not given.
   k1024:
     n_ctx: 3
     n_bins: 1024
@@ -60,18 +61,19 @@ open_lane:
     distribution, given as a tensor of shape (batch, n_ctx, 1); the output is one of the positions 0 to
     n_ctx - 1.
   compiled:
-    example: examples/open_lane/rnn_real_tiny_run/Candidate/RnnRealTinyRun.lean
+    example: examples/open_lane/rnn_real_tiny_start/Candidate/RnnRealTinyStart.lean
     notes: |
-      - The worked example below runs the rule for one cell on every cell of a much smaller network of this
-        architecture (three positions, 8 bins, 4 units, 512 cells), not this session's network. Its checker and
-        its soundness proof hold for any size.
+      - The worked example below goes through every cell of a much smaller network of this architecture (three
+        positions, 8 bins, 4 units, 512 cells), not this session's network, with a test of one cell that accepts
+        none. Its checker and its soundness proof hold for any size.
       - At 1,024 bins `allInputs task.space` is a list of 1,073,741,824 cells: far too many to build. A checker
-        that runs the rule for one cell on every cell does not finish.
+        that goes through every cell one at a time does not finish.
       - The probability that this network answers correctly is not known exactly: it was estimated from
         16,777,216 real inputs drawn from the standard normal distribution. Scores that use it are estimates.
         No count of cells reaches it: a cell whose inputs do not all have one label is never right everywhere.
-      - The rule for one cell answers false, at no charge, for a cell with an end bin (bin 0 or the last, which
-        are unbounded) and for a cell whose inputs do not all have one label.
+      - The weights `bin_lo` and `bin_hi` hold the table of cut-point bounds: entry j - 1 bounds cut point j
+        (CompactCheck/BinTables.lean, CompactCheck/CutPoints.lean). Bin 0 and the last bin are unbounded on one
+        side, where the table has no bound.
       - Elaborating a proof that leaves Lean to unfold `task.space` (as unifying a checker with its definition
         can) reaches Lean's recursion limit at 1,024 bins, where `List.range 1024` is unfolded: rewrite with the
         definitions (`rw [CostM.exec, D] at h`) instead.

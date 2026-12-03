@@ -4,6 +4,11 @@
 # specification, the network's semantics (and the same semantics as the kernel evaluates it best, with the
 # proof that the two are one: SemanticsKernel.lean) and the counted language with the single-input rule. No
 # docs, no README, none of the fixed rules' sources, no earlier proof.
+#
+# Since 3 December 2026 it also gets arithmetic on ranges (a number known only by a lower and an upper bound):
+# RangeOps.lean, the counted computations a checker may call, and Ranges.lean, the rules and their proofs. They
+# are rules of arithmetic: neither file names a graph, a task or a group of inputs, and no rule that applies them
+# to a network is shown (docs/decisions/ranges-for-every-run.md).
 
 # Files of the Lean project it may read and search as they are.
 whole:
@@ -14,7 +19,19 @@ whole:
   - CompactCheck/Eval.lean
   - CompactCheck/Semantics.lean
   - CompactCheck/SemanticsKernel.lean
+  - CompactCheck/RangeOps.lean
+  - CompactCheck/Ranges.lean
   - lean-toolchain
+
+# Files of `whole` that every prompt pastes, under this note, before the run's own open_lane.extra_sources.
+pasted:
+  - CompactCheck/RangeOps.lean
+  - CompactCheck/Ranges.lean
+pasted_note: >-
+  Arithmetic on ranges, for when all that is known of a number is a lower and an upper bound: the counted
+  computations a checker may call (RangeOps.lean), and the rules with their proofs and what the counted
+  computations return (Ranges.lean). These are rules of arithmetic, the same for any numbers. They say nothing
+  about a network.
 
 # Files it sees as an excerpt: the file of the same path in this folder. Every line of an excerpt is a line
 # of the Lean project's file, in order, except its own notes (lines that say [excerpt]); a run checks that
@@ -87,10 +104,21 @@ probes:
     - CompactCheck.expInterval
     - CompactCheck.expInterval_spec
     - CompactCheck.expBounds_spec
+    - CompactCheck.Interp.radd
+    - CompactCheck.Interp.rscale
+    - CompactCheck.Interp.rrelu
+    - CompactCheck.Interp.rexp
+    - CompactCheck.Interp.counting_radd_run
+    - CompactCheck.Interp.counting_rexp_spec
+    - CompactCheck.InRange
+    - CompactCheck.InRange.scale
+    - CompactCheck.Ranges.scale
+    - CompactCheck.Ranges.ofQ
   closed:
     - CompactCheck.Interp.interval
     - CompactCheck.Interp.ginterval
     - CompactCheck.Interp.gtokenIntervals
+    - CompactCheck.Interp.rcell
     - CompactCheck.Interp.counting_interval
     - CompactCheck.CostM.ginterval_run_of
     - CompactCheck.CostM.ginterval_correct

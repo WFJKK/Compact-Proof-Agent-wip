@@ -20,6 +20,7 @@ MODEL = REPO / "models" / "rnn-2nd-argmax3-real"
 TEN = REPO / "models" / "rnn-2nd-argmax10-real"
 GRID = REPO / "models" / "rnn-2nd-argmax3"
 N, RUN, LEAF = 1024 ** 3, "rnn-2nd-argmax3-real-k1024-s0", 154
+PROBE_BILL = 32 * 1022 * 6  # the dry start's probe: I.rmuladd (6 operations) for 32 inner bins, each with every inner bin
 
 
 def _script(name):
@@ -116,10 +117,10 @@ def _scored(e, certified, length, k=1, i=0):
 
 
 def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
-    """The run's own config (rnn-2nd-argmax3-real-ptl-1), as the loop starts it, up to the prompts of round 1 (no
+    """The run's own config (rnn-2nd-argmax3-real-ptl-2), as the loop starts it, up to the prompts of round 1 (no
     proof yet) and round 2 (one scored proof), as tests/test_rnn_2nd_argmax10_real.py does at 10 numbers. From
-    the Lean project's sources; no service call and no model. The scoreboard speaks of cells and of the rule for
-    one cell, and its numbers are those of 2^30 cells."""
+    the Lean project's sources; no service call and no model. The scoreboard speaks of cells and of the
+    cell-by-cell price (no rule for a cell is supplied), and its numbers are those of 2^30 cells."""
     from tests.test_surface import PROJECT
 
     if PROJECT is None or not (PROJECT / "CompactCheck" / "SpecReal.lean").is_file():
@@ -131,7 +132,7 @@ def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
     from core.open_lane.session import Session
     from core.run_config import merge, read_run_config_file
 
-    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax3-real-ptl-1.yaml")
+    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax3-real-ptl-2.yaml")
     raw.update(backend="fake", runs_dir=str(tmp_path / "runs"), sandbox="auto")
     raw["open_lane"] = {**raw["open_lane"], "lean_project": str(PROJECT), "work_dir": str(tmp_path / "work"), "fake_scripts": []}
     cfg = merge(raw)
@@ -147,7 +148,7 @@ def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
     run.create(cfg)
     workflow.record(run.path, cfg)
     run.round_path(0).mkdir(parents=True)
-    run.mark_done(0)  # no baseline record: the rule for one cell on 2^30 cells is not run
+    run.mark_done(0)  # no baseline record: nothing is run on 2^30 cells
     monkeypatch.setattr(Session, "_service", lambda self, args, timeout_s: {"ok": True, "messages": ""})
     first = build_open_lane_prompt(cfg, folder, entries, run, 1)
     flat = " ".join(first.part1.split())
@@ -155,8 +156,14 @@ def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
     # the prompt gives the inputs and how the output is read, and points to the label function: never the task in words
     assert "Which output is correct is defined by the label function" in flat
     assert "second-largest" not in flat.lower() and "correct output is the" not in flat.lower()
-    assert "Score: 1.000 (cost of finishing; the rule for one cell on every cell is 1.000)" in first.part2
+    assert "Score: 1.000 (cost of finishing; the cell-by-cell price is 1.000)" in first.part2
     assert f"B = {e['B']:,}" in first.part2 and "brute force" not in first.part2
+    # no rule for a cell, in the prompt or in what it pastes; arithmetic on ranges, as every run has
+    whole = first.part1 + first.part2
+    assert "rule for one cell" not in whole and "rcell" not in whole and "CellRule" not in whole
+    assert "From CompactCheck/RangeOps.lean:" in first.part1 and "From CompactCheck/Ranges.lean:" in first.part1
+    assert "a test of one cell that accepts none" in flat and "theorem cellOk_right" in first.part1
+    assert "CompactCheck/BinTables.lean, CompactCheck/CutPoints.lean" in flat
     for text in (first.part1, first.part2):  # the prompt never says where the network comes from, or what works
         low = text.lower()
         assert "algzoo" not in low and "alignment research" not in low and "corner" not in low
@@ -167,9 +174,9 @@ def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
     left = e["real_correct"] - N // 8
     ratio = e["B"] / (5_000_000 + left * LEAF)
     assert 1.16 < ratio < 1.17
-    assert f"Score: {ratio:.3f} (cost of finishing; the rule for one cell on every cell is 1.000)" in second.part2
+    assert f"Score: {ratio:.3f} (cost of finishing; the cell-by-cell price is 1.000)" in second.part2
     assert f"certifying {N // 8:,} of the {e['real_correct']:,} right cells (estimated)" in second.part2
-    assert f"plus {left:,} cells by the rule for one cell at {LEAF}.0 each" in second.part2
+    assert f"plus {left:,} cells at the cell-by-cell price at {LEAF}.0 each" in second.part2
     assert "covering cells still uncertified" in second.part2 and "inputs still uncertified" not in second.part2
     assert "k1024: n_ctx=3, n_bins=1024, d_hidden=4 (1,073,741,824 cells)" in first.part1
 
@@ -177,7 +184,8 @@ def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
 def test_the_whole_loop_runs_on_the_runs_config_with_a_scripted_agent_and_the_real_service(tmp_path):
     """The run's own config from start to report, with a scripted stand-in for the agent and the real Lean service
     (no API call): a discovery round with a Python experiment on the weights, a formalization round that compiles
-    and submits the dry start's probe (accepted and scored: 846 cells, 154 a cell run), idle rounds, the lock, the
+    and submits the dry start's probe (accepted and scored: arithmetic on ranges with the table, 196,224
+    operations, and no cell counted, since no rule for a cell is supplied), idle rounds, the lock, the
     reading of the locked checker, the status and the report. A run on real inputs had not gone through the loop
     before this; the first start of a run on 2^100 inputs stopped in a part no test had reached."""
     import json
@@ -194,10 +202,10 @@ def test_the_whole_loop_runs_on_the_runs_config_with_a_scripted_agent_and_the_re
     from core.run_config import read_run_config_file
 
     probe = (REPO / "config" / "pilot" / "start" / "rnn-2nd-argmax3-real-probe" / "Probe.lean").read_text()
-    cand = {"id": "c001", "title": "The rule for one cell on a line of cells", "mechanism_claim": "interval bounds decide most cells",
-            "proof_sketch": "run the supplied rule cell by cell", "predictions": ["846 of 1,024 cells"],
-            "experiment_refs": ["Research/results/shape.json"], "counterexamples": [], "estimated_coverage": 846,
-            "estimated_cost": 157080, "cost_estimation_method": "154 a cell run", "unresolved_questions": [], "agent_assessment": "a probe"}
+    cand = {"id": "c001", "title": "Ranges of the bins' numbers", "mechanism_claim": "none yet: the table's ranges, combined",
+            "proof_sketch": "arithmetic on ranges with the table", "predictions": ["no cell counted"],
+            "experiment_refs": ["Research/results/shape.json"], "counterexamples": [], "estimated_coverage": 0,
+            "estimated_cost": PROBE_BILL, "cost_estimation_method": "6 a pair of inner bins", "unresolved_questions": [], "agent_assessment": "a probe"}
     code = ("import json\nimport numpy as np\n"
             "x = np.random.default_rng(0).standard_normal((1000, 3))\n"
             "a, R, U = weights['input'], weights['recurrent'], weights['readout']\n"
@@ -218,17 +226,17 @@ def test_the_whole_loop_runs_on_the_runs_config_with_a_scripted_agent_and_the_re
         {"calls": [call("lean_check", path="Candidate/Probe.lean", source=probe, network=RUN, candidate_id="c001"),
                    call("submit_candidate", network=RUN, modules=["Candidate/Probe.lean"], candidate_id="c001",
                         scored={"checker": "Candidate.Probe.D", "sound": "Candidate.Probe.D_sound", "certificate": []})],
-         "response": "CLAIM: 846 cells.\nWHY IT HELPS: -\nNOTES: none."},
+         "response": "CLAIM: no cell yet.\nWHY IT HELPS: -\nNOTES: none."},
         idle, idle, idle,
         {"calls": [call("read_file", path="Candidate/Probe.lean")],
-         "response": "I read the checker.\n\nVERDICT: clean\nFOUND: nothing.\nNOTES: `firstBins` holds positions, not numbers of the network."},
+         "response": "I read the checker.\n\nVERDICT: clean\nFOUND: nothing.\nNOTES: its only literals are positions in the table."},
     ]
     paths = []
     for i, sc in enumerate(scripts):
         p = tmp_path / f"s{i}.json"
         p.write_text(json.dumps(sc))
         paths.append(str(p))
-    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax3-real-ptl-1.yaml")
+    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax3-real-ptl-2.yaml")
     raw.update(backend="fake", runs_dir=str(tmp_path / "runs"), sandbox="auto", model=str(MODEL))
     raw["open_lane"] = {**raw["open_lane"], "lean_project": str(PROJECT), "work_dir": str(tmp_path / "work"), "fake_scripts": paths}
     path = tmp_path / "run.yaml"
@@ -241,17 +249,21 @@ def test_the_whole_loop_runs_on_the_runs_config_with_a_scripted_agent_and_the_re
     shape = json.loads((run.path / "research" / "results" / "shape.json").read_text())
     assert shape["keys"] == ["bin_hi", "bin_lo", "input", "readout", "recurrent"] and 0.97 < shape["right_of_1000"] <= 1
     ok = [r for r in run.read_archive() if r["status"] == "ok"]
-    assert len(ok) == 1 and ok[0]["certified"] == 846 and ok[0]["n_inputs"] == N
-    assert ok[0]["length"] == 1020 * LEAF + 2078 and ok[0]["phase"] == "formalization" and ok[0]["research_candidate"] == "c001"
+    assert len(ok) == 1 and ok[0]["certified"] == 0 and ok[0]["n_inputs"] == N
+    assert ok[0]["length"] == PROBE_BILL + 2078 and ok[0]["phase"] == "formalization" and ok[0]["research_candidate"] == "c001"
     third = run.read(3, "prompt.md")
-    assert "certifying 846 of the 1,057,111,616 right cells (estimated), plus 1,057,110,770 cells by the rule for one cell at 154.0 each" in third
-    assert "scored proof (846 cells, length 159,158)" in third
+    assert "rule for one cell" not in third and "rcell" not in third
+    # the scoreboard counts a proof once it certifies a cell; the receipt and the lock state this one as it is
+    assert "No proof yet: finishing is the cell-by-cell price, B = 165,356,242,974." in third
+    assert f"ok, certified 0, length {PROBE_BILL + 2078:,} (bill {PROBE_BILL:,})" in third
+    assert f"scored proof (0 cells, length {PROBE_BILL + 2078:,})" in third
     state = stages.read_state(run)
-    assert state["locked"]["certified"] == 846 and round(state["locked"]["ratio"], 3) == 1.016
+    # a proof that certifies nothing still stands above 1.000: finishing pays for the right cells, B for every cell
+    assert state["locked"]["certified"] == 0 and round(state["locked"]["ratio"], 3) == 1.016
     assert state["stages"]["code_review"]["result"]["verdict"] == "clean"
     text = report.build_report(run.path).read_text()
-    assert "846 of 1,057,111,616 right cells (estimated) certified at length 159,158 (B 165,356,242,974; cost of finishing 1.016)" in text
-    assert any("locked" in line and "846 certified" in line for line in lines)
+    assert f"0 of 1,057,111,616 right cells (estimated) certified at length {PROBE_BILL + 2078:,} (B 165,356,242,974; cost of finishing 1.016)" in text
+    assert any("locked" in line and "0 certified" in line for line in lines)
     # the accuracy of a network on real inputs is measured on drawn inputs: where the status states it, it says so
     assert "of 0.98451 (sampled: 16,777,216 drawn inputs, standard error 0.003%)" in loop.status_text(run)
 

@@ -149,7 +149,7 @@ def test_a_cell_has_one_label_when_the_two_largest_bins_are_apart(ranges, want):
 
 def test_e_and_b_are_what_the_lean_service_charges():
     """E: every number of the weights, the table of cut points included (the service counts every weight of the
-    network file). B: E and, per cell, the supplied rule for one cell, an interval leaf of cost-v3: twice the
+    network file). B: E and, per cell, the Lean service's rule for one cell, an interval leaf of cost-v3: twice the
     single leaf's price of each operation (10 products of a number with the 16 input weights, 10 ReLUs of 16, 9
     matrix products of 16 by 16 and one of 10 by 16, 9 sums of 16) and the comparison with the 9 other logits."""
     f = load_model_folder(MODEL)
@@ -172,7 +172,8 @@ def test_the_real_runs_first_prompts_build(tmp_path, monkeypatch):
     """The real run's own config, as the loop starts it, up to the prompts of round 1 (no proof yet) and round 2
     (one scored proof), as tests/test_rnn_2nd_argmax10.py does for the grid run (whose first start on the Mac
     stopped in the scoreboard on 2 December 2026). From the Lean project's sources; no service call and no model.
-    The scoreboard speaks of cells and of the rule for one cell, and its numbers are those of 2^100 cells."""
+    The scoreboard speaks of cells and of the cell-by-cell price (no rule for a cell is supplied), and its numbers
+    are those of 2^100 cells."""
     from tests.test_surface import PROJECT
 
     if PROJECT is None or not (PROJECT / "CompactCheck" / "SpecReal.lean").is_file():
@@ -197,12 +198,12 @@ def test_the_real_runs_first_prompts_build(tmp_path, monkeypatch):
     run.create(cfg)
     workflow.record(run.path, cfg)
     run.round_path(0).mkdir(parents=True)
-    run.mark_done(0)  # no baseline record: the rule for one cell on 2^100 cells is not run
+    run.mark_done(0)  # no baseline record: nothing is run on 2^100 cells
     monkeypatch.setattr(Session, "_service", lambda self, args, timeout_s: {"ok": True, "messages": ""})
     first = build_open_lane_prompt(cfg, folder, entries, run, 1)
     flat = " ".join(first.part1.split())
     assert "95.310%" in flat and f"{N:,} cells" in flat and "def CellsBound" in first.part1
-    assert "Score: 1.000 (cost of finishing; the rule for one cell on every cell is 1.000)" in first.part2
+    assert "Score: 1.000 (cost of finishing; the cell-by-cell price is 1.000)" in first.part2
     assert f"B = {e['B']:,}" in first.part2 and "brute force" not in first.part2
     run.round_path(1).mkdir(parents=True, exist_ok=True)
     run.append_archive([_scored(e, N // 8, 5_000_000)])
@@ -211,6 +212,6 @@ def test_the_real_runs_first_prompts_build(tmp_path, monkeypatch):
     left = e["real_correct"] - N // 8
     ratio = e["B"] / (5_000_000 + left * 5865)
     assert 1.20 < ratio < 1.22
-    assert f"Score: {ratio:.3f} (cost of finishing; the rule for one cell on every cell is 1.000)" in second.part2
+    assert f"Score: {ratio:.3f} (cost of finishing; the cell-by-cell price is 1.000)" in second.part2
     assert f"certifying {N // 8:,} of the {e['real_correct']:,} right cells (estimated)" in second.part2
-    assert f"plus {left:,} cells by the rule for one cell at 5,865 each" in second.part2
+    assert f"plus {left:,} cells at the cell-by-cell price at 5,865 each" in second.part2

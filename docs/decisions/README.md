@@ -73,4 +73,9 @@ working from the repositories can read them. Each is dated; later decisions supe
   Lean against the proofs' checkers, printed in full, and marked when its statement names none. A package of
   its own (`core/open_lane/scaling`) that reads the sizes from the network's size setting, so that it can
   follow any open-lane run on one network: no model folder declares anything for it.
-
+- [ranges-for-every-run.md](ranges-for-every-run.md) (3 December 2026): every run is given arithmetic on ranges
+  (`RangeOps.lean`, `Ranges.lean`: rules of arithmetic, pasted into every prompt), and no run is given a rule
+  about its network. The rule for one cell that the first run on real inputs had is a maximum-knowledge rule
+  since the Lean service's policy v21; a run on real inputs keeps the mathematics about its inputs, and its
+  worked example goes through every cell with a test that accepts none. The runs so far are repeated on this
+  footing.

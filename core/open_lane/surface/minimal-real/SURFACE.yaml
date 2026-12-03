@@ -1,10 +1,13 @@
 # What a minimal-knowledge run on a network that reads real numbers shows the agent of the Lean project
-# (core/open_lane/surface.py; open_lane.inputs real). Everything the minimal surface shows, and what such a network
-# adds: the specification on real inputs (what the network computes on numbers, what "correct" means, the
-# probability of a correct answer and what a count of cells claims), the table of cut-point bounds and its test,
-# counting cells, and the rule for one cell (Interp.rcell) with what it is charged and that it is right. Not the
-# measure theory behind the count (Normal.lean), nor how the rule for one cell bounds the network over a cell
-# (GeneralRealDef.lean, GeneralReal.lean).
+# (core/open_lane/surface.py; open_lane.inputs real). Everything the minimal surface shows, and the mathematics
+# about the inputs that such a network adds: the specification on real inputs (what the network computes on
+# numbers, what "correct" means, the probability of a correct answer and what a count of cells claims), the bins,
+# the table of cut-point bounds with its test and what it says of the numbers of a bin, and counting cells.
+#
+# Not the measure theory behind the count (Normal.lean). And, since 3 December 2026, not the rule for one cell
+# (Interp.rcell; CellRuleDef.lean, CellRule.lean), nor how it bounds the network over a cell (GeneralRealDef.lean,
+# GeneralReal.lean): that rule applies bounds to the network, which is the proof's own to do
+# (docs/decisions/ranges-for-every-run.md). The first run on real inputs was shown it.
 extends: minimal
 
 whole:
@@ -15,24 +18,18 @@ whole:
   - CompactCheck/TaskReal.lean
   - CompactCheck/NormalTable.lean
   - CompactCheck/QuantileTest.lean
+  - CompactCheck/BinTables.lean
+  - CompactCheck/CutPoints.lean
   - CompactCheck/CellCount.lean
-  - CompactCheck/CellRuleDef.lean
-  - CompactCheck/CellRule.lean
 
-# In place of the minimal surface's: CountedOps and the allowlist with the rule for one cell (and the real
-# task's data); Bins without its import of Mathlib's order intervals.
+# In place of the minimal surface's: the allowlist with the real task's data; Bins without its import of Mathlib's
+# order intervals.
 excerpts:
-  - CompactCheck/CountedOps.lean
   - accept/allowlist.txt
   - CompactCheck/Bins.lean
 
 probes:
   shown:
-    - CompactCheck.Interp.rcell
-    - CompactCheck.Interp.counting_rcell
-    - CompactCheck.CostM.rcell
-    - CompactCheck.CostM.rcell_correct
-    - CompactCheck.CostM.rcell_cellRight
     - CompactCheck.CellRight
     - CompactCheck.numCellsRight
     - CompactCheck.CellsBound
@@ -48,12 +45,15 @@ probes:
     - CompactCheck.secondArgmaxRealTask
     - CompactCheck.secondArgmaxRealLabel
     - CompactCheck.binTables
+    - CompactCheck.WithinTable
+    - CompactCheck.WithinTable.lo_lt
+    - CompactCheck.WithinTable.le_hi
     - CompactCheck.Normal.bin
     - CompactCheck.Normal.tableOk
-  # with the minimal surface's closed probes: the measure theory behind the count (Normal.lean) and how the rule for
-  # one cell bounds the network over a cell (GeneralReal.lean), as Lean read the library on 2 December 2026. What
-  # a shown definition mentions of them (TableBounds and stdNormalVec in QuantileBounds and probCorrect, realBox
-  # and boxDT in CostM.rcell) comes out exposed, not closed.
+  # with the minimal surface's closed probes: the measure theory behind the count (Normal.lean), and the rule for
+  # one cell with how it bounds the network over a cell (CellRule.lean, GeneralReal.lean). What a shown definition
+  # mentions of them (TableBounds and stdNormalVec in QuantileBounds and probCorrect) comes out exposed, not
+  # closed, and so does CostM.rcell, which the counting interpreter's definition names.
   closed:
     - CompactCheck.Normal.tableOk_sound
     - CompactCheck.Normal.cells_le_measure
@@ -65,3 +65,9 @@ probes:
     - CompactCheck.realBox_correct
     - CompactCheck.gevalGraphIn_sim
     - CompactCheck.boxDT_encl
+    - CompactCheck.CostM.rcell_correct
+    - CompactCheck.CostM.rcell_cellRight
+    - CompactCheck.realCell_correct
+    - CompactCheck.realCell
+    - CompactCheck.cellBox
+    - CompactCheck.realBox

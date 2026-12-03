@@ -80,8 +80,8 @@ returns a number of inputs it certifies as answered correctly. The soundness pro
 never more than the network gets right, whatever the weights.
 
 To write them the agent has Lean 4 with all of Mathlib, and the network as a protected module that the service
-generates. Of the project's own library, CompactCheck, the run shows 18 files, 7 whole and 11 as excerpts. They
-give the agent three things.
+generates. Of the project's own library, CompactCheck, a run shows 20 files, 9 whole and 11 as excerpts. They
+give the agent four things.
 
 1. The definitions. What the network computes, with its forward pass written out as a mathematical function of
    the weights and the input (`Network`, `Tensor`, `Eval`, `Semantics`, `SemanticsKernel` and the network's own
@@ -98,13 +98,26 @@ give the agent three things.
    network of point 1 answers that input correctly (`Check`, `CountedCheck`, `CountedGeneral`,
    `CountedGeneralSound`, `Soundness`). Which inputs a checker calls it on is fixed by the checker's own code.
    The worked example calls it on every input, which is brute force.
+4. Arithmetic on ranges (interval arithmetic), since 3 December 2026. A range is a lower and an upper bound of
+   a number that is not known exactly. The rules say how ranges combine. For example, if x is in [a, b] and y
+   is in [c, d], then x + y is in [a + c, b + d]. There is such a rule for a difference, a product with a
+   number, a product of two ranges, a maximum, the ReLU and the exponential. A checker may call them as counted
+   operations, at the price of the additions and comparisons they are made of (`RangeOps`), and each comes with
+   its proof (`Ranges`). They are rules of arithmetic: none of them takes a network, a task or a group of
+   inputs. The list is under [Arithmetic on ranges](#arithmetic-on-ranges).
 
-Everything else the agent builds itself. The library offers it nothing about a group of inputs. There is no
-interval arithmetic, no box or tree of inputs, no symmetry lemma, no product of weight matrices and no bound on
-a softmax row. Such rules exist in the library for another experiment, so a proof that mentions a constant the
-run does not show is accepted but not counted. In the linear run, for example, the agent proved four lemmas of
-its own (linearity of the network, a separable margin, a lemma for boxes of inputs and counted matrix products)
-before its first scored proof.
+Everything else the agent builds itself. The library offers it nothing about its network for a group of inputs.
+There is no rule that follows a network with ranges, no box or tree of inputs, no symmetry lemma, no product of
+weight matrices and no bound on a softmax row. Such rules exist in the library for another experiment, so a
+proof that mentions a constant the run does not show is accepted but not counted. In the linear run, for
+example, the agent proved four lemmas of its own (linearity of the network, a separable margin, a lemma for
+boxes of inputs and counted matrix products) before its first scored proof.
+
+The three runs in the tables below were made before point 4 existed: the linear and the attention run had no
+arithmetic on ranges at all, and the recurrent run had something else instead, a ready-made rule for one cell
+(see [Networks on real inputs](#networks-on-real-inputs-the-mathematics-about-the-inputs)). To compare like
+with like they are being run again on the footing above (`linear-max4-ptl-3`, `attn-max4-ptl-2`,
+`rnn-2nd-argmax3-real-ptl-2`), and the tables will follow.
 
 Every operation with its price, what the prompt carries, and what a run on real inputs is given about its
 inputs are under [More implementation details](#more-implementation-details).
@@ -460,7 +473,8 @@ $$P(\mathrm{right}) \ge \frac{n}{1024^3}$$
 - Inference: not counted (the pipeline does not record how often the agent's Python ran the network).
 - Given more than the other two runs: this run's prompt named the task in words, and the run had a ready-made
   rule for one cell (see [Networks on real inputs](#networks-on-real-inputs-the-mathematics-about-the-inputs)).
-  The locked proof does not call that rule. Runs from 4 December 2026 on get neither.
+  The locked proof does not call that rule. Runs since then get neither; they get arithmetic on ranges instead
+  (see [What the agent is given](#what-the-agent-is-given)).
 
 ##### Scores
 
@@ -592,6 +606,7 @@ Every operation a checker can use on the network's numbers, with its price.
 | `charge` | add to the bill | what it adds |
 | `fail` | stop and certify nothing | |
 | `single`, `gsingle` | the ready-made rule, for linear and for general networks | c |
+| `radd`, `rsub`, `rscale`, `rrelu`, ... | arithmetic on ranges, made of the operations above (since 3 December 2026) | 1 to 10, the sum of their operations |
 
 There is no division, no square root and no logarithm. A product is `muladd` from zero, and ReLU is `max` with
 zero. Loops and indexing are ordinary Lean and free, and they can never see a number of the network.
@@ -608,20 +623,61 @@ normal distribution only. It is the same for every such network and says nothing
   1/1024³.
 - Counting. Cells do not overlap. If the network answers every input of n cells correctly, then
   P(right) ≥ n / 1024³. This is the theorem a soundness proof ends with (`cellsBound_of_le`).
-- The table. The cut points are not rational, so the weights carry a lower and an upper bound of each, and the
-  service tests the table in exact arithmetic before a run.
+- The table. The cut points are not rational, so the weights carry a lower and an upper bound of each, lo_j
+  and hi_j, and the service tests the table in exact arithmetic before a run. For a number x of slice j this
+  gives a range with rational ends (`WithinTable.lo_lt`, `WithinTable.le_hi`):
 
-The run shows this as `SpecReal`, `CorrectReal`, `CellCount`, `Bins`, `NormalTable`, `QuantileTest`, `TaskReal`,
-`TaskRealDef` and `SemanticsReal`. The proofs about the normal distribution behind the counting theorem are
-not shown and not needed. The agent may prove the bound on the probability any other way.
+$$lo_j < x \le hi_{j+1}$$
+
+The run shows this as `SpecReal`, `CorrectReal`, `CellCount`, `Bins`, `BinTables`, `CutPoints`, `NormalTable`,
+`QuantileTest`, `TaskReal`, `TaskRealDef` and `SemanticsReal`. The proofs about the normal distribution behind
+the counting theorem are not shown and not needed. The agent may prove the bound on the probability any other
+way.
 
 The accuracy of such a network is itself an estimate: it is measured on 16,777,216 drawn inputs, where a network
 on tokens is counted on every input.
 
 The first run on real inputs (rnn-2nd-argmax3-real-ptl-1, 3 December 2026) was given one thing more: a ready-made
-rule for one cell, with its source and its proof. That rule bounds every operation of the network over the cell
-by a range, which is interval arithmetic. It is more than the rule for one input of the other runs. The run's
-locked checker does not call it.
+rule for one cell. A checker called it with a cell and got back whether the network is right on the whole cell,
+at a price of 154. Inside, the rule bounds every operation of the network over the cell by a range, which is
+interval arithmetic applied to this network. The run was shown the rule's outer layer (how a cell becomes a box
+of numbers, and the proof of that step) and one sentence on what it does. The rules for ranges themselves, and
+their proofs, were hidden inside it. The run's locked checker does not call the rule.
+
+That was the wrong way round: the part about the network was supplied and the general part was not. Runs since
+then get the general part (point 4 of [What the agent is given](#what-the-agent-is-given)) and no rule for a
+cell. The Lean service refuses to score a checker that calls it, and the worked example goes through every cell
+with a test that accepts none. Brute force on real inputs is therefore a price and not a supplied proof: B is
+every cell at 154, as before, so lengths as a percentage of brute force compare between the two footings.
+
+### Arithmetic on ranges
+
+What every run is given since 3 December 2026, on tokens and on real inputs. For a number x in [a, b] and a
+number y in [c, d]:
+
+| Rule | Range of the result | Counted operation | Price |
+| --- | --- | --- | ---: |
+| x + y | [a + c, b + d] | `radd` | 2 |
+| x − y | [a − d, b − c] | `rsub` | 2 |
+| −x | [−b, −a] | `rneg` | 2 |
+| w · x, for a number w | [min(wa, wb), max(wa, wb)] | `rscale` | 4 |
+| z + w · x | the two rules above, one after the other | `rmuladd` | 6 |
+| x · y | the smallest and the largest of ac, ad, bc, bd | `rmul` | 10 |
+| max(x, y), min(x, y) | [max(a, c), max(b, d)], [min(a, c), min(b, d)] | `rmax`, `rmin` | 2 |
+| max(x, 0), the ReLU | [max(a, 0), max(b, 0)] | `rrelu` | 2 |
+| exp(x) | [a lower bound of exp(a), an upper bound of exp(b)] | `rexp` | 6 |
+| is x < y for sure? | b < c | `rlt` | 1 |
+
+Each counted operation is written from the operations of [The counted language](#the-counted-language), so its
+price is theirs and nothing new is trusted. Each rule is proved for real numbers with rational ends
+(`InRange.add`, `InRange.scale`, ...). Both files, `RangeOps.lean` and `Ranges.lean`, are pasted into every
+prompt.
+
+What is not given is any use of these rules on the network: which numbers to carry as ranges, over which group
+of inputs, and how to keep the ranges tight. In the first run on real inputs that was the agent's own work as
+well: it did not use plain ranges but linear forms with an error range, which keep how the units depend on the
+same inputs. The decision is recorded in
+[`docs/decisions/ranges-for-every-run.md`](docs/decisions/ranges-for-every-run.md).
 
 ### What the prompt carries
 
@@ -630,7 +686,8 @@ locked checker does not call it.
 - Section WHAT A PROOF IS. The interface of the network's protected Lean module and the specification
   `Spec.lean`, whole.
 - Section WHAT A PROOF COSTS. The theorem a checker has to satisfy, the counted language (`Counted.lean` whole,
-  `CountedOps.lean` as the run's excerpt) and one worked example, whole.
+  `CountedOps.lean` as the run's excerpt), since 3 December 2026 the two files on ranges (`RangeOps.lean`,
+  `Ranges.lean`, whole), and one worked example, whole.
 - The score, the receipts of its earlier submissions and its own notes from earlier rounds.
 
 ### The prompt
@@ -1472,6 +1529,13 @@ In round 1 the research folder, the receipts, the workspace and the notes are em
 | `{EXAMPLE}` | brute force on a max-of-2 network of the same kind, [`Max2TinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean) | brute force on a max-of-2 network of the same architecture, [`AttnTinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/attn_max2_tiny_run/Candidate/AttnTinyRun.lean) | the rule for one cell on every cell of a smaller network of the same architecture, `RnnRealTinyRun.lean` (`examples/open_lane/rnn_real_tiny_run/` in the Lean service) |
 | `{EXTRA_SOURCES}` | nothing | the parts of [`CountedGeneral.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneral.lean), [`CountedGeneralSound.lean`](core/open_lane/surface/minimal/CompactCheck/CountedGeneralSound.lean) and [`ExpSound.lean`](core/open_lane/surface/minimal/CompactCheck/ExpSound.lean) that the run offers: one input's forward pass on a general network as a counted operation, that it is sound, and the bounds on the exponential | nothing |
 | `{MODEL_NOTES}` | below | below | below |
+
+Since 3 December 2026 two things are different in every new run. `{EXTRA_SOURCES}` begins with the two files on
+ranges, `RangeOps.lean` and `Ranges.lean`, under a note that they are rules of arithmetic and say nothing about a
+network. And a run on real inputs has as its example `RnnRealTinyStart.lean` (every cell of a smaller network,
+with a test of one cell that accepts none), with notes that do not speak of a rule for one cell
+([`models/rnn-2nd-argmax3-real/config.yaml`](models/rnn-2nd-argmax3-real/config.yaml)). The table and the notes
+here are those of the three runs reported above.
 
 `{MODEL_NOTES}` of the linear run:
 

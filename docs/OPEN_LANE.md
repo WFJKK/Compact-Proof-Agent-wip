@@ -551,27 +551,43 @@ input in it is answered correctly.
 - **E and B** (`core.check.checker.extraction_and_cell_costs`): E counts every weight, the table included, as the
   service does; B is E plus, per cell, the charge of the rule for one cell (`I.rcell`: twice the single rule's
   price of each operation and the final comparison; 154 on the 3-number network, 5,865 on the 432-weight
-  network). The fallback of cost of finishing is that charge per cell.
+  network). The fallback of cost of finishing is that charge per cell. Since 3 December 2026 a run's agent is not
+  given that rule (below), so B is a price, the cell-by-cell price, and no proof at that price is supplied.
 - **The run.** A run takes `open_lane.inputs` from the folder (it cannot set it) and must be compiled
   (`open_lane.instance: compiled`; the service runs a checker on such a network compiled, after testing its
-  table). Its templates are `open_lane_discovery_real_v1`, `open_lane_formalization_real_v1` and
-  `open_lane_real_v1`: the compiled run's with the passages about inputs, brute force and the specification
+  table). Its templates are `open_lane_discovery_real_v2`, `open_lane_formalization_real_v2` and
+  `open_lane_real_v2`: the compiled run's with the passages about inputs, brute force and the specification
   rewritten and nothing else (core/open_lane/real_inputs.py; tests/test_real_inputs_prompt.py checks each
-  against its token template). The soundness statement asked of a checker is
+  against its token template). Version 1, which the first run on real inputs had, spoke of a rule for one cell
+  in three passages; version 2 speaks of a price and of a worked example whose test accepts no cell. The soundness statement asked of a checker is
 
       ∀ w c n cost, QuantileBounds task.bins w →
         CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → CellsBound n graph w task
 
 - **What the agent is shown** is the minimal surface for such networks, `minimal-real` (core/open_lane/surface/;
-  a surface may now extend another): the minimal one with the specification on real inputs, counting cells and
-  the rule for one cell, and nothing that names the fixed rules. Not the measure theory behind the count, nor how
-  the rule for one cell bounds the network over a cell.
+  a surface may now extend another): the minimal one with the mathematics about the inputs, which is the
+  specification on real inputs, the bins, the table of cut-point bounds and what it says of a bin's numbers
+  (`BinTables.lean`, `CutPoints.lean`), and counting cells; and nothing that names the fixed rules. Not the
+  measure theory behind the count. And, since 3 December 2026, not the rule for one cell (`Interp.rcell`), which
+  the first run on real inputs was shown: it applies bounds to the network, and the Lean service (policy v21)
+  refuses to score a minimal-knowledge checker that calls it. The worked example
+  (`examples/open_lane/rnn_real_tiny_start`) goes through every cell with a test of one cell that accepts none.
+- **Arithmetic on ranges, for every run** (3 December 2026, docs/decisions/ranges-for-every-run.md): the minimal
+  surface, and so every run on tokens or on real inputs, shows `CompactCheck/RangeOps.lean` (counted
+  computations on a pair of bounds, on the allowlist) and `CompactCheck/Ranges.lean` (the rules, their proofs,
+  what the counted computations return) whole, and every prompt pastes them (the surface's `pasted`, before
+  open_lane.extra_sources). They are arithmetic: neither names a graph, a task or a group of inputs.
 - **The Lean project** at the lock's commit, built with Mathlib's measure theory and every module the surface
-  shows: `lake exe cache get`, then `lake build CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest
-  CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound
-  compactcheck acceptcheck` (the run's preflight asks Lean about each shown module).
-- **The configs**, per network a base, its run `-ptl-1` (set up as the grid run on that network was) and its dry
-  start `-dry`, whose probe runs the rule for one cell on 1,024 cells (`config/pilot/start/<model>-probe/Probe.lean`):
+  shows: `lake exe cache get`, then `lake build CompactCheck.Ranges CompactCheck.SpecReal CompactCheck.CellRule
+  CompactCheck.QuantileTest CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps
+  CompactCheck.CountedGeneralSound compactcheck acceptcheck` (the run's preflight asks Lean about each shown
+  module).
+- **The configs**, per network a base, its run (set up as the grid run on that network was) and its dry start
+  `-dry`. Since 3 December 2026 the probe (`config/pilot/start/<model>-probe/Probe.lean`) does arithmetic on ranges
+  with the table (196,224 operations) and counts no cell; before, it ran the rule for one cell on 1,024 cells.
+  On the footing of that day: `rnn-2nd-argmax3-real-ptl-2` and `rnn-2nd-argmax10-real-ptl-1`, and on tokens
+  `linear-max4-ptl-3` and `attn-max4-ptl-2`. All four dry starts are READY in the cloud (landlock), the checker's
+  own code run as machine code. The entries below are from before that day:
   - `config/pilot/rnn-2nd-argmax3-real*.yaml` (3 December 2026): seed 0 of `models/rnn-2nd-argmax3-real`, the
     network of the grid run rnn-2nd-argmax3-ptl-1; 2^30 cells, E 2,078, B 165,356,242,974. The dry start is READY
     in the cloud (landlock): the probe is accepted and scored, 846 cells (as a float computation predicted), bill
