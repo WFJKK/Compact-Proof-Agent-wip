@@ -28,7 +28,7 @@ from .rounds import Context, RoundError, now, run_attempt
 from .run_config import resolve
 from .runner import Limits
 from .sandbox import SandboxError
-from .scoring import frontier, summarize
+from .scoring import frontier, sampled_note, summarize
 from .util import read_json, write_json
 from .versions import changed
 from .zoo import networks
@@ -153,7 +153,7 @@ def render(summary: dict) -> str:
             lines.append(f"| {m} | {_fmt(s['development'][m])} | {_fmt(s['held_out'][m])} |")
         lines += ["", "| Held-out network | Q | Best certified accuracy | Real accuracy |", "| --- | --- | --- | --- |"]
         for nid, m in s["held_out_networks"].items():
-            lines.append(f"| {nid} | {m['Q']:.4f} | {m['best_accuracy']:.5f} | {m['real_accuracy']:.5f} |")
+            lines.append(f"| {nid} | {m['Q']:.4f} | {m['best_accuracy']:.5f} | {m['real_accuracy']:.5f}{sampled_note(m.get('real_sample'))} |")
         lines.append("")
     return "\n".join(lines)
 

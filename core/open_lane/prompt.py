@@ -33,7 +33,7 @@ from pathlib import Path
 from ..agent.build_prompt import CHARS_PER_TOKEN, Prompt, PromptError, fill, forbidden, grid_text, load_template, metric_scores, metric_text
 from ..archive import RunDir
 from ..model_folder import ModelFolder
-from ..scoring import (brute_force_line, finishing_detail, finishing_ratio, frontier, line_certified, run_cost_of_finishing,
+from ..scoring import (brute_force_line, finishing_detail, finishing_ratio, frontier, line_certified, run_cost_of_finishing, sampled_note,
                        summarize)
 from ..util import REPO_ROOT, read_json
 from . import continuation
@@ -565,7 +565,7 @@ def scoreboard(records: list[dict], entries: list[dict], budget_ratio, metric: s
             full = f"{m['shortest_full']:,} (B/{m['B'] / m['shortest_full']:.1f})" if m["shortest_full"] else "none"
             line = m["brute_force_line"]
             lines.append(f"  {nid}: Q_above {m['Q_above']:.4f}, Q_exact {m['Q_exact']:.4f}, Q {m['Q']:.4f}; best certified accuracy "
-                         f"{100 * m['best_accuracy']:.3f}% of {100 * (m['real_accuracy'] or 0):.3f}%; shortest full-accuracy proof "
+                         f"{100 * m['best_accuracy']:.3f}% of {100 * (m['real_accuracy'] or 0):.3f}%{sampled_note(m.get('real_sample'))}; shortest full-accuracy proof "
                          f"{full}; {m['points']} frontier proofs, {m['points_above_line']} above the brute-force line "
                          f"(k inputs for {line['c']:g} k + {line['E']:g}, up to {line['coverage']})")
     return "\n".join(lines) if lines else "nothing checked yet"

@@ -252,3 +252,18 @@ def test_the_whole_loop_runs_on_the_runs_config_with_a_scripted_agent_and_the_re
     text = report.build_report(run.path).read_text()
     assert "846 of 1,057,111,616 right cells (estimated) certified at length 159,158 (B 165,356,242,974; cost of finishing 1.016)" in text
     assert any("locked" in line and "846 certified" in line for line in lines)
+    # the accuracy of a network on real inputs is measured on drawn inputs: where the status states it, it says so
+    assert "of 0.98451 (sampled: 16,777,216 drawn inputs, standard error 0.003%)" in loop.status_text(run)
+
+
+def test_an_accuracy_measured_on_drawn_inputs_is_stated_as_sampled():
+    """A network on real inputs has infinitely many inputs: its accuracy is an estimate from drawn inputs, and the
+    report, the final table and the scoreboard say so beside the figure. A network on tokens is counted on all its
+    inputs and gets no note."""
+    import json
+
+    from core.scoring import sampled_note
+
+    assert sampled_note(None) == "" and sampled_note({}) == ""
+    e = [x for x in json.loads((MODEL / "zoo" / "manifest.json").read_text())["networks"] if x["id"] == RUN][0]
+    assert sampled_note(e["real_sample"]) == " (sampled: 16,777,216 drawn inputs, standard error 0.003%)"

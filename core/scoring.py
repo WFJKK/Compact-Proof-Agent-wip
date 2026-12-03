@@ -323,6 +323,16 @@ def fallback_cost_per_input(entry: dict, records: list[dict] | None) -> tuple[fl
     return (B / n if n else 0.0), "estimate: B over the number of inputs (no brute-force baseline record)"
 
 
+def sampled_note(sample: dict | None) -> str:
+    """What to say beside the accuracy of a network on real inputs: it is measured on drawn inputs, not on every
+    input (there are infinitely many), so it is an estimate. Empty for a network on tokens, whose accuracy is the
+    count over all its inputs."""
+    if not isinstance(sample, dict) or not sample.get("inputs"):
+        return ""
+    se = sample.get("standard_error")
+    return f" (sampled: {sample['inputs']:,} drawn inputs" + (f", standard error {100 * se:.3f}%" if se is not None else "") + ")"
+
+
 def cost_of_finishing(points: list[dict], real_correct: int, B: float, per_input: float | None = None) -> float:
     """B over the cheapest total of proof length plus the fallback cost of every correct input it leaves
     uncertified. The fallback cost per input is the single rule's exact charge when known
@@ -391,6 +401,7 @@ def network_metrics(points: list[dict], entry: dict, budget_ratio: float | None 
         "grid": {str(b): accuracy_within(points, b) for b in budget_grid(E, B, ratio)},
         "best_accuracy": max((p["certified"] / p["n_inputs"] for p in points), default=0.0),
         "real_accuracy": entry.get("real_accuracy"),
+        "real_sample": entry.get("real_sample"),
         "shortest_full": min(full) if full else None,
         "within": {f"B/{d}": accuracy_within(points, B / d) for d in BUDGET_DIVISORS} if B else {},
         "cost_of_finishing": cost_of_finishing(points, real, B, unit) if B else 0.0,

@@ -48,7 +48,7 @@ from .rounds import Context, RoundError, now, run_round
 from .run_config import METRIC_KEYS, RunConfigError, load_run_config, parse_overrides, resolve
 from .runner import Limits
 from .sandbox import SandboxError, check_probe, choose, probe, protected_paths
-from .scoring import frontier, summarize
+from .scoring import frontier, sampled_note, summarize
 from .util import REPO_ROOT, git_state, read_json, write_json
 from .versions import changed, collect
 from .zoo import networks
@@ -715,7 +715,7 @@ def status_text(run: RunDir, diagnostics: bool = False) -> str:
         )
         for nid, m in s["networks"].items():
             full = f"{m['shortest_full']:,} (B/{m['B'] / m['shortest_full']:.1f})" if m["shortest_full"] else "none"
-            real = f"{m['real_accuracy']:.5f}" if m["real_accuracy"] is not None else "?"
+            real = f"{m['real_accuracy']:.5f}{sampled_note(m.get('real_sample'))}" if m["real_accuracy"] is not None else "?"
             lines.append(
                 f"    {nid}: Q {m['Q']:.4f}, Q_above {m['Q_above']:.4f} ({m['points_above_line']} of {m['points']} frontier proofs above "
                 f"the brute-force line), best certified accuracy {m['best_accuracy']:.5f} of {real}, "
