@@ -458,8 +458,8 @@ $$P(\mathrm{right}) \ge \frac{n}{1024^3}$$
 - Price: $68.80 for the run (one discovery round, four proof rounds and the reading of the checker).
 - Runtime: 4 h 34 min for the run's six sessions, including the Lean service's checks, which run inside the
   sessions. Scoring the five scored proofs took 1 h 06 min of it: the service ran the checkers at about 0.85
-  million operations a second. A fault kept them from running as machine code; it is fixed since, and the locked
-  proof's check would now take a few minutes.
+  million operations a second. A fault kept them from running as machine code, which is several times faster;
+  it is fixed since.
 - Agent: Claude Fable 5.1 (`claude-fable-5-1`), thinking effort extra high (Claude Code's `--effort xhigh`).
 - Agent tools: `run_python` (runs Python in a sandbox, with the network's weights), `lean_check` (compiles a
   Lean module against the network's protected modules), `read_file` and `search_library` (read the workspace

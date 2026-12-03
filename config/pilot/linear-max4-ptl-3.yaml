@@ -6,8 +6,8 @@
 #     arithmetic, the same for any numbers; no rule that applies them to the network is shown;
 #   - a prompt that does not say which output is correct (the task is the protected module's label function).
 #
-# linear-max4-ptl-1 had neither; linear-max4-ptl-2 (3 December 2026) was its repeat with the checker's run as
-# machine code. From an empty workspace: no earlier proof is given.
+# linear-max4-ptl-1 had neither. The id linear-max4-ptl-2 is taken: it was given out on 3 December 2026 for a
+# repeat of that run on its own footing. From an empty workspace: no earlier proof is given.
 #
 # The Lean service at the commit lean-checker.lock names (policy v21), built (in the Lean project):
 #
