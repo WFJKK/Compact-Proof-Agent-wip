@@ -10,5 +10,9 @@ networks: [rnn-2nd-argmax10-real-k1024-s5]
 baselines: false
 memory_limit_mb: 4096
 open_lane:
+  # A scored proof about a network on real inputs is run compiled (the Lean service's kernel run is for
+  # networks on tokens), and a compiled run is the python_then_lean workflow's.
+  workflow_mode: python_then_lean
+  discovery_rounds: 1
   instance: compiled
   seed_check: {network: rnn-2nd-argmax10-real-k1024-s2}

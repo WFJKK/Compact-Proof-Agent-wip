@@ -1,0 +1,251 @@
+"""models/rnn-2nd-argmax3-real: ARC's 32-weight networks for the second-largest of 3 numbers, on real inputs
+(encoding "real", core/inputs.py): the networks of models/rnn-2nd-argmax3 (the grid), the architecture, task and
+cells of models/rnn-2nd-argmax10-real. A proof counts cells, one bin per position of 1,024 bins of equal
+probability of the standard normal: 2^30 cells."""
+
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from core import inputs
+from core.model_folder import load_model_folder
+from core.train import training_key
+from core.util import sha256_file
+from core.zoo import load_weights, networks
+
+REPO = Path(__file__).resolve().parent.parent
+MODEL = REPO / "models" / "rnn-2nd-argmax3-real"
+TEN = REPO / "models" / "rnn-2nd-argmax10-real"
+GRID = REPO / "models" / "rnn-2nd-argmax3"
+N, RUN, LEAF = 1024 ** 3, "rnn-2nd-argmax3-real-k1024-s0", 154
+
+
+def _script(name):
+    spec = importlib.util.spec_from_file_location(f"{name}_real3", TEN / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_code_is_the_ten_number_folders():
+    """One architecture and one task at two sizes: model.py and task.py are copies."""
+    for name in ("model.py", "task.py"):
+        assert (MODEL / name).read_bytes() == (TEN / name).read_bytes()
+
+
+def test_the_zoo_is_arcs_weights_with_the_table_of_cut_points():
+    f = load_model_folder(MODEL)
+    lo, hi = inputs.normal_cut_table(1024)
+    nets = networks(f, split=None)
+    assert sorted(n["seed"] for n in nets) == [0, 1, 2, 3, 4]
+    assert {n["seed"] for n in nets if n["split"] == "held_out"} == {1}
+    for n in nets:
+        w = load_weights(f, n["id"], allow_held_out=True)
+        src = f.path / n["source"]["file"]
+        assert sha256_file(src) == n["source"]["sha256"]
+        with np.load(src, allow_pickle=False) as z:
+            assert np.array_equal(w["input"], z["input"].reshape(-1)) and w["input"].shape == (4,)
+            assert np.array_equal(w["recurrent"], z["recurrent"]) and np.array_equal(w["readout"], z["readout"])
+        assert set(w) == {"input", "recurrent", "readout", "bin_lo", "bin_hi"}
+        assert all(v.dtype == np.float32 for v in w.values())
+        assert np.array_equal(w["bin_lo"], lo) and np.array_equal(w["bin_hi"], hi) and lo.shape == (1023,)
+        assert n["training_key"] == training_key(f, n["setting"], n["seed"])
+        assert n["n_inputs"] == N and n["correct"] is None
+
+
+def test_the_networks_are_the_grid_runs_networks():
+    """The five networks of models/rnn-2nd-argmax3, which reads them on the grid of the bins' medians, so a run
+    here and a run there are about one network; and ARC's files are the same bytes."""
+    real, grid = load_model_folder(MODEL), load_model_folder(GRID)
+    for seed in range(5):
+        a = load_weights(real, f"rnn-2nd-argmax3-real-k1024-s{seed}", allow_held_out=True)
+        b = load_weights(grid, f"rnn-2nd-argmax3-k1024-s{seed}", allow_held_out=True)
+        assert all(np.array_equal(a[k], b[k]) for k in ("input", "recurrent", "readout"))
+        assert np.array_equal(inputs.bin_medians(1024), b["values"][:, 0])
+        name = f"2nd_argmax_4_3_s{seed}.npz"
+        assert (MODEL / "algzoo" / name).read_bytes() == (GRID / "algzoo" / name).read_bytes()
+
+
+def test_p_right_is_estimated_from_drawn_real_inputs_and_close_to_the_grids_count():
+    f, grid = load_model_folder(MODEL), load_model_folder(GRID)
+    on_grid = {n["seed"]: n["real_correct"] / n["n_inputs"] for n in networks(grid, split=None)}  # counted exactly
+    nets = networks(f, split=None)
+    for n in nets:
+        s = n["real_sample"]
+        assert s["inputs"] == 1 << 24 and s["distribution"] == "normal"
+        assert n["real_accuracy"] == s["right"] / s["inputs"] and n["real_correct"] == N * s["right"] // s["inputs"]
+        assert 0 < s["standard_error"] < 2e-4
+        assert abs(n["real_accuracy"] - on_grid[n["seed"]]) < 5e-4  # the grid misses a little near ties
+    best = max(nets, key=lambda n: n["real_correct"])
+    assert best["id"] == RUN and 0.9843 < best["real_accuracy"] < 0.9847  # 98.455% by the solid angles (24 November)
+
+
+def test_e_and_b_are_what_the_lean_service_charges():
+    """E: every number of the weights, the table of cut points included. B: E and, per cell, the supplied rule
+    for one cell: twice the single leaf's price of each operation (3 products of a number with the 4 input
+    weights, 3 ReLUs of 4, 2 matrix products of 4 by 4 and one of 3 by 4, 2 sums of 4) and the comparison with the
+    2 other logits. 154 is also what the Lean service bills a cell on this network (its tests, and the dry start
+    of rnn-2nd-argmax3-real-dry: 1,020 cells run, bill 157,080)."""
+    assert LEAF == 2 * (3 * 4 + 3 * 4 + 2 * 4 * 4 + 3 * 4 + 2 * 4) + 2 and 1020 * LEAF == 157_080
+    f = load_model_folder(MODEL)
+    for n in networks(f, split=None):
+        assert n["E"] == 4 + 16 + 12 + 2 * 1023 and n["B"] == n["E"] + N * LEAF and n["cost_model"] == "cost-v4"
+    assert networks(f, split=None)[0]["B"] == 165_356_242_974
+
+
+def test_what_the_rule_for_one_cell_reaches_is_what_the_configs_say():
+    """config/pilot/rnn-2nd-argmax3-real-ptl-1.yaml and rnn-2nd-argmax10-real-ptl-1.yaml say how far the rule for
+    one cell reaches, from models/rnn-2nd-argmax10-real/cell_reach.py (floats). Here on fewer cells: about 69% of
+    all cells of the 3-number network, none of the 10-number network's; every cell the rule accepts is right at
+    every point tried; and the corner test (linear on the box and right at its corners) reaches further."""
+    reach = _script("cell_reach")
+    m = reach.measure(load_model_folder(MODEL), RUN, cells=20_000, seed=1, points=16, corners=-1)
+    assert 0.68 < m["rule"] / m["cells"] < 0.705 and 0.99 < m["runs"] / m["cells"] < 0.993
+    assert m["rule_not_points"] == 0 and m["linear_not_points"] == 0
+    assert 0.95 < m["linear"] / m["cells"] < 0.965 and 0.968 < m["points"] / m["cells"] < 0.98
+    ten = reach.measure(load_model_folder(TEN), "rnn-2nd-argmax10-real-k1024-s5", cells=20_000, seed=1, points=0, corners=0)
+    assert ten["rule"] == 0 and ten["widths"][-1] > 50 * ten["widths"][2] > 0
+
+
+def _scored(e, certified, length, k=1, i=0):
+    return {"run_id": "r", "round": k, "attempt": 0, "record_id": f"r{k}/{i}", "network": e["id"], "lane": "open", "submission": i,
+            "claimed_count": certified, "setting": e["setting"], "status": "ok", "certified": certified, "n_inputs": e["n_inputs"],
+            "length": length, "length_by_rule": {"bill": length - e["E"], "extract": e["E"], "read": 0}, "knob": 1.0}
+
+
+def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
+    """The run's own config (rnn-2nd-argmax3-real-ptl-1), as the loop starts it, up to the prompts of round 1 (no
+    proof yet) and round 2 (one scored proof), as tests/test_rnn_2nd_argmax10_real.py does at 10 numbers. From
+    the Lean project's sources; no service call and no model. The scoreboard speaks of cells and of the rule for
+    one cell, and its numbers are those of 2^30 cells."""
+    from tests.test_surface import PROJECT
+
+    if PROJECT is None or not (PROJECT / "CompactCheck" / "SpecReal.lean").is_file():
+        pytest.skip("needs the Lean project's sources with networks on real inputs (policy v20)")
+    from core.archive import RunDir
+    from core.loop import select_networks
+    from core.open_lane import surface, workflow
+    from core.open_lane.prompt import build_open_lane_prompt
+    from core.open_lane.session import Session
+    from core.run_config import merge, read_run_config_file
+
+    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax3-real-ptl-1.yaml")
+    raw.update(backend="fake", runs_dir=str(tmp_path / "runs"), sandbox="auto")
+    raw["open_lane"] = {**raw["open_lane"], "lean_project": str(PROJECT), "work_dir": str(tmp_path / "work"), "fake_scripts": []}
+    cfg = merge(raw)
+    ol = cfg["open_lane"]
+    assert ol["inputs"] == "real" and cfg["metric"] == "cost_of_finishing" and ol["knowledge"] == "minimal"
+    assert surface.surface_name(ol) == "minimal-real" and workflow.templates(cfg) == workflow.TEMPLATES_REAL
+    assert ol["start_drafts"] == [] and cfg["rounds_max"] == 5 and ol["discovery_rounds"] == 1
+    folder = load_model_folder(REPO / cfg["model"])
+    entries = select_networks(folder, cfg)
+    assert [(e["id"], e["n_inputs"]) for e in entries] == [(RUN, N)]
+    e = entries[0]
+    run = RunDir(tmp_path / "runs", cfg["run_id"])
+    run.create(cfg)
+    workflow.record(run.path, cfg)
+    run.round_path(0).mkdir(parents=True)
+    run.mark_done(0)  # no baseline record: the rule for one cell on 2^30 cells is not run
+    monkeypatch.setattr(Session, "_service", lambda self, args, timeout_s: {"ok": True, "messages": ""})
+    first = build_open_lane_prompt(cfg, folder, entries, run, 1)
+    flat = " ".join(first.part1.split())
+    assert "98.451%" in flat and f"{N:,} cells" in flat and "def CellsBound" in first.part1
+    assert "Score: 1.000 (cost of finishing; the rule for one cell on every cell is 1.000)" in first.part2
+    assert f"B = {e['B']:,}" in first.part2 and "brute force" not in first.part2
+    for text in (first.part1, first.part2):  # the prompt never says where the network comes from, or what works
+        low = text.lower()
+        assert "algzoo" not in low and "alignment research" not in low and "corner" not in low
+    run.round_path(1).mkdir(parents=True, exist_ok=True)
+    run.append_archive([_scored(e, N // 8, 5_000_000)])
+    run.mark_done(1)
+    second = build_open_lane_prompt(cfg, folder, entries, run, 2)
+    left = e["real_correct"] - N // 8
+    ratio = e["B"] / (5_000_000 + left * LEAF)
+    assert 1.16 < ratio < 1.17
+    assert f"Score: {ratio:.3f} (cost of finishing; the rule for one cell on every cell is 1.000)" in second.part2
+    assert f"certifying {N // 8:,} of the {e['real_correct']:,} right cells (estimated)" in second.part2
+    assert f"plus {left:,} cells by the rule for one cell at {LEAF}.0 each" in second.part2
+    assert "covering cells still uncertified" in second.part2 and "inputs still uncertified" not in second.part2
+    assert "k1024: n_ctx=3, n_bins=1024, d_hidden=4 (1,073,741,824 cells)" in first.part1
+
+
+def test_the_whole_loop_runs_on_the_runs_config_with_a_scripted_agent_and_the_real_service(tmp_path):
+    """The run's own config from start to report, with a scripted stand-in for the agent and the real Lean service
+    (no API call): a discovery round with a Python experiment on the weights, a formalization round that compiles
+    and submits the dry start's probe (accepted and scored: 846 cells, 154 a cell run), idle rounds, the lock, the
+    reading of the locked checker, the status and the report. A run on real inputs had not gone through the loop
+    before this; the first start of a run on 2^100 inputs stopped in a part no test had reached."""
+    import json
+
+    import yaml
+
+    from tests.test_surface import BUILT, LEAN, PROJECT
+
+    if LEAN is None or PROJECT is None or not {"CompactCheck.SpecReal", "CompactCheck.CellRule", "CompactCheck.SemanticsKernel"} <= set(BUILT) \
+            or not (PROJECT / ".lake" / "build" / "bin" / "acceptcheck").is_file():
+        pytest.skip("needs the Lean project built with networks on real inputs (policy v20) and its acceptcheck")
+    from core import loop, report
+    from core.open_lane import stages
+    from core.run_config import read_run_config_file
+
+    probe = (REPO / "config" / "pilot" / "start" / "rnn-2nd-argmax3-real-probe" / "Probe.lean").read_text()
+    cand = {"id": "c001", "title": "The rule for one cell on a line of cells", "mechanism_claim": "interval bounds decide most cells",
+            "proof_sketch": "run the supplied rule cell by cell", "predictions": ["846 of 1,024 cells"],
+            "experiment_refs": ["Research/results/shape.json"], "counterexamples": [], "estimated_coverage": 846,
+            "estimated_cost": 157080, "cost_estimation_method": "154 a cell run", "unresolved_questions": [], "agent_assessment": "a probe"}
+    code = ("import json\nimport numpy as np\n"
+            "x = np.random.default_rng(0).standard_normal((1000, 3))\n"
+            "a, R, U = weights['input'], weights['recurrent'], weights['readout']\n"
+            "h = np.maximum(np.outer(x[:, 0], a), 0)\n"
+            "for t in (1, 2):\n    h = np.maximum(x[:, t:t + 1] * a + h @ R.T, 0)\n"
+            "right = float(((h @ U.T).argmax(1) == np.argsort(-x, axis=1)[:, 1]).mean())\n"
+            "json.dump({'right_of_1000': right, 'keys': sorted(weights)}, open('out/Research/results/shape.json', 'w'))\nprint(right)\n")
+
+    def call(tool, **args):
+        return {"tool": tool, "args": args}
+
+    idle = {"calls": [], "response": "CLAIM: nothing new.\nWHY IT HELPS: -\nNOTES: none."}
+    scripts = [
+        {"calls": [call("research_write", path="Research/candidates/c001.json", text=json.dumps(cand)),
+                   call("run_python", code=code, network=RUN, outputs=["Research/results/shape.json"]),
+                   call("research_write", path="Research/shortlist.json", text=json.dumps([{"id": "c001", "reason": "the only one"}]))],
+         "response": "CLAIM: c001.\nWHY IT HELPS: -\nNOTES: none."},
+        {"calls": [call("lean_check", path="Candidate/Probe.lean", source=probe, network=RUN, candidate_id="c001"),
+                   call("submit_candidate", network=RUN, modules=["Candidate/Probe.lean"], candidate_id="c001",
+                        scored={"checker": "Candidate.Probe.D", "sound": "Candidate.Probe.D_sound", "certificate": []})],
+         "response": "CLAIM: 846 cells.\nWHY IT HELPS: -\nNOTES: none."},
+        idle, idle, idle,
+        {"calls": [call("read_file", path="Candidate/Probe.lean")],
+         "response": "I read the checker.\n\nVERDICT: clean\nFOUND: nothing.\nNOTES: `firstBins` holds positions, not numbers of the network."},
+    ]
+    paths = []
+    for i, sc in enumerate(scripts):
+        p = tmp_path / f"s{i}.json"
+        p.write_text(json.dumps(sc))
+        paths.append(str(p))
+    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax3-real-ptl-1.yaml")
+    raw.update(backend="fake", runs_dir=str(tmp_path / "runs"), sandbox="auto", model=str(MODEL))
+    raw["open_lane"] = {**raw["open_lane"], "lean_project": str(PROJECT), "work_dir": str(tmp_path / "work"), "fake_scripts": paths}
+    path = tmp_path / "run.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    lines: list[str] = []
+    ctx = loop.start(path, log=lines.append)
+    loop.drive(ctx)
+    run = ctx.run
+    assert run.done_rounds() == [0, 1, 2, 3, 4, 5, 6]
+    shape = json.loads((run.path / "research" / "results" / "shape.json").read_text())
+    assert shape["keys"] == ["bin_hi", "bin_lo", "input", "readout", "recurrent"] and 0.97 < shape["right_of_1000"] <= 1
+    ok = [r for r in run.read_archive() if r["status"] == "ok"]
+    assert len(ok) == 1 and ok[0]["certified"] == 846 and ok[0]["n_inputs"] == N
+    assert ok[0]["length"] == 1020 * LEAF + 2078 and ok[0]["phase"] == "formalization" and ok[0]["research_candidate"] == "c001"
+    third = run.read(3, "prompt.md")
+    assert "certifying 846 of the 1,057,111,616 right cells (estimated), plus 1,057,110,770 cells by the rule for one cell at 154.0 each" in third
+    assert "scored proof (846 cells, length 159,158)" in third
+    state = stages.read_state(run)
+    assert state["locked"]["certified"] == 846 and round(state["locked"]["ratio"], 3) == 1.016
+    assert state["stages"]["code_review"]["result"]["verdict"] == "clean"
+    text = report.build_report(run.path).read_text()
+    assert "846 of 1,057,111,616 right cells (estimated) certified at length 159,158 (B 165,356,242,974; cost of finishing 1.016)" in text
+    assert any("locked" in line and "846 certified" in line for line in lines)

@@ -534,7 +534,8 @@ approximation.
 ## Networks on real inputs (2 December 2026)
 
 A network can read real numbers, each from the standard normal distribution, as ARC's AlgZoo networks do
-(`models/rnn-2nd-argmax10-real`). The Lean service's policy v20 (its docs/REAL_INPUTS.md) gives such a network a
+(`models/rnn-2nd-argmax3-real`, the 3-number networks of the grid run, and `models/rnn-2nd-argmax10-real`, the
+432-weight networks; one architecture and task, model.py and task.py being copies). The Lean service's policy v20 (its docs/REAL_INPUTS.md) gives such a network a
 claim about cells: each number's line is cut into bins of equal probability, a cell is one bin per position, and
 a count n of the C cells claims n / C <= P(the network answers correctly). A cell counts only if every real
 input in it is answered correctly.
@@ -544,13 +545,13 @@ input in it is answered correctly.
   `open_lane.inputs: real`, and the folder loader checks that the two agree. The weights hold the table of
   cut-point bounds, `bin_lo` and `bin_hi` (`core.inputs.normal_cut_table`, equal to the service's
   scripts/normal_table.py), as parameters the forward pass does not read; the service tests the table exactly.
-- **The zoo** (`models/rnn-2nd-argmax10-real/make_zoo.py`). P(right) is estimated from 2^24 real inputs drawn
+- **The zoo** (`models/rnn-2nd-argmax10-real/make_zoo.py`, with `--folder` for the other folder). P(right) is estimated from 2^24 real inputs drawn
   from the normal (`real_sample`), and `real_correct` is that share of the cells: an estimate that no count
   reaches, since a cell whose inputs do not all have one label is never right everywhere. There is no mask.
 - **E and B** (`core.check.checker.extraction_and_cell_costs`): E counts every weight, the table included, as the
   service does; B is E plus, per cell, the charge of the rule for one cell (`I.rcell`: twice the single rule's
-  price of each operation and the final comparison; 5,865 on the 432-weight network). The fallback of cost of
-  finishing is that charge per cell.
+  price of each operation and the final comparison; 154 on the 3-number network, 5,865 on the 432-weight
+  network). The fallback of cost of finishing is that charge per cell.
 - **The run.** A run takes `open_lane.inputs` from the folder (it cannot set it) and must be compiled
   (`open_lane.instance: compiled`; the service runs a checker on such a network compiled, after testing its
   table). Its templates are `open_lane_discovery_real_v1`, `open_lane_formalization_real_v1` and
@@ -569,21 +570,39 @@ input in it is answered correctly.
   shows: `lake exe cache get`, then `lake build CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest
   CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound
   compactcheck acceptcheck` (the run's preflight asks Lean about each shown module).
-- **The configs**: `config/pilot/rnn-2nd-argmax10-real.yaml`, its run `-ptl-1` (as the grid run's) and its dry
-  start `-dry`, whose probe runs the rule for one cell on 1,024 cells
-  (`config/pilot/start/rnn-2nd-argmax10-real-probe/Probe.lean`). The dry start is READY in the cloud (landlock,
-  2 December 2026): the probe is accepted and scored, 0 cells, bill 5,982,300 (1,020 cells run at 5,865), and its
-  check took 91 s.
-- **What the rule for one cell certifies.** On ARC's 3-number network, 69% of all cells (200,000 drawn). On the
-  10-number network, none: the rule bounds the network over a cell's box with intervals, which widen two to three
-  times a step (mean width of a hidden unit 0.011 after the first step, 83 after the tenth; the logits' ranges
-  about 1,900), while the logits move by about 0.6 within a cell. None of 194,255 drawn cells in a float
-  computation, none of the probe's 1,020 in Lean. So on that network the score's reference, the rule for one
-  cell on every cell, is a price and not a proof, and any certified probability is the agent's own argument.
-  (A bound that keeps the hidden units' dependence on the inputs, affine arithmetic, accepts 188 of 200 drawn
-  cells, all of those right at 258 points each: measured in floats, not in the library.)
-- `tests/rnn2nd_real_tiny` (3 numbers in 8 bins, ARC's untrained networks) and `tests/rnn2nd_real3` (ARC's trained
-  3-number networks in 1,024 bins) are the service's test networks on real inputs.
+- **The configs**, per network a base, its run `-ptl-1` (set up as the grid run on that network was) and its dry
+  start `-dry`, whose probe runs the rule for one cell on 1,024 cells (`config/pilot/start/<model>-probe/Probe.lean`):
+  - `config/pilot/rnn-2nd-argmax3-real*.yaml` (3 December 2026): seed 0 of `models/rnn-2nd-argmax3-real`, the
+    network of the grid run rnn-2nd-argmax3-ptl-1; 2^30 cells, E 2,078, B 165,356,242,974. The dry start is READY
+    in the cloud (landlock): the probe is accepted and scored, 846 cells (as a float computation predicted), bill
+    157,080 (1,020 cells run at 154), its check 29 s. The whole loop runs on the run's config with a scripted
+    stand-in for the agent and the real service (tests/test_rnn_2nd_argmax3_real.py).
+  - `config/pilot/rnn-2nd-argmax10-real*.yaml` (2 December 2026): seed 5 of `models/rnn-2nd-argmax10-real`,
+    the network of ARC's challenge; 2^100 cells. Dry start READY: 0 cells, bill 5,982,300 (1,020 cells run at
+    5,865).
+- **What the rule for one cell certifies** (`python3 models/rnn-2nd-argmax10-real/cell_reach.py [--folder F]`:
+  floats, 200,000 drawn cells; the Lean rule agrees with such a computation wherever the two were compared).
+
+  | Share of all cells | 3 numbers (seed 0) | 10 numbers (seed 5) |
+  | --- | ---: | ---: |
+  | the network is right on (share of real inputs) | 98.45% | 95.31% |
+  | right at the corners and 64 points of the cell | 97.40% | 92.4% (2,000 cells) |
+  | the rule for one cell accepts | 69.17% | none |
+  | linear on the box and right at its corners | 95.88% | 73.5% (2,000 cells) |
+
+  The rule bounds the network over a cell's box with intervals, which widen at every step: the mean width of a
+  hidden unit's interval is 0.013, 0.076, 0.33 over the 3-number network's steps and reaches 83 after the tenth
+  step of the 10-number network (the logits' ranges about 1,900, while the logits move by about 0.6 within a
+  cell). So on 3 numbers the score's reference, the rule for one cell on every cell, would certify about 69% of
+  the probability, and the price the score puts on the right cells a proof leaves is a price: the rule cannot
+  certify three in ten of them. On 10 numbers it certifies nothing, and any certified probability is the
+  agent's own argument. The test of the grid run's proof (every unit keeps its sign at the corners, and the
+  logits are right at the corners) is exact on a real box and reaches further than the rule; the agent is told
+  neither. (A bound that keeps the hidden units' dependence on the inputs, affine arithmetic, accepts 188 of
+  200 drawn cells of the 10-number network, all of those right at 258 points each: measured in floats, not in
+  the library.)
+- `tests/rnn2nd_real_tiny` (3 numbers in 8 bins, ARC's untrained networks) and `tests/rnn2nd_real3` (seeds 0 and
+  1 of the 3-number networks in 1,024 bins) are the service's test networks on real inputs.
 
 ## Backends
 

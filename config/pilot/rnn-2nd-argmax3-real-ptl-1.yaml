@@ -1,0 +1,48 @@
+# Run rnn-2nd-argmax3-real-ptl-1: the open lane on rnn-2nd-argmax3-real-k1024-s0 (ARC's 32-weight network for the
+# second-largest of 3 numbers) on real inputs, set up as rnn-2nd-argmax3-ptl-1 was on the grid: Python, then Lean,
+# the run compiled; one discovery round and four formalization rounds of at most 90 minutes, then a reading of the
+# best checker. From an empty workspace: the grid run's proofs are not given.
+#
+# What is different from the grid: the claim is about real numbers. A count n of cells claims
+# n / 2^30 <= P(the network answers right), each cell counting only if every real input in it is answered right
+# (the Lean service's docs/REAL_INPUTS.md). Measured on 3 December 2026, 200,000 drawn cells, in floats:
+#   the network is right on                              98.45% of real inputs (16,777,216 drawn)
+#   cells right at 72 points each (8 corners, 64 inside)  97.40% (no proof can count more cells than are right)
+#   the rule for one cell (intervals) accepts             69.17% (71% of those)
+#   linear on the box and right at its 8 corners          95.88% (98% of those)
+# So the rule for one cell on every cell, the score's 1.000 (B = 165,356,242,974), would certify about 69% of the
+# probability, and the price the score puts on the right cells a proof leaves (154 each) is a price: the rule
+# cannot certify three in ten of them. The grid run's own test of a box (every unit's sign and the logits at the
+# corners) is exact on a real box and reaches further than the rule; the agent is told neither.
+#
+# The Lean service at the commit lean-checker.lock names, with Mathlib's measure theory and every module the
+# minimal-real surface shows built (in the Lean project):
+#
+#     lake exe cache get
+#     lake build CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest CompactCheck.SemanticsKernel \
+#       CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound compactcheck acceptcheck
+#
+# Before starting it, the dry start (no agent and no API call: READY or NOT READY):
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax3-real-dry.yaml --sandbox seatbelt --check
+#     caffeinate -i python3 -m core.loop run --config config/pilot/rnn-2nd-argmax3-real-ptl-1.yaml --sandbox seatbelt --auth api_key
+#
+# Budget, when billed to an API key (--auth api_key): at most $40 a session and $200 for the run.
+extends: rnn-2nd-argmax3-real.yaml
+run_id: rnn-2nd-argmax3-real-ptl-1
+rounds_max: 5
+api_budget: {run_usd: 200, round_usd: 40}
+open_lane:
+  workflow_mode: python_then_lean
+  instance: compiled
+  discovery_rounds: 1
+  probe_compile_calls: 3
+  probe_auxiliary_submissions: 1
+  probe_seconds: 600
+  worker_seconds: 5400
+  seed_check: null
+  scaling: false
+  # The checker of the best scored proof is read after the rounds, in a session that proves and submits nothing,
+  # for numbers of the network written into its code. A language model's reading: an alarm for a person.
+  code_review: true
+  start_drafts: []

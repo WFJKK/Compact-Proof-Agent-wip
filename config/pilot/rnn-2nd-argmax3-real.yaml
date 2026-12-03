@@ -1,0 +1,21 @@
+# The second-largest of 3 numbers on ARC's 32-weight recurrent network, on real inputs: three independent standard
+# normal numbers, as ARC trains and scores it. The network is seed 0 of models/rnn-2nd-argmax3-real, the network of
+# rnn-2nd-argmax3-ptl-1 (the grid run), so the two runs compare. A proof counts cells (one bin per position of
+# 1,024 bins of equal probability: 2^30 cells) and claims count / 2^30 <= P(right); the probability is estimated
+# from drawn inputs (98.45%), so the count it comes to, and every score that uses it, is an estimate.
+#   proof rounds on  rnn-2nd-argmax3-real-k1024-s0, the best of the five seeds
+#   seed check on    rnn-2nd-argmax3-real-k1024-s4, the same sizes, the next best (s1 is held out)
+extends: base.yaml
+run_id: pilot-rnn-2nd-argmax3-real
+model: models/rnn-2nd-argmax3-real
+networks: [rnn-2nd-argmax3-real-k1024-s0]
+baselines: false
+# One run_python call may hold more than the default 2 GB, as on the grid (config/pilot/rnn-2nd-argmax3.yaml).
+memory_limit_mb: 4096
+open_lane:
+  # A scored proof about a network on real inputs is run compiled (the Lean service's kernel run is for
+  # networks on tokens), and a compiled run is the python_then_lean workflow's.
+  workflow_mode: python_then_lean
+  discovery_rounds: 1
+  instance: compiled
+  seed_check: {network: rnn-2nd-argmax3-real-k1024-s4}
