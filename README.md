@@ -2,31 +2,26 @@
 
 Building on the idea of compact proofs ([Gross et al. 2024](https://doi.org/10.48550/arXiv.2406.11779)),
 explained below, we build an agentic pipeline in which an agent hill-climbs towards better compact proofs of
-the accuracy of small trained neural networks. Every proof is checked in Lean. This is work in progress; the
-design is in `docs/SPEC.md` and `docs/OPEN_LANE.md`.
+the accuracy of trained neural networks. The agent climbs on a single scalar reward, computed from the proof
+alone, which we use as a measure of how well the network's mechanism has been understood. Every proof is
+checked in Lean. This is work in progress; the design is in `docs/SPEC.md` and `docs/OPEN_LANE.md`.
 
 ## Big picture
 
-What counts as a mechanistic explanation of a network is hard to grade. We take the most rigorous approach,
-following [Gross et al. 2024](https://doi.org/10.48550/arXiv.2406.11779): an explanation is graded by a
-mathematical proof about the model's performance. Here that is a lower bound on its accuracy. For a language
-model it would be an upper bound on its loss, and later one can ask for bounds on other properties of the
-outputs.
+What counts as a mechanistic explanation of a network is hard to grade. In this repo we take the most rigorous
+approach, following [Gross et al. 2024](https://doi.org/10.48550/arXiv.2406.11779). An explanation is graded
+by the mathematical proof about the model's performance that it supplies, which here is a lower bound on the
+model's accuracy.
 
-The simplest proof is brute force: run every input through the network and compare the answer with the right
-one. It gives the exact accuracy and no understanding. Running a random sample of inputs is cheaper, but it
-gives a statistical estimate and not a proof, and no understanding either.
+The simplest proof is brute force, for which we run every input through the network and compare the output
+with the target answer. This gives the exact accuracy but no understanding. What we aim for instead is
+compression.
 
-With some mechanistic understanding of the model we expect to do better: a proof that settles whole groups of
-inputs at once, needs far fewer operations than a forward pass on every input, and is in that sense more
-compact. An explanation can then be judged by two numbers: how much it shortens the proof, and how tight the
-bound it proves is (next section). A wrong or incomplete explanation gives no proof, a long one, or a loose
-bound.
-
-Both numbers can be computed by a machine. So it is natural to automate the search: an agent that looks for
-proofs that are shorter and tighter and, to get them, has to find more of how the network works. Whether a
-shorter proof reflects understanding, and not only cheaper arithmetic, is what the Evaluation sections below
-examine.
+Given some mechanistic understanding of the model, we expect to do better and to construct a proof that
+settles whole groups of inputs at once, needs far fewer operations than a forward pass on every input, and is
+in that sense more compact. An explanation can then be judged by two numbers. The first is how much it
+shortens the proof, and the second is how tight the bound it proves is. Given such a metric for mechanistic
+understanding, it is natural to try to automate the search for deeper explanations.
 
 ### The Pareto frontier
 
@@ -40,24 +35,18 @@ They work against each other. At the extremes, brute force certifies every input
 proof beats on both numbers form the Pareto frontier.
 
 An agentic setup needs a single number that takes both axes into account. The most natural one is the area
-under the frontier. With a(L) the best accuracy certified by a proof of length at most L, E the cost of
-reading the weights and B the cost of brute force:
+under the frontier, Q below, where a(L) is the best accuracy certified by a proof of length at most L, E the
+cost of reading the weights and B the cost of brute force.
 
 $$Q = \frac{1}{\ln(B/E)} \int_E^B a(L) \frac{dL}{L}$$
 
-This is the certified accuracy averaged over proof lengths on a log scale. We started with this score, and in
-early runs on tiny networks the agent raised it twice without learning anything about the network:
-
-- **Placing points.** The area depends on where partial proofs sit on the length axis. In one run the agent
-  chose the lengths of its proofs with a dynamic program that maximised its own predicted Q.
-- **Brute force on subsets.** Checking k inputs one by one is a valid proof that certifies k inputs, and each
-  such proof adds area. On the first attention network the agent reached Q = 0.15 in three rounds with no
-  compression at all: four of its nine submissions were brute force on 10, 20, 32 and 48 of the 64 inputs.
-
-Every one of these proofs was correct. The score was paying for something other than understanding. Two
-patched versions of the area are in `docs/SPEC.md`, section 5. The reward function below replaces them: it
-scores a single proof, finished by brute force, so there are no points to place and brute force on a subset
-earns nothing.
+This is the certified accuracy averaged over proof lengths on a log scale. In trial runs this reward could be
+gamed by the agent, and quickly was. The area grows when partial proofs are handed in next to a full one. For
+example, an argument that holds on 80% of the input space is also submitted cut down to the cheapest 40%, as a
+second and shorter proof. This adds area but is no new discovery. In the next section we give a different
+reward. It charges every input a proof leaves out at the brute-force price, so cutting a proof down no longer
+pays. We have found it to work considerably better, and for the networks analysed below we saw essentially no
+gaming.
 
 ## Reward function
 
