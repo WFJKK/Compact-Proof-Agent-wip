@@ -565,7 +565,7 @@ zero. Loops and indexing are ordinary Lean and free, and they can never see a nu
 ### What the prompt carries
 
 - Section THE NETWORK. The network's PyTorch class as source, its sizes, the number of inputs it answers
-  correctly, E and B. In the runs above this section also said in one sentence which output is correct.
+  correctly, E and B.
 - Section WHAT A PROOF IS. The interface of the network's protected Lean module and the specification
   `Spec.lean`, whole.
 - Section WHAT A PROOF COSTS. The theorem a checker has to satisfy, the counted language (`Counted.lean` whole,
