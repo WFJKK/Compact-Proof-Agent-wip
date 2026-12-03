@@ -431,7 +431,11 @@ def report_lines(run: RunDir) -> list[str]:
     if locked is None:
         why = "; ".join(f"`{p['record_id']}`: {p['reason']}" for p in state["passed_over"]) or "the run has no scored proof"
         return lines + [f"No proof could be locked ({why}), so nothing followed.", ""]
-    lines += [f"Locked: `{locked['record_id']}` on {locked['network']}, {locked['certified']:,} of {locked['real_correct']:,} correct inputs "
+    # what a proof counts: inputs, or cells on real inputs, where the number of right ones is an estimate
+    config = getattr(run, "config", None)  # a run folder says which; anything else is read as a run on tokens
+    real = config is not None and (config().get("open_lane") or {}).get("inputs") == "real"
+    right = "right cells (estimated)" if real else "correct inputs"
+    lines += [f"Locked: `{locked['record_id']}` on {locked['network']}, {locked['certified']:,} of {locked['real_correct']:,} {right} "
               f"certified at length {locked['length']:,} (B {locked['B']:,}; cost of finishing {locked['ratio']:.3f}). "
               f"Checker modules: {', '.join(locked['modules'])}.", ""]
     for p in state["passed_over"]:

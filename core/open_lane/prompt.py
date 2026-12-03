@@ -65,6 +65,9 @@ AIM_UNCOVERED_TEXT = (
     "{n} of the {total} networks still stand at 1.000 (no proof beats brute force there). Under a geometric mean "
     "a given factor counts the same on every network, and a network at 1.000 usually has the largest factor left."
 )
+# The same aims on real inputs, where a proof counts cells (WORDS below).
+AIM_REAL = (("for the same inputs, covering inputs still uncertified", "for the same cells, covering cells still uncertified"),
+            ("no proof beats brute force there", "no proof beats the rule for one cell on every cell there"))
 
 
 # In a run with a seed check, when the proof the score rests on cannot be taken there.
@@ -433,8 +436,9 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict]) -> dict:
     project = lean_project(cfg)
     surface = surfaces.of_run(cfg)
     settings = list(dict.fromkeys(e["setting"] for e in entries))
+    units = WORDS[is_real(cfg)]["units"]  # what a size setting has so many of: inputs, or cells on real inputs
     size_settings = "; ".join(
-        f"{s}: " + ", ".join(f"{k}={v}" for k, v in folder.sizes(s).items()) + f" ({folder.n_inputs(s):,} inputs)" for s in settings
+        f"{s}: " + ", ".join(f"{k}={v}" for k, v in folder.sizes(s).items()) + f" ({folder.n_inputs(s):,} {units})" for s in settings
     )
     ol = cfg["open_lane"]
     budgets = budgets_text(ol)
@@ -734,9 +738,11 @@ def python_line(path: str, f: dict) -> str:
     return f"- py/{path} ({f.get('bytes', 0):,} bytes, {when})"
 
 
-def workspace_text(carried, drafts=None, python=None) -> str:
+def workspace_text(carried, drafts=None, python=None, real: bool = False) -> str:
     """Part 2's account of the modules carried into this round's workspace, of the agent's drafts and of its
-    Python workspace (core.open_lane.session): the accepted ones first, the drafts apart, then the Python files."""
+    Python workspace (core.open_lane.session): the accepted ones first, the drafts apart, then the Python files.
+    A proof's count is of inputs, or of cells on real inputs."""
+    units = WORDS[real]["units"]
     parts = []
     if carried and isinstance(carried, list):
         lines = [WORKSPACE_HEAD]
@@ -746,9 +752,9 @@ def workspace_text(carried, drafts=None, python=None) -> str:
             elif m.get("kind") == "auxiliary":
                 what = f"accepted lemma {m.get('theorem')}"
             elif m.get("scored"):
-                what = f"scored proof ({m.get('certified')} inputs, length {m.get('length'):,})" if m.get("length") else "scored proof"
+                what = f"scored proof ({m.get('certified')} {units}, length {m.get('length'):,})" if m.get("length") else "scored proof"
             else:
-                what = f"verified proof ({m.get('certified')} inputs)"
+                what = f"verified proof ({m.get('certified')} {units})"
             state = "compiled" if m.get("compiled") else "did not compile here: " + " | ".join(m.get("errors") or [])[:MAX_REASON]
             where = f"round {m['round']}" + (f" of the earlier run {m['from_run']}" if m.get("from_run") else "")
             lines.append(f"- {m['path']} ({m.get('lines')} lines; {where}, submission {m['submission']}, {what}): {state}")
@@ -861,6 +867,9 @@ def aim(records: list[dict], entries: list[dict], cfg: dict, k: int, stall: bool
         text = AIM_TEXT.format(scores=f"{cfg['metric']}: " + metric_scores(summary, cfg["metric"]))
     if stall and stalled(records, k, cfg["open_lane"]["stall_rounds"]):
         text += "\n" + STALL_TEXT.format(n=cfg["open_lane"]["stall_rounds"])
+    if is_real(cfg):  # a proof on real inputs counts cells, and its longest proof is the rule for one cell on each
+        for old, new in AIM_REAL:
+            text = text.replace(old, new)
     return text
 
 
@@ -961,7 +970,7 @@ def phase_values(cfg: dict, run: RunDir, records: list[dict], entries: list[dict
     values = {"PHASE_NOW": phase_now(cfg, k), "SCOREBOARD": scoreboard(records, entries, cfg.get("budget_ratio"), cfg["metric"], is_real(cfg)),
               "RECEIPTS": receipts_text(records, entries, cfg["metric"], None, is_real(cfg)),
               "RESEARCH": research_text(run.path),
-              "WORKSPACE": workspace_text(session.state.get("carried"), session.state.get("drafts"), session.state.get("py_files"))}
+              "WORKSPACE": workspace_text(session.state.get("carried"), session.state.get("drafts"), session.state.get("py_files"), is_real(cfg))}
     if workflow.phase(cfg, k) == workflow.DISCOVERY:
         values["PROBES"] = probes_text(run.path)
     else:
@@ -1002,7 +1011,7 @@ def build_open_lane_prompt(cfg: dict, folder: ModelFolder, entries: list[dict], 
             "SCOREBOARD": scoreboard(records, entries, cfg.get("budget_ratio"), cfg["metric"], is_real(cfg)),
             "RECEIPTS": receipts_text(records, entries, cfg["metric"], ready, is_real(cfg)) + (f"\n\n{earlier}" if earlier else ""),
             "AIM": aim(records, entries, cfg, k) + ("\n" + nudge if nudge else ""),
-            "WORKSPACE": workspace_text(session.state.get("carried"), session.state.get("drafts"), session.state.get("py_files")),
+            "WORKSPACE": workspace_text(session.state.get("carried"), session.state.get("drafts"), session.state.get("py_files"), is_real(cfg)),
         }
     while True:
         values["LEMMAS"] = accepted_sources(run, records, cfg["shown_top_recipes"], lemma_chars)
