@@ -1405,7 +1405,7 @@ In round 1 the research folder, the receipts, the workspace and the notes are em
 | Slot | Linear max of 4 | Attention max of 4 |
 | --- | --- | --- |
 | `{MODEL_SOURCE}` | [`models/max4/model.py`](models/max4/model.py) | [`models/attn-max4/model.py`](models/attn-max4/model.py) |
-| `{TASK_DESCRIPTION}` | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the correct output is the largest token. | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the correct output is the largest token. The network's output is read at the last position. |
+| `{TASK_DESCRIPTION}` | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. Which output is correct is defined by the label function of the protected module's task (`task.label`). | Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output is one of the d_vocab tokens. The network's output is read at the last position. Which output is correct is defined by the label function of the protected module's task (`task.label`). |
 | `{SIZE_SETTINGS}` | v64: n_ctx=4, d_vocab=64, d_model=8 (16,777,216 inputs) | v64: n_ctx=4, d_vocab=64, d_model=32, d_head=32 (16,777,216 inputs) |
 | `{NETWORKS}` | max4-v64-s0 (v64): correct 16,743,886 of 16,777,216 (99.801%); E 1,088; B 11,257,513,024 | attn-max4-v64-s0 (v64): correct 16,775,920 of 16,777,216 (99.992%); E 8,320; B 220,771,393,664 |
 | `{EXAMPLE}` | brute force on a max-of-2 network of the same kind, [`Max2TinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean) | brute force on a max-of-2 network of the same architecture, [`AttnTinyRun.lean`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eab37d3/examples/open_lane/attn_max2_tiny_run/Candidate/AttnTinyRun.lean) |
@@ -1436,8 +1436,8 @@ Of the attention run:
 ```text
 - The worked example below is brute force on a smaller network of this
   architecture (two positions, vocabulary size 8, width 4, 64 inputs) on
-  another task (the largest of its two tokens), not this session's
-  network. Its checker and its soundness proof hold for any size.
+  another task, not this session's network. Its checker and its soundness
+  proof hold for any size.
 - Time: at vocabulary size 64 and width 32 the service ran a checker of
   64 forward passes (a bill of 842,176), compiled, on the network and
   on its eight copies in 8 s, and the whole submission took 14 s. A

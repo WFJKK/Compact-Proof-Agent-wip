@@ -51,13 +51,18 @@ hygiene: ["Gross", "Compact Proofs of Model Performance"]
 # (docs/decisions/agent-told-nothing.md). The kernel figures were measured on 12 November 2026 on the
 # v64d8 and v64 networks (Lean 4.35.0-rc4, the Lean project at 3320eab).
 open_lane:
+  # What the prompt says of the task in words: the inputs and how the output is read, never which output is
+  # correct (docs/decisions/agent-told-nothing.md).
+  task_text: >-
+    Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output
+    is one of the d_vocab tokens. The network's output is read at the last position.
   example: examples/open_lane/attn_max2_tiny_scored/Candidate/AttnTinyScored.lean
   extra_sources: [CompactCheck/CountedGeneral.lean, CompactCheck/CountedGeneralSound.lean, CompactCheck/ExpSound.lean]
   notes: |
     - The worked example below is brute force on a smaller network of this
-      architecture (vocabulary size 8, width 4, 64 inputs) on another task
-      (the maximum of the two tokens), not this session's network. Its
-      checker and its soundness proof hold for any size.
+      architecture (vocabulary size 8, width 4, 64 inputs) on another task,
+      not this session's network. Its checker and its soundness proof hold
+      for any size.
     - In the kernel a list, and an array too, is a chain of cells:
       reaching entry i takes i steps, and the memory is held until the
       theorem is done, so a loop that indexes every entry of a list of n
@@ -78,9 +83,9 @@ open_lane:
     example: examples/open_lane/attn_max2_tiny_run/Candidate/AttnTinyRun.lean
     notes: |
       - The worked example below is brute force on a smaller network of this
-        architecture (vocabulary size 8, width 4, 64 inputs) on another task
-        (the maximum of the two tokens), not this session's network. Its
-        checker and its soundness proof hold for any size.
+        architecture (vocabulary size 8, width 4, 64 inputs) on another task,
+        not this session's network. Its checker and its soundness proof hold
+        for any size.
       - Time: at vocabulary size 64 and width 8 the service ran brute force,
         compiled, on the network and on its eight copies in 31 s, and the
         whole submission took under a minute.

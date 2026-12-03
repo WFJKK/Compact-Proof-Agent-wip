@@ -35,7 +35,8 @@ from .util import read_yaml, sha256_bytes, sha256_files
 REQUIRED_FILES = ("model.py", "task.py", "config.yaml")
 
 TASK_ATTRIBUTES = {
-    "DESCRIPTION": "one sentence describing the task, shown to the agent",
+    "DESCRIPTION": "one sentence describing the task, shown to the fixed rules lane's agent (the open lane shows "
+                   "open_lane.task_text of config.yaml, which never says which output is correct)",
     "GROUPING": "how diagnostics group inputs, shown to the agent",
     "ENCODING": "how an input becomes the module's input tensor",
 }
@@ -65,7 +66,7 @@ TRAINING_KEYS = ("optimizer", "lr", "batch_size", "steps")
 # prompt (what is known about running this architecture in Lean's kernel).
 # `compiled`: {example, notes} for a run whose instance the Lean service runs compiled (open_lane.instance): a
 # worked example with no instance theorem, and notes that say nothing about the kernel's run.
-OPEN_LANE_FACTS = {"example": str, "extra_sources": list, "notes": str, "compiled": dict}
+OPEN_LANE_FACTS = {"example": str, "extra_sources": list, "notes": str, "compiled": dict, "task_text": str}
 
 
 class ModelFolderError(ValueError):

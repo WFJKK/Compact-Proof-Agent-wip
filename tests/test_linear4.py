@@ -140,7 +140,7 @@ def test_a_run_on_the_large_network_starts_without_baselines(name, what, fn, tmp
     assert [r for r in run.read_archive() if r.get("round") == 0] == []
     prompt = run.read(1, "prompt.md")
     assert run.read(1, "meta.json")["prompt"]["template"] == "open_lane_discovery_v2"
-    assert "16,777,216" in prompt and "11,257,513,024" in prompt and f"the correct output is the {what} token" in prompt
+    assert "16,777,216" in prompt and "11,257,513,024" in prompt and f"{what} token" not in prompt and "(`task.label`)" in prompt
     assert "allInputs task.space" in prompt and "Gross" not in prompt and "Compact Proofs" not in prompt
     session = json.loads((run.round_path(1) / "attempt_0" / "open_lane" / "session.json").read_text())
     assert session["networks"] == {f"{name}-v64-s0": {"setting": "v64", "n_inputs": 16_777_216}}

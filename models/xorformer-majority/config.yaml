@@ -36,3 +36,11 @@ control_networks: []
 # Strings the agent's prompt must never contain.
 # The prompt never names the paper this work follows: part 1 refuses these, part 2 removes them.
 hygiene: ["Gross", "Compact Proofs of Model Performance"]
+
+# What an open-lane run on this model tells the agent.
+open_lane:
+  # What the prompt says of the task in words: the inputs and how the output is read, never which output is
+  # correct (docs/decisions/agent-told-nothing.md).
+  task_text: >-
+    Each input is a sequence of n_bits bits, given as one-hot vectors; the output is 0 or 1. The network
+    outputs the logit pair (0, S) and answers 1 exactly when S > 0.

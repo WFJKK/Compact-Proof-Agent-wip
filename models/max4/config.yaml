@@ -49,6 +49,11 @@ hygiene: ["Gross", "Compact Proofs of Model Performance"]
 # The notes say how the tools behave at these sizes, never what a proof of these networks looks like or how
 # short one has been (docs/decisions/agent-told-nothing.md).
 open_lane:
+  # What the prompt says of the task in words: the inputs and how the output is read, never which output is
+  # correct (docs/decisions/agent-told-nothing.md).
+  task_text: >-
+    Each input is a sequence of n_ctx tokens in {0, ..., d_vocab - 1}, given as one-hot vectors; the output
+    is one of the d_vocab tokens.
   example: examples/open_lane/max2_tiny_scored/Candidate/Max2TinyScored.lean
   extra_sources: []
   notes: |

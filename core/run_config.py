@@ -80,7 +80,7 @@ def read_run_config_file(path: str | Path, _seen: tuple = ()) -> dict:
     return out
 
 
-MODEL_OPEN_LANE_KEYS = ("example", "extra_sources", "notes")
+MODEL_OPEN_LANE_KEYS = ("example", "extra_sources", "notes", "task_text")
 INSTANCES = ("kernel", "compiled")  # open_lane.instance: who runs the checker on the network (the Lean service's scored.run)
 
 
@@ -292,7 +292,7 @@ def validate(cfg: dict, source: str = "run config") -> None:
 
 
 OPEN_LANE_KEYS = {"enabled", "lean_project", "work_dir", "python", "compile_calls", "compile_seconds", "python_calls", "submissions",
-                  "max_turns", "worker_seconds", "notes_reserve_seconds", "python_workspace_mb", "python_workspace_files", "stall_rounds", "fake_scripts", "example", "extra_sources", "knowledge", "second_example", "notes",
+                  "max_turns", "worker_seconds", "notes_reserve_seconds", "python_workspace_mb", "python_workspace_files", "stall_rounds", "fake_scripts", "task_text", "example", "extra_sources", "knowledge", "second_example", "notes",
                   "seed_check", "scaling", "code_review", "split_example", "workflow_mode", "discovery_rounds", "probe_compile_calls",
                   "probe_auxiliary_submissions", "probe_seconds", "research_workspace_mb", "research_workspace_files",
                   "continue_from", "continue_note", "carried_replace", "instance", "start_drafts", "scaling_steps", "scaling_names"}

@@ -149,6 +149,10 @@ open_lane:
   # Notes for the agent about this architecture in Lean's kernel (prompt templates open_lane_v4 and v5 show them
   # with their advice on getting an instance through the kernel); a model folder's to state, empty otherwise.
   notes: ""
+  # What the prompt says of the task in words: the inputs and how the output is read, a model folder's to state.
+  # Never which output is correct: the agent has the label function in Lean and is not told the task in words
+  # (docs/decisions/agent-told-nothing.md). Empty: the prompt points to the label function and says no more.
+  task_text: ""
   # After the proof rounds (docs/OPEN_LANE.md, "After the proof rounds"; both off by default). Each is one more
   # session, a round of the run, with the checker of the run's best scored proof locked.
   # seed_check: {network: <id>} runs the locked checker on a second network: a development network of the model,

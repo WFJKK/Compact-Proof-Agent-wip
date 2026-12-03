@@ -52,6 +52,11 @@ grid: normal_bin_medians
 source: "algzoo/2nd_argmax_{d_hidden}_{n_ctx}_s{seed}.npz"
 
 open_lane:
+  # What the prompt says of the task in words: the inputs and how the output is read, never which output is
+  # correct (docs/decisions/agent-told-nothing.md).
+  task_text: >-
+    Each input is a sequence of n_ctx tokens in {0, ..., n_values - 1}, given as one-hot vectors; the output
+    is one of the positions 0 to n_ctx - 1.
   compiled:
     example: examples/open_lane/rnn_tiny_run/Candidate/RnnTinyRun.lean
     notes: |

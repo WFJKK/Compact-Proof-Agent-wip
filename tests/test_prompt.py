@@ -219,3 +219,30 @@ def test_the_default_prompt_never_names_the_paper(model):
     text = fill(part1, static_values(cfg, folder, entries)) + part2
     assert "Gross" not in text and "Compact Proofs of Model Performance" not in text
     assert {"Gross", "Compact Proofs of Model Performance"} <= set(folder.hygiene_terms())  # and part 2 is scrubbed
+
+
+def test_no_model_folder_tells_the_open_lane_its_task_in_words():
+    """What a model folder has the open lane's prompt say of its task (open_lane.task_text) is the inputs and how
+    the output is read. Which output is correct is the label function's to say, never a sentence: the agent is
+    not told what a network does. The notes for the agent name no task either."""
+    from core.open_lane import prompt as open_prompt
+
+    seen = 0
+    for path in sorted((TESTS.parent / "models").iterdir()):
+        if not (path / "task.py").is_file():
+            continue
+        folder = load_model_folder(path)
+        block = folder.config.get("open_lane") or {}
+        said = block.get("task_text") or ""
+        assert said, path.name
+        shown = open_prompt.task_text(block, folder)
+        assert shown.endswith(open_prompt.LABEL_POINTER) and "correct output is the" not in shown, path.name
+        notes = (block.get("notes") or "") + ((block.get("compiled") or {}).get("notes") or "")
+        for word in ("largest", "smallest", "maximum", "minimum", "majority", "more than half", "second"):
+            assert word not in shown.lower() and word not in notes.lower(), (path.name, word)
+        with pytest.raises(open_prompt.PromptError, match="says what the correct output is"):
+            open_prompt.task_text({"task_text": f"The answer is the {folder.task.GROUP_LABEL}."}, folder)
+        seen += 1
+    assert seen >= 10
+    # a folder that states nothing: the prompt points to the label function and says no more
+    assert open_prompt.task_text({}, folder) == open_prompt.LABEL_POINTER

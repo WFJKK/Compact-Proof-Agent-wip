@@ -369,6 +369,23 @@ def budgets_text(ol: dict) -> str:
     return budgets
 
 
+LABEL_POINTER = ("Which output is correct is defined by the label function of the protected module's task "
+                 "(`task.label`).")
+
+
+def task_text(ol: dict, folder: ModelFolder) -> str:
+    """What the prompt says of the task in words: the model folder's account of the inputs and of how the output is
+    read (open_lane.task_text), then where the label is defined. Never which output is correct: the agent is not
+    told what a network does (docs/decisions/agent-told-nothing.md), so a text that names the folder's own label
+    is refused."""
+    said = " ".join(str(ol.get("task_text") or "").split())
+    label = getattr(folder.task, "GROUP_LABEL", None)
+    if isinstance(label, str) and label and label.lower() in said.lower():
+        raise PromptError(f"open_lane.task_text says what the correct output is ({label!r}): it may describe the "
+                          "inputs and how the output is read, and nothing else")
+    return (said + " " if said else "") + LABEL_POINTER
+
+
 def static_values(cfg: dict, folder: ModelFolder, entries: list[dict]) -> dict:
     project = lean_project(cfg)
     surface = surfaces.of_run(cfg)
@@ -381,7 +398,7 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict]) -> dict:
     compiled = workflow.is_compiled(cfg)
     return {
         "MODEL_SOURCE": "\n```python\n" + folder.source().rstrip() + "\n```",
-        "TASK_DESCRIPTION": folder.task.DESCRIPTION,
+        "TASK_DESCRIPTION": task_text(ol, folder),
         "SIZE_SETTINGS": size_settings,
         "NETWORKS": networks_text(entries),
         "PROTECTED_INTERFACE": protected_interface(workflow.instance(cfg)),
