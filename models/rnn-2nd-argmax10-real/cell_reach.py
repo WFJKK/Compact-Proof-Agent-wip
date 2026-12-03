@@ -14,6 +14,12 @@ it prints the share of all drawn cells
                        cell is right at every one of its inputs (2 ** positions corners; --corners 0 skips it)
     right at points    the network is right at the corners and at --points random inputs of the box: no proof
                        can count a cell that fails this
+    affine accepts     affine arithmetic from the cell's box leaves the label's logit above every other: each
+                       hidden unit is kept as a number plus a multiple of each input's place in its bin, and a
+                       ReLU whose sign is not settled on the box adds one term of its own (the usual relaxation,
+                       y = lam * x + mu +- mu with lam = u / (u - l), mu = -lam * l / 2). What a rule for one
+                       cell that keeps the units' dependence on the inputs would accept; not in the Lean library.
+                       Also the multiply-adds of that computation, a floor for what such a rule would cost.
 
 A float computation for a person to read, not a proof and not what a run uses: the Lean service decides in exact
 arithmetic. Its test scripts/test_real_inputs.py compares the rule's verdicts with a float computation like this
@@ -65,6 +71,42 @@ def rule_accepts(w: dict, lo: np.ndarray, hi: np.ndarray, lab: np.ndarray) -> tu
     return own > zh.max(1), widths
 
 
+def affine_accepts(w: dict, lo: np.ndarray, hi: np.ndarray, lab: np.ndarray) -> tuple[np.ndarray, float]:
+    """Affine arithmetic from the boxes [lo, hi] (cells x positions): which cells it accepts, and the mean number
+    of multiply-adds a cell takes (the terms a unit carries times the products that touch them)."""
+    a, R, U = (np.asarray(w[k], np.float64) for k in ("input", "recurrent", "readout"))
+    m, n = lo.shape
+    d = len(a)
+    mid, rad = (lo + hi) / 2, (hi - lo) / 2
+    c = np.zeros((m, d))
+    G = np.zeros((m, d, n + n * d))  # a column per input, then one per unit and step for its ReLU's own term
+    ops = np.zeros(m)
+    live = np.zeros(m)  # columns in use
+    for t in range(n):
+        c = mid[:, t:t + 1] * a + c @ R.T
+        G = np.einsum("ij,mjk->mik", R, G)
+        G[:, :, t] += rad[:, t:t + 1] * a
+        ops += d * d * (1 + live) + 2 * d
+        live += 1
+        r = np.abs(G).sum(2)
+        ops += d * live
+        l, u = c - r, c + r
+        dead, cut = u <= 0, (l < 0) & (u > 0)
+        lam = np.where(cut, u / np.where(cut, u - l, 1.0), np.where(dead, 0.0, 1.0))
+        mu = np.where(cut, -lam * l / 2, 0.0)
+        c = lam * c + mu
+        G = lam[:, :, None] * G
+        G[:, np.arange(d), n + t * d + np.arange(d)] = mu
+        ops += cut.sum(1) * (live + 4)
+        live += cut.sum(1)
+    zc, zG = c @ U.T, np.einsum("ij,mjk->mik", U, G)
+    ops += U.shape[0] * d * (1 + live) + (U.shape[0] - 1) * (live + 1)
+    rows = np.arange(m)
+    gap = (zc[rows, lab][:, None] - zc) - np.abs(zG[rows, lab][:, None, :] - zG).sum(2)
+    gap[rows, lab] = np.inf
+    return gap.min(1) > 0, float(ops.mean())
+
+
 def forward(w: dict, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The logits at the inputs x (cells x positions), and every hidden unit's number before its ReLU, per step."""
     a, R, U = (np.asarray(w[k], np.float64) for k in ("input", "recurrent", "readout"))
@@ -114,9 +156,12 @@ def measure(folder, network: str, cells: int, seed: int, points: int, corners: i
         inside = at_corners.copy()
         for _ in range(points):
             inside &= right_at(w, lo[sub] + (hi[sub] - lo[sub]) * rng.random((len(sub), positions)), lab[sub])
+        affine, affine_ops = affine_accepts(w, lo[sub], hi[sub], lab[sub])
         out.update(tested=len(sub), linear=int(linear.sum()), points=int(inside.sum()),
                    rule_of_tested=int(rule[sub].sum()), rule_not_points=int((rule[sub] & ~inside).sum()),
-                   linear_not_points=int((linear & ~inside).sum()))
+                   linear_not_points=int((linear & ~inside).sum()),
+                   affine=int(affine.sum()), affine_ops=affine_ops, affine_not_points=int((affine & ~inside).sum()),
+                   affine_of_points=int((affine & inside).sum()))
     return out
 
 
@@ -146,8 +191,11 @@ def main(argv=None) -> None:
                   f"   ({m['tested']:,} cells tested at their corners)")
             print(f"  right at points    {100 * m['points'] * scale:.2f}%"
                   f"   (the rule accepts {share(m['rule_of_tested'], max(m['points'], 1))} of those cells)")
-            print(f"  accepted by the rule or the corner test but wrong at a point: "
-                  f"{m['rule_not_points']}, {m['linear_not_points']}")
+            print(f"  affine accepts     {100 * m['affine'] * scale:.2f}%"
+                  f"   ({share(m['affine_of_points'], max(m['points'], 1))} of the cells right at points; "
+                  f"about {m['affine_ops']:,.0f} multiply-adds a cell)")
+            print(f"  accepted by the rule, the corner test or affine arithmetic but wrong at a point: "
+                  f"{m['rule_not_points']}, {m['linear_not_points']}, {m['affine_not_points']}")
         print("  mean width of a hidden unit's interval after each step: " + " ".join(f"{x:.3g}" for x in m["widths"]))
 
 
