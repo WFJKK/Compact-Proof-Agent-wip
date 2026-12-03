@@ -58,7 +58,8 @@ $$R = \frac{B}{\mathrm{length} + c \cdot (\mathrm{right} - \mathrm{certified})}$
   weight.
 - length: the cost of checking the proof, the operations its checker does on the network's weights, plus one
   per weight and one per number in its certificate. The checker's code and its plan are not charged; their
-  size is capped instead.
+  size is capped instead. The operations and their prices are under
+  [The counted language](#the-counted-language).
 - c: the cost of brute force on one input, one forward pass.
 - right: the number of inputs the network answers correctly; certified: the number of them the proof
   certifies.
@@ -71,6 +72,42 @@ the Lean service accepts it.
 ![The agentic flow of a run in the open lane](docs/figures/open-lane-flow.png)
 
 The prompt of step 1 is under [The prompt](#the-prompt).
+
+### What the agent is given
+
+A proof has two parts, both written by the agent. The checker is a program that, run on the network's weights,
+returns a number of inputs it certifies as answered correctly. The soundness proof shows that this number is
+never more than the network gets right, whatever the weights.
+
+To write them the agent has Lean 4 with all of Mathlib, and the network as a protected module that the service
+generates. Of the project's own library, CompactCheck, the run shows 18 files, 7 whole and 11 as excerpts. They
+give the agent three things.
+
+1. The definitions. What the network computes, with its forward pass written out as a mathematical function of
+   the weights and the input (`Network`, `Tensor`, `Eval`, `Semantics`, `SemanticsKernel` and the network's own
+   `graph`), and what a right answer is (`Spec`, `Task`, `Walk`, `LinAlg`). These are what the theorem is
+   about. Nothing runs them and they cost nothing.
+2. Counted arithmetic. A checker can touch a number of the network only through a small set of operations on
+   exact rationals. It can read a weight, and it can add, subtract, multiply-and-add, take a minimum or a
+   maximum and compare two numbers, at a price of 1 each. The full list with prices is under
+   [The counted language](#the-counted-language). A proof has to show that what a checker computes with these
+   says something true about the network of point 1.
+3. One ready-made rule, already proven. It is a function a checker can call with an input as its argument. It
+   runs the forward pass on that input in counted arithmetic and returns whether the network's answer is the
+   right one, at the price of one forward pass per call. The library proves that when it returns yes, the
+   network of point 1 answers that input correctly (`Check`, `CountedCheck`, `CountedGeneral`,
+   `CountedGeneralSound`, `Soundness`). Which inputs a checker calls it on is fixed by the checker's own code.
+   The worked example calls it on every input, which is brute force.
+
+Everything else the agent builds itself. The library offers it nothing about a group of inputs. There is no
+interval arithmetic, no box or tree of inputs, no symmetry lemma, no product of weight matrices and no bound on
+a softmax row. Such rules exist in the library for another experiment, so a proof that mentions a constant the
+run does not show is accepted but not counted. In the linear run, for example, the agent proved four lemmas of
+its own (linearity of the network, a separable margin, a lemma for boxes of inputs and counted matrix products)
+before its first scored proof.
+
+Every operation with its price, and what the prompt carries, are under
+[More implementation details](#more-implementation-details).
 
 ## Results
 
@@ -496,6 +533,44 @@ The five sessions of the rounds all ended early by the agent's choice (after 47 
 used about a third of its budget.
 
 ## More implementation details
+
+### The counted language
+
+Every operation a checker can use on the network's numbers, with its price.
+
+| Operation | What it does | Price |
+| --- | --- | ---: |
+| `weight` | entry i of a named weight | free (the weights are charged once, 1 each, which is E) |
+| `weightShape`, `weightSize` | the shape of a weight and its number of entries | free |
+| `cert`, `certSize` | number i of the certificate, and how many it holds | free (charged once, 1 per number) |
+| `lit` | a numeral as a number | 1 |
+| `zero` | the number 0 | free |
+| `add`, `sub`, `neg` | sum, difference, negation | 1 each |
+| `muladd` | acc + a·b | 1 |
+| `min`, `max` | the smaller and the larger of two numbers | 1 each |
+| `lt`, `le`, `eq` | compare two numbers | 1 each |
+| `exp` | a lower and an upper bound on exp(a) | 3 |
+| `selectV` | choose between two numbers by a comparison's result | 1 |
+| `bnot`, `band`, `bor` | not, and, or on comparison results | 1 each |
+| `btrue`, `bfalse` | the two constant truth values | free |
+| `countB`, `nscale` | turn a comparison's result into a count of 1, or of a fixed k | free |
+| `nzero`, `nsucc`, `nadd`, `nofNat` | counts (zero, plus one, a sum, a fixed number) | free |
+| `charge` | add to the bill | what it adds |
+| `fail` | stop and certify nothing | |
+| `single`, `gsingle` | the ready-made rule, for linear and for general networks | c |
+
+There is no division, no square root and no logarithm. A product is `muladd` from zero, and ReLU is `max` with
+zero. Loops and indexing are ordinary Lean and free, and they can never see a number of the network.
+
+### What the prompt carries
+
+- Section THE NETWORK. The network's PyTorch class as source, its sizes, the number of inputs it answers
+  correctly, E and B. In the runs above this section also said in one sentence which output is correct.
+- Section WHAT A PROOF IS. The interface of the network's protected Lean module and the specification
+  `Spec.lean`, whole.
+- Section WHAT A PROOF COSTS. The theorem a checker has to satisfy, the counted language (`Counted.lean` whole,
+  `CountedOps.lean` as the run's excerpt) and one worked example, whole.
+- The score, the receipts of its earlier submissions and its own notes from earlier rounds.
 
 ### The prompt
 
