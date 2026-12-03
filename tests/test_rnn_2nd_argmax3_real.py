@@ -152,6 +152,9 @@ def test_the_runs_first_prompts_build(tmp_path, monkeypatch):
     first = build_open_lane_prompt(cfg, folder, entries, run, 1)
     flat = " ".join(first.part1.split())
     assert "98.451%" in flat and f"{N:,} cells" in flat and "def CellsBound" in first.part1
+    # the prompt gives the inputs and how the output is read, and points to the label function: never the task in words
+    assert "Which output is correct is defined by the label function" in flat
+    assert "second-largest" not in flat.lower() and "correct output is the" not in flat.lower()
     assert "Score: 1.000 (cost of finishing; the rule for one cell on every cell is 1.000)" in first.part2
     assert f"B = {e['B']:,}" in first.part2 and "brute force" not in first.part2
     for text in (first.part1, first.part2):  # the prompt never says where the network comes from, or what works
