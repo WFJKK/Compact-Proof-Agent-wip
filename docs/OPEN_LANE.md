@@ -311,6 +311,48 @@ ordinary record (with `phase`, never `stage`) and enters the frontier and the sc
 show the mode, the rounds, time and tool calls of each phase, the Lean checks and their outcomes, the
 candidates with their estimates, and the accepted proofs that name each candidate.
 
+## Libraries: searching and reading Mathlib (4 December 2026)
+
+An agent's proofs could always import Mathlib, and the prompt says so. What it could not do is look: `read_file`
+and `search_library` reach only the files of the Lean project that the run's surface shows. So it used the names
+it remembered, and where it remembered one that this version of Mathlib does not have, a compile was lost (in
+rnn-2nd-argmax3-real-ptl-1, `le_or_lt` three times; here the lemma is `le_or_gt`).
+
+A run can now offer whole libraries of general mathematics to search and read (core/open_lane/libraries.py):
+
+    open_lane:
+      libraries: [mathlib]
+
+A library is one description file, `core/open_lane/library/<name>/LIBRARY.yaml`: its title, its folder in the
+Lean project (`.lake/packages/mathlib`), the folder its source is under (`Mathlib/`), where its compiled modules
+are, its package name in `lake-manifest.json`, and a sentence for the agent. No code names a library, so adding
+one is adding a folder with its file. The default is none, and a run made before has none.
+
+What the agent gets, through the two tools it already has:
+
+- `search_library(query, library="mathlib", under="Mathlib/Order")`: the lines of every file of the library that
+  match the regular expression, as `file:line: text`. Lines that declare something (theorem, lemma, def and the
+  like) come first, each with the following lines of its statement; a declaration counts as one when the match
+  is in its name or its statement, not in a one-line proof that uses the name. `total` says how many lines
+  matched in all. Without `library` the search is the run's own files, as before.
+- `read_file(path)`: any file of the library, by the path a search shows (`Mathlib/Order/Defs/Lattice.lean`).
+
+A search or a read is no compile and is charged to no budget. A search of all of Mathlib (8,599 files, 2.3
+million lines) took one to three seconds on two cores. No path leaves the library (no `..`, no link, no other folder of the
+package), and the Lean project's own files stay behind the surface.
+
+Before the run, the start and the dry start check that the library is there and say what there is of it:
+
+    library: Mathlib at 1f414401f690: 8,599 source files the agent can search and read, every one compiled
+
+A source file without a compiled module can be found by a search and not imported; the line then says how many
+there are (in the Lean project: `lake exe cache get`). The run records the library's revision and these counts
+in `versions.json`.
+
+What the pipeline writes about a library (the tools' descriptions, a paragraph of the prompt) is held to the
+surfaces' forbidden expressions as everything it shows is. What Mathlib itself says is not: it is general
+mathematics, the same for every run and every network, and it holds no rule of the Lean project.
+
 ## Continuing an earlier run
 
 A run keeps the Lean service it started with, so a run whose service has changed since cannot be resumed. To go

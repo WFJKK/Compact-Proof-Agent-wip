@@ -79,3 +79,8 @@ working from the repositories can read them. Each is dated; later decisions supe
   since the Lean service's policy v21; a run on real inputs keeps the mathematics about its inputs, and its
   worked example goes through every cell with a test that accepts none. The runs so far are repeated on this
   footing.
+- [libraries.md](libraries.md) (4 December 2026): the agent can search and read all of Mathlib's source with the
+  two reading tools it has (`open_lane.libraries: [mathlib]`). It could always import Mathlib and could not look
+  into it, so it used the names it remembered, some of which this version no longer has. A library is one
+  description file and no code names one; the surface, which decides what is shown of the Lean project's own
+  library, is untouched.

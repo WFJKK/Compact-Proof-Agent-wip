@@ -1380,6 +1380,9 @@ Part 1:
 - `{SECOND_EXAMPLE}`: nothing.
 - `{RESEARCH_LIMITS}`: "The folder holds up to 50 MB in 500 files."
 - `{RESEARCH_TOOLS}`: the seven tools, and the files of the Lean project that read_file and search_library reach.
+  Since 4 December 2026 a run may also let these two tools search and read all of Mathlib's source
+  (`open_lane.libraries: [mathlib]`, [docs/decisions/libraries.md](docs/decisions/libraries.md)); the three
+  reported runs could import Mathlib and not look into it. The text below is theirs.
   In the attention and the recurrent run the worked example's path is its own.
 
   <details>
