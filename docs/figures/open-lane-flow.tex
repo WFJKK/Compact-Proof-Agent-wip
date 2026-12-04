@@ -36,27 +36,27 @@
 
 % 1, 2: the prompt, across the top
 \node[fixed, text width=100mm] (p1) at (0,0) {\tit{1.\ Loop builds the prompt}
-  Python fills a template (\texttt{core/agent/prompts/open\_lane\_*.md}): the specification in Lean, the counted
-  language and its prices, a worked example, the score, the tools and their budgets,
-  earlier receipts and notes};
+  Python fills one template: the network and its code, labelled examples, what to prove, the score, the tools
+  and the workspace; then the round, the best proof so far, earlier receipts and the last answer};
 \node[agent, text width=100mm, below=7mm of p1] (p2) {\tit{2.\ LLM receives the prompt}
-  one fresh Claude Code session per round, with a clock and budgets: the first round explores in Python, the
-  later ones formalise in Lean; never told what the network was trained to do};
+  one fresh Claude Code session per round, with a clock and budgets; it chooses the order of Python and Lean
+  itself; never told in words what the network was trained to do, it gets labels as data};
 
 % a session, on the right: steps 3 to 5
 \coordinate (R) at (34mm,0);
 \node[agent, text width=62mm, anchor=north] (p3) at ($(R |- p2.south)+(0,-14mm)$) {\tit{3.\ LLM chooses a tool}
   and writes its arguments: Python code, a Lean module, or a checker with its soundness theorem};
 \node[fixed, text width=25mm, minimum height=36mm, anchor=north] (py) at ($(p3.south)+(-36mm,-16mm)$) {\tool{run\_python}
-  explore the weights in the sandbox; simulate a checker's count and bill};
+  explore the weights and run the model in the sandbox; get labels for the inputs it passes};
 \node[fixed, text width=28mm, minimum height=36mm, anchor=north] (lc) at ($(p3.south)+(-1mm,-16mm)$) {\tool{lean\_check}
   compile a module against the network's protected module, with a preview of a checker's count and bill};
 \node[meas, text width=30mm, minimum height=36mm, anchor=north] (sub) at ($(p3.south)+(35mm,-16mm)$) {\tool{submit\_candidate}
   the kernel checks the soundness theorem for every plan and weights; the compiled checker runs on the network:
   count, length, R};
 \node[lab, text width=86mm, align=center, font=\footnotesize, anchor=north] (more) at ($(p3.south)+(0,-58mm)$)
-  {also \texttt{read\_file} and \texttt{search\_library} (the workspace and the Lean library it is shown), and
-  \texttt{research\_write} and \texttt{research\_list} (a research folder kept across rounds)};
+  {also \texttt{read\_file} and \texttt{search\_library} (the workspace, the checker's rules, the Lean library it
+  is shown, Mathlib and MechLib), and \texttt{research\_write} and \texttt{research\_list} (a research folder
+  kept across rounds)};
 \begin{scope}[on background layer]
   \node[draw=measdraw, opt, rounded corners=3pt, line width=0.6pt, fit=(lc)(sub), inner sep=3pt] (ver) {};
   \node[draw=fixeddraw!70, rounded corners=4pt, line width=0.5pt, fit=(py)(sub)(ver)(more), inner xsep=5pt,
@@ -83,7 +83,7 @@
 \coordinate (L) at (-60mm,0);
 \node[fixed, text width=42mm, anchor=north] (keep) at ($(L |- p3.north)+(0,0)$) {\tit{Carried to the next round}
   the accepted modules, compiled before the next session starts; drafts; the Python workspace; the research
-  folder; the receipts and notes, in the next prompt};
+  folder; the receipts and the last answer, in the next prompt};
 \node[agent, opt, text width=42mm, anchor=north west] (sc) at ($(p7.north east)+(12mm,0)$) {\tit{Scaling proofs (optional)}
   after the run a person starts sessions that prove in Lean how the locked proof's cost grows with V, n and d
   against brute force's; lemmas only, never scored};
