@@ -53,13 +53,19 @@ description file here, `core/open_lane/library/mechlib/LIBRARY.yaml`. A run offe
     open_lane:
       libraries: [mathlib, mechlib]
 
-What it holds (145 declarations in 13 files when it was first offered), every theorem proved on the standard
+What it holds (166 declarations in 16 files on 4 December 2026), every theorem proved on the standard
 axioms: weighted averages; softmax (the bound from a gap between scores, bounds without division, log-sum-exp);
 bounding a sum of two terms that share a variable with a summary such as the mean; the spread of a row through a
 product; which arrangement makes a weighted average largest (swaps, thresholds); ReLU; a linear function over a
 box; a quantity kept as a linear form plus an error; margins; sizes of matrix-vector products from sums of
 entries (bounds on the largest singular value); convex functions on boxes; symmetry and counting; sigmoid, tanh
-and SiLU.
+and SiLU; cosine waves over a whole period; how well a map of low rank can approximate (the lower half of
+Eckart-Young); the tails of the normal distribution and GELU.
+
+What it does not hold yet: the best constants for SiLU and GELU against ReLU (it proves 1/3 and exp(-1/2), the
+best are about 0.2785 and 0.17), Weyl's inequalities beyond the largest singular value, Eckart-Young stated with
+singular values (Mathlib has no min-max theorem for eigenvalues to build these on), and counted operations: it
+is theorems for proofs, and what a checker computes with is the counted language as before.
 
 It imports Mathlib alone and names no network, task or checker (a test in the Lean project holds it to that), so
 it is the same for every run. `MechLib/INDEX.md` lists every theorem with its statement, and the agent reads it
