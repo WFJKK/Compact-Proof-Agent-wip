@@ -1,0 +1,10 @@
+# rnn-2nd-argmax3-real-ptl-2 in the free workflow (docs/decisions/free-workflow.md): the recurrent network on three real numbers, with one kind of
+# round. The agent chooses the order of Python and Lean itself, has the seven tools in every round and is
+# given labels as data (the prompt's examples, run_python's label_inputs). Everything else is rnn-2nd-argmax3-real-ptl-2's:
+# the network, the rounds, the budgets, the libraries, the Lean project's sources.
+#
+#     python -m core.loop run --config config/pilot/rnn-2nd-argmax3-real-free-1.yaml
+extends: rnn-2nd-argmax3-real-ptl-2.yaml
+run_id: rnn-2nd-argmax3-real-free-1
+open_lane:
+  workflow_mode: free

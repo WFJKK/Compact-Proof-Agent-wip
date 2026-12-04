@@ -270,6 +270,13 @@ the run's whole life (the run records it; a resume with another schedule is refu
   stop a run as before, and a resume continues the same phase. The phases choose their own templates
   (`open_lane_discovery_v1`, `open_lane_formalization_v1`, recorded in each round's meta); `prompt_template`
   goes on deciding only for interleaved runs.
+- `free` (4 December 2026): one kind of round. The agent chooses the order of Python and Lean itself, has the
+  seven tools in every round and may submit a scored proof in any of them. A fixed number of rounds
+  (`rounds_max`), no phases, no Lean allowance and no patience. Its own system message and its own template
+  (`open_lane_free_v1`), labels as data (eight labelled inputs in the prompt, `label_inputs` in run_python) and
+  the checker's rules as a file the agent reads (`guide/checker.md`). It needs `instance: compiled`,
+  `metric: cost_of_finishing` and one network. See "The free workflow" below and
+  [decisions/free-workflow.md](decisions/free-workflow.md).
 
 To run the new mode, start a separate run from a config that sets it, for example
 
@@ -310,6 +317,37 @@ frontier or a score; an accepted auxiliary lemma stays a lemma; a formalization 
 ordinary record (with `phase`, never `stage`) and enters the frontier and the score. `status` and the report
 show the mode, the rounds, time and tool calls of each phase, the Lean checks and their outcomes, the
 candidates with their estimates, and the accepted proofs that name each candidate.
+
+## The free workflow (4 December 2026)
+
+    python3 -m core.loop run --config config/pilot/rnn-2nd-argmax3-real-free-1.yaml
+
+What a free round sends and offers:
+
+- The system message is the owner's text (`FREE_SYSTEM_PROMPT`, core/open_lane/backends.py).
+- The prompt is core/agent/prompts/open_lane_free_v1.md, filled by core/open_lane/free_prompt.py. Part 1: the
+  network's id, sizes and protected module; its inputs and output indices; eight labelled inputs; model.py; a
+  first run_python call that loads the weights, runs the model and prints its answers beside the labels; what to
+  prove; L, F and the score with T, K, E, B and c; the specification and the exact statement of the soundness
+  theorem; the tools; the workspace's paths; where the checker's rules are. Part 2: the round and how many
+  follow, the best scored proof or brute force, the latest 12 receipts with the reasons for refusals, the latest
+  answer from its CLAIM heading on, the research folder, the carried modules, and the session's budgets.
+- `run_python(code, network, save_as, files, outputs, label_inputs)`. `label_inputs` is rows of inputs (up to
+  20,000 in a call) or the path of a `py/<name>.npy` (up to 1,000,000 rows). The pipeline labels them with the
+  model folder's `task.label`, outside the sandbox, and the code finds `label_inputs` and `labels` in scope. The
+  folder holds model.py and never task.py.
+- `read_file("guide/checker.md")`: what a scored proof is, the exact statement, the plan, what a checker may use,
+  the limits, the run and its preview, the submission format, the run's notes on its network and where the
+  worked example is. The same text in every round.
+- `submit_candidate` answers with `arithmetic` beside the receipt: the fraction certified, the full length, the
+  finishing cost, the score, and whether it beats the best so far. A `lean_check` preview has the same sums,
+  marked provisional.
+- The research folder and `candidate_id` work as in a formalization round: a candidate may be named, and none
+  has to be.
+
+The check before a run (loop.check_surface) scans the free prompt's first part, the rules file and the tools' own
+descriptions against the surface's forbidden words, and refuses any of them that says in words what the correct
+output is.
 
 ## Libraries: searching and reading Mathlib (4 December 2026)
 

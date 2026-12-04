@@ -808,11 +808,12 @@ def workspace_text(carried, drafts=None, python=None, real: bool = False) -> str
 NO_ANSWER = re.compile(r"^\(the session (ran out of time|reached its turn limit)\)$")
 
 
-def latest_notes(run: RunDir, k: int, max_chars: int) -> str:
+def latest_notes(run: RunDir, k: int, max_chars: int, heading: str | None = None) -> str:
     """The notes of the latest round whose sessions left any: of this run's rounds before k, then, in a run that
     continues an earlier one (core.open_lane.continuation), of that run's proof rounds, named as the earlier
     run's. A round whose sessions ended without the agent's answer (out of time) is named, so the agent knows
-    these notes are older than its last round."""
+    these notes are older than its last round. With `heading` (a free run's CLAIM), an answer is taken from that
+    heading on, heading included, where it has one."""
     sources = [(run.path, list(range(k - 1, 0, -1)), None)]
     sources += [(base, sorted(continuation.rounds_of(base), reverse=True), continuation.run_id_of(base))
                 for base in reversed(continuation.roots(run.path))]
@@ -826,7 +827,8 @@ def latest_notes(run: RunDir, k: int, max_chars: int) -> str:
                 f = rdir / f"attempt_{j}" / "response.md"
                 t = f.read_text() if f.is_file() else None
                 if t:
-                    m = re.search(r"NOTES:(.*)\Z", t, re.S)
+                    m = re.search(rf"^({re.escape(heading)}:.*)\Z", t, re.S | re.M) if heading else None
+                    m = m or re.search(r"NOTES:(.*)\Z", t, re.S)
                     if m or not (NO_ANSWER.match(t.strip()) or _stopped_on_budget(rdir / f"attempt_{j}")):
                         texts.append((m.group(1) if m else t).strip())
                 j += 1
@@ -996,6 +998,10 @@ def phase_values(cfg: dict, run: RunDir, records: list[dict], entries: list[dict
 def build_open_lane_prompt(cfg: dict, folder: ModelFolder, entries: list[dict], run: RunDir, k: int) -> Prompt:
     template = workflow.template(cfg, k)  # the phase's in a python_then_lean run, prompt_template otherwise
     phase = workflow.phase(cfg, k)
+    if phase == workflow.FREE:  # a free run's rounds have their own prompt (core.open_lane.free_prompt)
+        from . import free_prompt
+
+        return free_prompt.build(cfg, folder, entries, run, k)
     part1_t, part2_t = load_template(template)
     terms = forbidden(folder)
     part1 = fill(part1_t, static_values(cfg, folder, entries))

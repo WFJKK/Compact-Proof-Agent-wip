@@ -109,6 +109,7 @@ expression the surface forbids is marked in the log (`showed`), for whoever revi
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -608,10 +609,23 @@ class Session:
         state["py_files"] = "pending" if python else {}
         if stage:
             state["stage"] = stage
-        elif workflow.is_phased(cfg) and k:
-            # a proof round of a python_then_lean run: its phase, and the research tools (stages keep theirs)
-            state["workflow"] = {"mode": workflow.PYTHON_THEN_LEAN, "phase": workflow.phase(cfg, k),
+        elif workflow.is_scheduled(cfg) and k:
+            # a proof round of a python_then_lean run or of a free run: its phase ("free" in a free run), and the
+            # research tools (stages keep theirs)
+            state["workflow"] = {"mode": workflow.mode(cfg), "phase": workflow.phase(cfg, k),
                                  "research": {"mb": float(ol["research_workspace_mb"]), "files": int(ol["research_workspace_files"])}}
+        guide = {}
+        if workflow.is_free(cfg) and k and not stage:
+            # what a free run gives the agent to read beside the prompt: the checker contract (guide/checker.md)
+            from ..model_folder import load_model_folder
+            from ..run_config import resolve
+            from . import free_prompt
+
+            guide = free_prompt.guide_files(cfg, load_model_folder(resolve(model)), entries)
+            for rel, text in guide.items():
+                (path / rel).parent.mkdir(parents=True, exist_ok=True)
+                (path / rel).write_text(text)
+            state["guide"] = sorted(guide)
         tmp = path / "session.json.tmp"
         tmp.write_text(json.dumps(state, indent=1))
         tmp.replace(state_path)
@@ -635,8 +649,29 @@ class Session:
 
     # the workflow: a proof round of a python_then_lean run ----------------------------------------
     def phase(self) -> str | None:
-        """discovery or formalization in a python_then_lean run's proof round; None otherwise."""
+        """discovery or formalization in a python_then_lean run's proof round, free in a free run's; None
+        otherwise."""
         return (self.state.get("workflow") or {}).get("phase")
+
+    def free(self) -> bool:
+        """A proof round of a free run (core.open_lane.workflow): the agent chooses the order of Python and Lean."""
+        return self.phase() == workflow.FREE
+
+    def set_evaluator(self, values: dict) -> None:
+        """The evaluator's numbers of a free round (T, K, E, B, c and the finishing cost to beat), as its prompt
+        says them: a receipt's and a preview's `arithmetic` is worked out from them (core.open_lane.free_prompt)."""
+        if self.state.get("evaluator") != values:
+            self.state["evaluator"] = values
+            self._save()
+
+    def _arithmetic(self, count, length) -> dict | None:
+        """The fraction, finishing cost and score that follow from a count and a length; None outside a free round."""
+        ev = self.state.get("evaluator")
+        if not isinstance(ev, dict) or count is None or length is None:
+            return None
+        from . import free_prompt
+
+        return free_prompt.arithmetic(ev, int(count), int(length))
 
     @property
     def compiled(self) -> bool:
@@ -654,7 +689,7 @@ class Session:
         """The tools this session offers: the research inventory in a python_then_lean proof round, else the five;
         each as a run with or without an instance theorem words them. In a run that offers libraries,
         search_library and read_file say so and search_library takes `library` and `under`."""
-        table = tool_table(bool(self.phase()), self.compiled)
+        table = tool_table(bool(self.phase()), self.compiled, self.free())
         libs = self.libraries()
         if not libs:
             return table
@@ -1207,6 +1242,10 @@ class Session:
             if isinstance(res.get("scoring_preview"), dict):
                 out["scoring_preview"] = {**res["scoring_preview"],
                                           "note": SCORING_PREVIEW_NOTE_COMPILED if self.compiled else SCORING_PREVIEW_NOTE}
+                run_ = res["scoring_preview"].get("run")
+                sums = self._arithmetic(run_.get("count"), run_.get("length")) if isinstance(run_, dict) else None
+                if sums is not None:  # a free round: what the previewed run would come to, and that it is no receipt
+                    out["scoring_preview"]["arithmetic"] = {**sums, "status": "provisional: a preview, not a receipt"}
             outcome = "timeout" if out["timed_out"] else "compiled" if out["ok"] else "compiler_error"
             logged = {"ok": out["ok"], "saved": saved, "messages": out["messages"][:500], "errors": error_lines(out["messages"])}
             if "scoring_preview" in out:
@@ -1326,8 +1365,67 @@ class Session:
             os.chmod(dirpath, 0o555)
         return rec
 
+    MAX_LABEL_ROWS = 1_000_000  # inputs one run_python call may have labelled
+    MAX_LABEL_ROWS_INLINE = 20_000  # of them, given in the call itself (more: a py/<name>.npy)
+
+    def _label_inputs(self, label_inputs, folder, setting: str) -> tuple[np.ndarray, np.ndarray]:
+        """The inputs a free round's run_python call asks labels for, and their labels (the model folder's
+        task.label, computed here, outside the sandbox: the agent gets labels as data and never the code that
+        makes them). The inputs are rows, one per input, of one number per position: tokens, or real numbers on
+        real inputs; given in the call, or as the path of a .npy of the Python workspace."""
+        import numpy as np
+
+        if not self.free():
+            raise ToolError("label_inputs is not an argument of run_python in this session")
+        space = folder.input_space(setting)
+        real = folder.task.ENCODING == "real"
+        if isinstance(label_inputs, str):
+            rel = label_inputs[len(PY_DIR) + 1:] if label_inputs.startswith(PY_DIR + "/") else None
+            if rel is None or not rel.endswith(".npy") or not self._python_enabled() or rel not in self.state["py_files"]:
+                raise ToolError("label_inputs, as a path, is a .npy file of your Python workspace: py/<name>.npy")
+            p = self.path / PY_DIR / rel
+            if p.is_symlink() or not p.is_file():
+                raise ToolError(f"no file {label_inputs} in your Python workspace")
+            try:
+                x = np.load(p, allow_pickle=False)
+            except Exception as exc:
+                raise ToolError(f"{label_inputs} is not an array numpy can load without pickle ({type(exc).__name__})")
+        elif isinstance(label_inputs, list):
+            if len(label_inputs) > self.MAX_LABEL_ROWS_INLINE:
+                raise ToolError(f"label_inputs in a call holds at most {self.MAX_LABEL_ROWS_INLINE:,} rows: save more as "
+                                "py/<name>.npy and give that path")
+            try:
+                x = np.array(label_inputs)
+            except (ValueError, TypeError, OverflowError):
+                x = None
+            if x is None or x.dtype.kind not in "iuf":  # a row of another length, text, a nested list
+                raise ToolError("label_inputs must be rows of numbers, one row per input and one number per position")
+        else:
+            raise ToolError("label_inputs is a list of rows (one per input) or the path of a py/<name>.npy holding them")
+        if x.ndim != 2 or x.shape[1] != len(space) or not (0 < x.shape[0] <= self.MAX_LABEL_ROWS):
+            raise ToolError(f"label_inputs must be 1 to {self.MAX_LABEL_ROWS:,} rows of {len(space)} numbers (one per position); "
+                            f"this has shape {tuple(x.shape)}")
+        if x.dtype.kind not in "iuf" or (x.dtype.kind == "f" and not np.isfinite(x).all()):
+            raise ToolError("label_inputs must hold finite numbers")
+        if real:
+            x = x.astype(np.float64)
+        else:
+            if x.dtype.kind == "f" and not (x == np.floor(x)).all():
+                raise ToolError("label_inputs must hold whole numbers: one token per position")
+            x = x.astype(np.int64)
+            if (x < 0).any() or (x >= np.array(space)[None, :]).any():
+                raise ToolError("label_inputs holds a token outside the input space (info[\"input_space\"] gives the number of "
+                                "tokens at each position)")
+        try:
+            y = np.asarray(folder.task.label(x, folder.sizes(setting)))
+        except Exception as exc:  # the model folder's own code: its message may say what the label is
+            raise ToolError(f"these inputs could not be labelled ({type(exc).__name__})")
+        if y.shape != (x.shape[0],):
+            raise ToolError("these inputs could not be labelled")
+        return x, y.astype(np.int64)
+
     def run_python(self, code: str, network: str, save_as: str | None = None, files: list | None = None,
-                   outputs: list | None = None) -> dict:
+                   outputs: list | None = None, label_inputs=None) -> dict:
         t0 = time.monotonic()
         args = {"code": code, "network": network}
         if save_as is not None:
@@ -1335,6 +1433,9 @@ class Session:
         for k_, v_ in (("files", files), ("outputs", outputs)):
             if v_ is not None:
                 args[k_] = v_
+        if label_inputs is not None:  # the log keeps how many rows, not the rows
+            args["label_inputs"] = (label_inputs if isinstance(label_inputs, str) else
+                                    f"{len(label_inputs)} rows" if isinstance(label_inputs, list) else "?")
         try:
             left = self._time_for_call()
             if not isinstance(code, str) or len(code) > MAX_SOURCE:
@@ -1373,12 +1474,24 @@ class Session:
             entry = network_entry(folder, network)
             weights = load_weights(folder, network)
             info = {"sizes": folder.sizes(entry["setting"]), "input_space": folder.input_space(entry["setting"])}
+            labelled = None
+            if label_inputs is not None:
+                labelled = self._label_inputs(label_inputs, folder, entry["setting"])
             lim = self.state["limits"]
             limit = float(lim["time_limit_s"]) if left is None else min(float(lim["time_limit_s"]), left)
             limits = Limits.from_config({"time_limit_s": limit, "memory_limit_mb": lim["memory_limit_mb"],
                                          "max_proof_mb": lim["max_proof_mb"], "threads_per_recipe": lim["threads_per_recipe"]})
             input_dirs = sorted({str(Path(p).parent) for p in inputs if p.endswith(".py")})
-            recipe = WRAPPER.replace("@@CODE@@", repr(code)).replace("@@OUTPUTS@@", repr(outs)).replace("@@INPUT_DIRS@@", repr(input_dirs))
+            recipe = (WRAPPER.replace("@@CODE@@", repr(code)).replace("@@OUTPUTS@@", repr(outs))
+                      .replace("@@INPUT_DIRS@@", repr(input_dirs)).replace("@@LABELLED@@", repr(labelled is not None)))
+            placed = dict(inputs)  # what is put in the folder: the declared research files, and the labelled inputs
+            if labelled is not None:
+                import numpy as np
+
+                for name_, arr in zip(LABEL_FILES, labelled):
+                    buf_ = io.BytesIO()
+                    np.save(buf_, arr, allow_pickle=False)
+                    placed[name_] = buf_.getvalue()
             from ..sandbox import choose, protected_paths
 
             sb = choose({"sandbox": self.state["sandbox"], "sandbox_image": "auto-research-compact-proof-sandbox:1"},
@@ -1407,7 +1520,7 @@ class Session:
                 (self.path / PY_DIR).mkdir(exist_ok=True)
             ex = run_recipe(recipe, folder.source(), weights, info, 0.0, limits, self.state["sandbox_dir"], sandbox=sb,
                             helpers=RUN_PYTHON_HELPERS, workspace=(self.path / PY_DIR) if python else None,
-                            collect=collect if python else None, inputs=inputs or None,
+                            collect=collect if python else None, inputs=placed or None,
                             outputs=research.PREFIX if phased else None, collect_outputs=collect_outputs if phased else None)
             raised = ex.proof.get("raised") if ex.status == "ok" and isinstance(ex.proof, dict) else None
             note = None
@@ -1431,10 +1544,14 @@ class Session:
                     s for s in kept.get("saved", []) if not s.startswith(save_as + " ")]
             if kept:
                 out["py"] = kept
+            if labelled is not None:  # how many inputs were labelled for this call
+                out["labelled"] = {"rows": int(labelled[0].shape[0]), "in_scope": ["label_inputs", "labels"]}
             out["remaining"] = self.remaining()
             logged = {"status": ex.status, "saved": str(saved), "output": output[:500]}
             if kept:
                 logged["py"] = kept
+            if labelled is not None:
+                logged["labelled"] = int(labelled[0].shape[0])
             if phased:
                 logged["experiment"] = {"status": out["experiment"]["status"], "outputs": [o["path"] for o in out["experiment"]["outputs"] if o["kept"]]}
             self._log("run_python", args, logged, time.monotonic() - t0)
@@ -1459,6 +1576,10 @@ class Session:
                 p = self.path / path  # a draft set apart, its path held by a carried module
                 if p.is_symlink() or not p.is_file():
                     raise ToolError(f"no draft {path}")
+            elif isinstance(path, str) and path in (self.state.get("guide") or []):
+                p = self.path / path  # a file a free run gives the agent to read (the checker contract)
+                if p.is_symlink() or not p.is_file():
+                    raise ToolError(f"no file {path}")
             elif isinstance(path, str) and path.startswith(research.PREFIX + "/") and self.phase():
                 try:
                     data = research.read_bytes(self.run_dir(), path)
@@ -1492,6 +1613,7 @@ class Session:
                     raise ToolError("path must be a module of your workspace (Candidate/<Name>.lean), a draft set apart "
                                     "(drafts/Candidate/<Name>.lean), a file of your Python workspace (py/...) or one of "
                                     "the files of the Lean project that this run offers: " + ", ".join(surfaces.names(surface))
+                                    + "".join(f"; or {g}" for g in self.state.get("guide") or [])
                                     + "".join(f"; or a file of {lib['title']} ({lib['prefix']}...)" for lib in self.libraries()))
                 if p.is_symlink() or not p.is_file():
                     raise ToolError(f"no file {path} in the Lean project")
@@ -1780,6 +1902,14 @@ class Session:
             out = _shortened(out, self.run_dir())  # the receipt itself stays as the service wrote it
             out["submission"] = n
             out["modules"] = modules
+            scoring_ = receipt.get("scoring") if isinstance(receipt.get("scoring"), dict) else {}
+            if receipt.get("status") == "accepted" and scoring_.get("status") == "scored":
+                sums = self._arithmetic(receipt.get("certified_count"), scoring_.get("length"))
+                if sums is not None:  # a free round: what the receipt comes to under the run's score
+                    out["arithmetic"] = sums
+                    if sums.get("improves"):  # the finishing cost a later submission of this session has to beat
+                        self.state["evaluator"]["best_F"] = sums["finishing_cost"]
+                        self._save()
             surface = self.surface()
             if offered.applies(surface) and receipt.get("status") == "accepted":
                 # does the accepted proof use only what this run offers of the Lean project's library? Asked of
@@ -2121,9 +2251,54 @@ TOOLS_COMPILED = _compiled_tools(Session.TOOLS)
 RESEARCH_TOOLS_COMPILED = _compiled_tools(RESEARCH_TOOLS)
 
 
-def tool_table(research: bool, compiled: bool) -> dict:
+def _free_tools() -> dict:
+    """The tools of a free run's proof rounds (core/open_lane/workflow.py): the research inventory of a run whose
+    checker the service runs compiled, with no phase in its wording (a free run has none), with run_python's
+    `label_inputs` (labels as data) and with read_file's guide."""
+    import copy
+
+    t = copy.deepcopy(RESEARCH_TOOLS_COMPILED)
+    for name in ("lean_check", "submit_candidate"):
+        cut = t[name]["description"].find(" In the discovery phase")
+        if cut < 0:
+            raise RuntimeError(f"{name}'s description changed: the free inventory no longer fits it")
+        t[name]["description"] = t[name]["description"][:cut]
+        props = t[name]["schema"]["properties"]
+        props["candidate_id"] = {"type": "string", "description": "optional: the research candidate this call is about "
+                                                                 "(Research/candidates/<id>.json, given as <id>)"}
+        props["question"] = {"type": "string", "description": "optional: what this call settles for that candidate"}
+    t["submit_candidate"]["description"] += (" In this run the answer also has `arithmetic`: the fraction certified, the "
+                                             "full length, the finishing cost and the score that follow from the receipt.")
+    t["lean_check"]["description"] += (" In this run a preview's `arithmetic` gives the same sums for the previewed run, "
+                                       "marked provisional: only a receipt is a scored result.")
+    t["run_python"]["description"] += (
+        " `label_inputs` asks for labels as data: rows of inputs, one row per input and one number per position (a token, "
+        "or a real number where the inputs are real), given in the call (up to 20,000 rows) or as the path of a "
+        "py/<name>.npy your code saved (up to 1,000,000 rows). Your code then has `label_inputs` (the rows, a numpy "
+        "array) and `labels` (the correct output index of each row) in scope. model.py is in the folder: `from model "
+        "import ...` gives the network's class, and torch is installed.")
+    t["run_python"]["schema"]["properties"]["label_inputs"] = {
+        "description": "optional: the inputs to label, a list of rows or the path py/<name>.npy"}
+    t["read_file"]["description"] = t["read_file"]["description"].replace(
+        "of a text file of the research folder (Research/...)",
+        "of a text file of the research folder (Research/...), of the checker's rules (guide/checker.md)")
+    if "guide/checker.md" not in t["read_file"]["description"]:
+        raise RuntimeError("read_file's description changed: the free inventory no longer fits it")
+    t["research_write"]["description"] = (
+        "Write a text file of the run's research folder (Research/...), kept for every later round of the run: notes "
+        "(Research/notes.md), candidate records (Research/candidates/<id>.json), experiment code and results. Nothing "
+        "in it is checked or counted.")
+    return t
+
+
+FREE_TOOLS = _free_tools()
+
+
+def tool_table(research: bool, compiled: bool, free: bool = False) -> dict:
     """A session's tools: the five, or the research inventory of a python_then_lean proof round; each as a run
-    with an instance theorem words them, or one whose checker the service runs compiled."""
+    with an instance theorem words them, or one whose checker the service runs compiled. Or a free run's."""
+    if free:
+        return FREE_TOOLS
     if compiled:
         return RESEARCH_TOOLS_COMPILED if research else TOOLS_COMPILED
     return RESEARCH_TOOLS if research else Session.TOOLS
@@ -2151,6 +2326,9 @@ def start_drafts(cfg: dict) -> list[dict]:
     return out
 
 
+# Where a run_python call of a free round finds the inputs it asked labels for, and the labels
+LABEL_FILES = ("labelled/inputs.npy", "labelled/labels.npy")
+
 # The fixed rules lane's helpers.py names that lane's rules, which this lane's agent is not told
 # (docs/decisions/agent-told-nothing.md), so the folder run_python's code runs in does not hold it.
 RUN_PYTHON_HELPERS = False
@@ -2172,6 +2350,7 @@ import numpy as np
 CODE = @@CODE@@
 OUTPUTS = @@OUTPUTS@@
 INPUT_DIRS = @@INPUT_DIRS@@
+LABELLED = @@LABELLED@@
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -2186,7 +2365,11 @@ def make_proof(weights, info, knob):
     raised = None
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
         try:
-            exec(compile(CODE, "<run_python>", "exec"), {"weights": weights, "info": info, "np": np, "__name__": "__main__"})
+            scope = {"weights": weights, "info": info, "np": np, "__name__": "__main__"}
+            if LABELLED:  # the inputs the call asked labels for, and their labels, row for row
+                scope["label_inputs"] = np.load(os.path.join(HERE, "labelled", "inputs.npy"))
+                scope["labels"] = np.load(os.path.join(HERE, "labelled", "labels.npy"))
+            exec(compile(CODE, "<run_python>", "exec"), scope)
         except BaseException as exc:
             buf.write(traceback.format_exc())
             if not (isinstance(exc, SystemExit) and exc.code in (0, None)):

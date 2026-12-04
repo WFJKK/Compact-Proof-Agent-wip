@@ -360,7 +360,7 @@ def scaling_names_errors(block: object) -> list[str]:
 
 
 KNOWLEDGE_CONDITIONS = ("minimal", "maximum")
-WORKFLOW_MODES = ("interleaved", "python_then_lean")
+WORKFLOW_MODES = ("interleaved", "python_then_lean", "free")
 
 
 def workflow_errors(cfg: dict, ol: dict) -> list[str]:
@@ -377,6 +377,15 @@ def workflow_errors(cfg: dict, ol: dict) -> list[str]:
     for key in ("research_workspace_mb", "research_workspace_files"):
         if key in ol:
             _number(ol, key, errors, positive=True, integer=key.endswith("files"))
+    if mode == "free" and not errors:
+        if ol.get("enabled") is not True:
+            errors.append("open_lane.workflow_mode free needs open_lane.enabled: true")
+        if ol.get("instance") != "compiled":
+            errors.append("open_lane.workflow_mode free is for runs whose checker the service runs "
+                          "(open_lane.instance: compiled)")
+        if cfg.get("metric") != "cost_of_finishing":
+            errors.append("open_lane.workflow_mode free is scored on the cost of finishing, which its prompt is written "
+                          "for (metric: cost_of_finishing)")
     if mode == "python_then_lean" and not errors:
         if ol.get("enabled") is not True:
             errors.append("open_lane.workflow_mode python_then_lean needs open_lane.enabled: true")
@@ -488,9 +497,9 @@ def open_lane_errors(cfg: dict) -> list[str]:
         errors += scaling_names_errors(ol["scaling_names"])
     if ol.get("instance", "kernel") not in INSTANCES:
         errors.append(f"open_lane.instance must be one of {', '.join(INSTANCES)}")
-    elif ol.get("instance") == "compiled" and ol.get("workflow_mode", "interleaved") != "python_then_lean":
-        errors.append("open_lane.instance: compiled is for a python_then_lean run (open_lane.workflow_mode): the prompts "
-                      "that tell the agent to leave the run to the service are that workflow's")
+    elif ol.get("instance") == "compiled" and ol.get("workflow_mode", "interleaved") not in ("python_then_lean", "free"):
+        errors.append("open_lane.instance: compiled is for a python_then_lean run or a free run (open_lane.workflow_mode): "
+                      "the prompts that tell the agent to leave the run to the service are those workflows'")
     starts = ol.get("start_drafts") or []
     name = r"Candidate(\.[A-Za-z_][A-Za-z0-9_]*)+"
     naturals = lambda v: isinstance(v, list) and all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in v)

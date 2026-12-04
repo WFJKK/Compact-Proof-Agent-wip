@@ -1,0 +1,10 @@
+# linear-max4-ptl-3 in the free workflow (docs/decisions/free-workflow.md): the linear network on four tokens, with one kind of
+# round. The agent chooses the order of Python and Lean itself, has the seven tools in every round and is
+# given labels as data (the prompt's examples, run_python's label_inputs). Everything else is linear-max4-ptl-3's:
+# the network, the rounds, the budgets, the libraries, the Lean project's sources.
+#
+#     python -m core.loop run --config config/pilot/linear-max4-free-1.yaml
+extends: linear-max4-ptl-3.yaml
+run_id: linear-max4-free-1
+open_lane:
+  workflow_mode: free

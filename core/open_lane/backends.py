@@ -63,6 +63,17 @@ RESEARCH_SYSTEM_PROMPT = (
 )
 
 
+# A proof round of a free run (core/open_lane/workflow.py, mode free): the same seven tools, and this system
+# message, word for word as the run's owner wrote it (4 December 2026).
+FREE_SYSTEM_PROMPT = (
+    "You are a mathematical mechanistic interpretability agent. You prove theorems about how neural networks "
+    "compute. In this run, use what you learn about the model\u2019s internal computation to build a compact proof "
+    "of a lower bound on its accuracy. Use Python to develop and test hypotheses, and Lean to build checkers and "
+    "prove them sound. You are free to choose the order. Submit a working checker when you expect it to improve "
+    "the score. Only a scored receipt can establish a new best result."
+)
+
+
 def mcp_tools(names) -> tuple[str, ...]:
     return tuple(f"mcp__{SERVER}__{t}" for t in names)
 
@@ -70,6 +81,8 @@ def mcp_tools(names) -> tuple[str, ...]:
 def inventory(session) -> tuple[tuple[str, ...], str]:
     """The tools a session's CLI must load, and its system prompt: the research inventory in a python_then_lean
     proof round, the five otherwise (the sessions after the proof rounds included)."""
+    if session is not None and session.phase() == "free":
+        return mcp_tools(session.tool_names()), FREE_SYSTEM_PROMPT
     if session is not None and session.phase():
         return mcp_tools(session.tool_names()), RESEARCH_SYSTEM_PROMPT
     return MCP_TOOLS, SYSTEM_PROMPT

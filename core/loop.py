@@ -433,6 +433,10 @@ def check_surface(cfg: dict, folder, entries: list[dict], log=print) -> str:
         part1_t, part2_t = load_template(workflow.general_template(cfg))
         shown = {"the prompt's first part": fill(part1_t, statics),
                  "the prompt's second part (its template)": part2_t}
+        if workflow.is_free(cfg):  # a free run's rounds send their own template, built by its own module
+            from .open_lane import free_prompt
+
+            shown.update(free_prompt.shown_texts(cfg, folder, entries))
         if workflow.is_phased(cfg):  # the phases' own templates, which the rounds send instead
             for phase, name in workflow.templates(cfg).items():
                 p1, p2 = load_template(name)
@@ -564,6 +568,9 @@ def start(config_path: str | Path, log=print, run_id: str | None = None, overrid
                                             "config_file": str(config_path), "set_on_command_line": overrides or {}})
     from .open_lane import continuation, workflow
 
+    if workflow.is_free(cfg):  # the number of rounds and the template, fixed now for the run's whole life
+        workflow.record(run.path, cfg)
+        log(f"workflow free: {cfg['rounds_max']} rounds, the agent chooses the order of Python and Lean")
     if workflow.is_phased(cfg):  # the schedule, fixed now for the run's whole life
         sched = workflow.record(run.path, cfg)["schedule"]
         log(f"workflow python_then_lean: discovery rounds {sched['discovery_rounds'][0]} to {sched['discovery_rounds'][1]}, "
@@ -633,7 +640,7 @@ def drive(ctx: Context) -> None:
     from .open_lane import workflow
 
     # a python_then_lean run keeps a fixed schedule of phases: patience does not apply (core.open_lane.workflow)
-    phased = workflow.is_phased(cfg)
+    phased = workflow.is_scheduled(cfg)
     ended = f"the round limit ({cfg['rounds_max']})"  # why the proof rounds ended, when they ended for good
     k = max(run.next_round(), 1)
     while k <= cfg["rounds_max"] and not stages.started(run):

@@ -84,3 +84,8 @@ working from the repositories can read them. Each is dated; later decisions supe
   into it, so it used the names it remembered, some of which this version no longer has. A library is one
   description file and no code names one; the surface, which decides what is shown of the Lean project's own
   library, is untouched.
+- [free-workflow.md](free-workflow.md) (4 December 2026): a third workflow, `open_lane.workflow_mode: free`.
+  One kind of round, the agent chooses the order of Python and Lean, the owner's system message and prompt.
+  Labels are given as data (in the prompt and by run_python's `label_inputs`), never as words; the checker's
+  rules are a file the agent reads, so the prompt is a quarter as long. The phased and the interleaved
+  workflows are as they were.
