@@ -14,7 +14,6 @@
 extends: attn-max4-ptl-1.yaml
 run_id: attn-max4-dry
 open_lane:
-  libraries: [mathlib]  # as the run it prepares: the dry start says what there is of Mathlib
   start_drafts:
     - path: Candidate/Probe.lean
       with: config/pilot/start/attn-max4-probe/Probe.lean

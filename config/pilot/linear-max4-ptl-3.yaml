@@ -23,7 +23,8 @@
 #
 # The agent can search and read all of Mathlib's source with search_library and read_file (open_lane.libraries,
 # since 4 December 2026; docs/decisions/libraries.md). Its proofs could always import Mathlib; before, it had
-# only its memory of Mathlib's names. The dry start says how many of Mathlib's files are compiled here.
+# only its memory of Mathlib's names. The run's start says how many of Mathlib's files are compiled here, before
+# any session.
 #
 # Budget, when billed to an API key (--auth api_key): at most $30 a session and $180 for the run, as
 # linear-max4-ptl-1 (which cost $37.42).
