@@ -134,6 +134,7 @@ def run(cfg: dict, check: bool, keep: bool, log=print) -> int:
         loop.check_inspection(project)
     ident = loop.lean_identity(project, knowledge=ol.get("knowledge", "minimal"))
     log(f"Lean service: {project} at {str(ident.get('commit'))[:12]} (the lock's commit), policy {ident.get('policy')}")
+    loop.check_libraries(cfg, log)  # the libraries the agent may search and read (open_lane.libraries), with a line each
 
     tmp = resolve(cfg["runs_dir"]) / FOLDER / cfg["run_id"]
     continuation.remove_tree(tmp)

@@ -127,6 +127,7 @@ from ..util import REPO_ROOT
 from . import continuation
 from . import offered
 from . import research
+from . import libraries
 from . import surface as surfaces
 from . import workflow
 
@@ -589,6 +590,9 @@ class Session:
         }
         if workflow.is_compiled(cfg):  # the service runs the checker: no claimed count, no instance (open_lane.instance)
             state["instance"] = workflow.COMPILED
+        offered_libraries = libraries.of_run(cfg)  # whole libraries of general mathematics to search and read (Mathlib)
+        if offered_libraries:  # a run that offers none records none, as every session before there were any
+            state["libraries"] = offered_libraries
         k = round_of(path)
         carried = carried_modules(Path(run_path), k) if k and not stage else []
         state["carried_replace"] = replacements(cfg) if carried else []
@@ -640,11 +644,24 @@ class Session:
         (open_lane.instance compiled)."""
         return self.state.get("instance") == workflow.COMPILED
 
+    def libraries(self) -> list[dict]:
+        """The libraries of general mathematics this session's run lets the agent search and read
+        (core.open_lane.libraries); none for a run that offers none."""
+        return self.state.get("libraries") or []
+
     @property
     def tools(self) -> dict:
         """The tools this session offers: the research inventory in a python_then_lean proof round, else the five;
-        each as a run with or without an instance theorem words them."""
-        return tool_table(bool(self.phase()), self.compiled)
+        each as a run with or without an instance theorem words them. In a run that offers libraries,
+        search_library and read_file say so and search_library takes `library` and `under`."""
+        table = tool_table(bool(self.phase()), self.compiled)
+        libs = self.libraries()
+        if not libs:
+            return table
+        key = (id(table), tuple(lib["name"] for lib in libs))
+        if getattr(self, "_library_tools", (None, None))[0] != key:
+            self._library_tools = (key, libraries.extend_tools(table, libs))
+        return self._library_tools[1]
 
     def tool_names(self) -> list[str]:
         return list(self.tools)
@@ -1463,13 +1480,19 @@ class Session:
                     p.read_bytes().decode("utf-8")
                 except UnicodeDecodeError:
                     raise ToolError(f"{path} is not text ({p.stat().st_size:,} bytes): load it in run_python") from None
+            elif isinstance(path, str) and any(path.startswith(lib["prefix"]) for lib in self.libraries()):
+                p = libraries.served(self.libraries(), self.lean_project, path)  # a file of a library the run offers
+                if p is None:
+                    raise ToolError(f"no file {path} in the libraries this run offers (search_library with `library` shows "
+                                    "the paths there are)")
             else:
                 surface = self.surface()
                 p = surfaces.served(surface, self.lean_project, path)
                 if p is None:
                     raise ToolError("path must be a module of your workspace (Candidate/<Name>.lean), a draft set apart "
                                     "(drafts/Candidate/<Name>.lean), a file of your Python workspace (py/...) or one of "
-                                    "the files of the Lean project that this run offers: " + ", ".join(surfaces.names(surface)))
+                                    "the files of the Lean project that this run offers: " + ", ".join(surfaces.names(surface))
+                                    + "".join(f"; or a file of {lib['title']} ({lib['prefix']}...)" for lib in self.libraries()))
                 if p.is_symlink() or not p.is_file():
                     raise ToolError(f"no file {path} in the Lean project")
             return self._read_lines(path, p.read_text(), start, lines, args, t0)
@@ -1538,10 +1561,13 @@ class Session:
             self._log("research_list", args, {"error": str(exc)}, time.monotonic() - t0)
             raise
 
-    def search_library(self, query: str, max_results: int = 40) -> dict:
-        """The lines that match, in the files of the Lean project that the run's surface shows."""
+    def search_library(self, query: str, max_results: int = 40, library: str | None = None, under: str | None = None) -> dict:
+        """The lines that match, in the files of the Lean project that the run's surface shows; with `library`, in
+        a whole library of general mathematics that the run offers (core.open_lane.libraries)."""
         t0 = time.monotonic()
         args = {"query": query, "max_results": max_results}
+        if library is not None or under is not None:
+            args.update(library=library, under=under)
         try:
             self._time_for_call()
             if not isinstance(query, str) or not query.strip():
@@ -1551,6 +1577,30 @@ class Session:
             except re.error as exc:
                 raise ToolError(f"not a regular expression: {exc}")
             n = max(1, min(int(max_results or 40), 200))
+            if library is None and under is not None:
+                raise ToolError("under goes with library: it names a folder of a library this run offers")
+            if library is not None:
+                try:
+                    lib = libraries.named(self.libraries(), library)
+                    left = self.seconds_left()
+                    found = libraries.search(lib, self.lean_project, rx, n, under,
+                                             seconds=libraries.SEARCH_SECONDS if left is None else max(1.0, min(libraries.SEARCH_SECONDS, left)))
+                except libraries.LibraryError as exc:
+                    raise ToolError(str(exc))
+                text = "\n".join(found["hits"]) if found["hits"] else "(no match)"
+                out = {"library": lib["name"], "matches": len(found["hits"]), "total": found["total"],
+                       "declarations": found["declarations"], "files_searched": found["files_searched"],
+                       "text": text[:MAX_TEXT], "truncated": found["total"] > len(found["hits"]) or len(text) > MAX_TEXT,
+                       "remaining": self.remaining()}
+                if found["stopped"]:
+                    out["stopped"] = (f"the search was stopped after {found['files_searched']:,} files: it took too long. "
+                                      "Simplify the expression or give `under`.")
+                elif out["truncated"]:
+                    out["note"] = (f"{found['total']:,} lines match; {len(found['hits'])} are shown, declarations first. A "
+                                   "narrower expression or `under` shows the rest.")
+                self._log("search_library", args, {"library": lib["name"], "matches": len(found["hits"]), "total": found["total"]},
+                          time.monotonic() - t0)
+                return out
             hits = []
             for rel, f in surfaces.listing(self.surface(), self.lean_project):
                 if not rel.endswith((".lean", ".md", ".txt")):

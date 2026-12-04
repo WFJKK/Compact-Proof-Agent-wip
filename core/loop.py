@@ -361,6 +361,9 @@ def preflight(cfg: dict, folder, log=print) -> dict:
         if planned(cfg):
             check_inspection(project)
         found["surface"] = check_surface(cfg, folder, entries, log)
+        libs = check_libraries(cfg, log)
+        if libs:
+            found["libraries"] = libs
         from .open_lane import continuation
 
         if continuation.setting(cfg):  # the earlier run must be one this run can go on from, before anything is made
@@ -385,6 +388,21 @@ def check_inspection(project: Path) -> None:
         self_check(project)
     except InspectError as exc:
         raise LoopError(f"the lock of the seed check cannot ask the Lean of {project} about compiled modules: {exc}")
+
+
+def check_libraries(cfg: dict, log=print) -> list[dict]:
+    """The libraries of general mathematics the run lets its agent search and read (open_lane.libraries;
+    core.open_lane.libraries) are in the Lean project. Returns what there is of each (its revision, its source
+    files, how many of them are compiled), which the run records; a line says so."""
+    from .open_lane import libraries
+
+    try:
+        found = libraries.check(libraries.of_run(cfg), resolve(cfg["open_lane"]["lean_project"]))
+    except libraries.LibraryError as exc:
+        raise LoopError(str(exc)) from exc
+    for s in found:
+        log("library: " + libraries.status_line(s))
+    return found
 
 
 def check_surface(cfg: dict, folder, entries: list[dict], log=print) -> str:
@@ -540,6 +558,8 @@ def start(config_path: str | Path, log=print, run_id: str | None = None, overrid
         versions["lean_checker"] = lean_identity(resolve(cfg["open_lane"]["lean_project"]), knowledge=cfg["open_lane"]["knowledge"])
         if found.get("surface"):
             versions["surface"] = found["surface"]  # what the run shows the agent, kept for the whole run
+        if found.get("libraries"):
+            versions["libraries"] = found["libraries"]  # the libraries its agent could search, and their revisions
     write_json(run.path / "versions.json", {**versions, "git": git_state(), "created": now(),
                                             "config_file": str(config_path), "set_on_command_line": overrides or {}})
     from .open_lane import continuation, workflow

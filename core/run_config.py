@@ -294,7 +294,7 @@ def validate(cfg: dict, source: str = "run config") -> None:
 
 OPEN_LANE_KEYS = {"enabled", "lean_project", "work_dir", "python", "compile_calls", "compile_seconds", "python_calls", "submissions",
                   "max_turns", "worker_seconds", "notes_reserve_seconds", "python_workspace_mb", "python_workspace_files", "stall_rounds", "fake_scripts", "task_text", "example", "extra_sources", "knowledge", "second_example", "notes",
-                  "seed_check", "scaling", "code_review", "split_example", "workflow_mode", "discovery_rounds", "probe_compile_calls",
+                  "seed_check", "scaling", "code_review", "split_example", "workflow_mode", "discovery_rounds", "libraries", "probe_compile_calls",
                   "probe_auxiliary_submissions", "probe_seconds", "research_workspace_mb", "research_workspace_files",
                   "continue_from", "continue_note", "carried_replace", "instance", "start_drafts", "scaling_steps", "scaling_names",
                   "inputs"}
@@ -391,6 +391,25 @@ def workflow_errors(cfg: dict, ol: dict) -> list[str]:
     return errors
 
 
+def libraries_errors(ol: dict) -> list[str]:
+    """open_lane.libraries: the libraries of general mathematics the agent may search and read, by name
+    (core/open_lane/libraries.py; each has a description file there)."""
+    from .open_lane import libraries
+
+    names = ol.get("libraries")
+    if names is None:
+        return []
+    if not isinstance(names, list) or any(not isinstance(n, str) for n in names) or len(set(names)) != len(names):
+        return ["open_lane.libraries must be a list of library names, each once"]
+    errors = []
+    for name in names:
+        try:
+            libraries.definition(name)
+        except libraries.LibraryError as exc:
+            errors.append(f"open_lane.libraries: {exc}")
+    return errors
+
+
 def open_lane_errors(cfg: dict) -> list[str]:
     ol = cfg.get("open_lane")
     if not isinstance(ol, dict):
@@ -398,6 +417,9 @@ def open_lane_errors(cfg: dict) -> list[str]:
     unknown = sorted(set(ol) - OPEN_LANE_KEYS)
     if unknown:
         return [f"open_lane: unknown keys {unknown}"]
+    lib_errors = libraries_errors(ol)
+    if lib_errors:
+        return lib_errors
     errors = []
     if not isinstance(ol.get("enabled"), bool):
         errors.append("open_lane.enabled must be true or false")

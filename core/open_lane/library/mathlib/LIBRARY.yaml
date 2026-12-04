@@ -1,0 +1,15 @@
+# Mathlib, as the Lean project has it (its Lake package): Lean's library of general mathematics, the same for
+# every run and every network. An agent's proofs could always import it; a run that names this library
+# (open_lane.libraries: [mathlib]) also lets the agent search and read its source (core/open_lane/libraries.py).
+title: Mathlib
+root: .lake/packages/mathlib
+prefix: Mathlib/
+suffixes: [.lean]
+# where Lake puts the package's compiled modules: a source file without one cannot be imported
+compiled: .lake/build/lib/lean
+# its name in the Lean project's lake-manifest.json: the revision a run records
+package: mathlib
+note: >-
+  Your modules may import any file of it: the import is the file's path with dots and without .lean
+  (Mathlib/Order/Lattice.lean is `import Mathlib.Order.Lattice`). Names in it change from version to version,
+  so a name from memory may not exist here: search for it.

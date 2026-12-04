@@ -38,6 +38,7 @@ from ..scoring import (brute_force_line, finishing_detail, finishing_ratio, fron
                        summarize)
 from ..util import REPO_ROOT, read_json
 from . import continuation
+from . import libraries
 from . import research
 from . import surface as surfaces
 from . import workflow
@@ -348,14 +349,17 @@ def protected_interface(instance: str = workflow.KERNEL) -> str:
 
 
 def tools_text(surface: dict, ol: dict | None = None, table: dict | None = None) -> str:
-    """The tools, how they run, and what two of them reach: the files of the Lean project that the run offers.
+    """The tools, how they run, and what two of them reach: the files of the Lean project that the run offers,
+    and the libraries of general mathematics it offers whole (open_lane.libraries; core.open_lane.libraries).
     `table` is another inventory than the five (a python_then_lean run's, session.RESEARCH_TOOLS)."""
-    out = "\n".join(f"- {name}: {spec['description']}" for name, spec in (table or Session.TOOLS).items())
+    libs = libraries.of_run({"open_lane": ol or {}})
+    table = libraries.extend_tools(table or Session.TOOLS, libs)  # as the run's sessions have them
+    out = "\n".join(f"- {name}: {spec['description']}" for name, spec in table.items())
     out += "\nThe tools answer one call at a time, in the order you make them: a call starts when the one before it has answered."
     if ol and ol.get("python_workspace_mb"):
         out += (f" Your Python workspace (py/) holds up to {ol['python_workspace_mb']:g} MB in "
                 f"{ol['python_workspace_files']:,} files.")
-    return out + "\n" + surfaces.describe(surface)
+    return out + "\n" + surfaces.describe(surface) + ("\n" + libraries.describe(libs) if libs else "")
 
 
 def protected_interface_real() -> str:

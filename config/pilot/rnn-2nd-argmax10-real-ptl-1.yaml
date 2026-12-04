@@ -33,6 +33,10 @@
 #     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax10-real-dry.yaml --sandbox seatbelt --check
 #     caffeinate -i python3 -m core.loop run --config config/pilot/rnn-2nd-argmax10-real-ptl-1.yaml --sandbox seatbelt --auth api_key
 #
+# The agent can search and read all of Mathlib's source with search_library and read_file (open_lane.libraries,
+# since 4 December 2026; docs/decisions/libraries.md). Its proofs could always import Mathlib; before, it had
+# only its memory of Mathlib's names. The dry start says how many of Mathlib's files are compiled here.
+#
 # Budget, when billed to an API key (--auth api_key): at most $40 a session and $200 for the run.
 extends: rnn-2nd-argmax10-real.yaml
 run_id: rnn-2nd-argmax10-real-ptl-1
@@ -40,6 +44,7 @@ rounds_max: 5
 api_budget: {run_usd: 200, round_usd: 40}
 open_lane:
   workflow_mode: python_then_lean
+  libraries: [mathlib]
   instance: compiled
   discovery_rounds: 1
   probe_compile_calls: 3
