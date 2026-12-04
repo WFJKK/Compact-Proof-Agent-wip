@@ -288,6 +288,6 @@ def extend_tools(table: dict, libs: list[dict]) -> dict:
     s["schema"]["properties"]["under"] = {"type": "string",
                                           "description": f"optional, with library: only the files whose path starts with this "
                                                          f"(for example {libs[0]['prefix']}Order)"}
-    t["read_file"]["description"] += (" A file of a library that this run offers is read the same way, by the path a search "
-                                      f"shows: {', '.join(lib['prefix'] + '...' for lib in libs)}.")
+    t["read_file"]["description"] += (" The exception is a file of a library of general mathematics that this run offers, "
+                                      f"read the same way by the path a search shows: {', '.join(lib['prefix'] + '...' for lib in libs)}.")
     return t
