@@ -10,7 +10,7 @@ A library is described by one file, core/open_lane/library/<name>/LIBRARY.yaml:
     title     the name the agent reads (Mathlib)
     root      its folder, relative to the Lean project (.lake/packages/mathlib)
     prefix    the folder under root that holds its source; the agent's paths start with it (Mathlib/)
-    suffixes  the files that count ([.lean])
+    suffixes  the files that count ([.lean]; a library may add .md for a list of its theorems kept beside them)
     compiled  where the package's compiled modules are, relative to root (.lake/build/lib/lean); optional,
               for the check that every source file has a compiled module, without which an import of it fails
     package   its name in the Lean project's lake-manifest.json, for the revision a run records; optional
@@ -192,17 +192,25 @@ def search(lib: dict, lean_project: Path, rx: re.Pattern, n: int, under: str | N
         except OSError:
             continue
         searched += 1
+        at, open_statement, shown = None, False, set()  # the declaration whose statement the lines are in
         for i, line in enumerate(lines):
-            if not rx.search(line):
-                continue
-            total += 1
-            # a declaration counts as one when the match is in what it declares (its name or statement, before
-            # `:=`); a one-line lemma whose proof merely uses the name searched for is a use, like any other line
-            if DECLARATION.match(line) and rx.search(line.split(":=", 1)[0]):
-                if len(declared) < n:
-                    declared.append(f"{rel}:{i + 1}: {_statement(lines, i)}")
-            elif len(other) < n:
-                other.append(f"{rel}:{i + 1}: {line.rstrip()[:LINE_CHARS]}")
+            if DECLARATION.match(line):
+                at, open_statement = i, True
+            elif open_statement and line.strip() and not line[:1].isspace():
+                open_statement = False  # something else begins at the margin
+            if rx.search(line):
+                total += 1
+                # A match counts for a declaration when it is in what the declaration says: its name or its
+                # statement, on whichever of the statement's lines, before `:=`. The declaration is then shown
+                # once, whole. A proof that merely uses the name searched for is a use, like any other line.
+                if open_statement and rx.search(line.split(":=", 1)[0]):
+                    if at not in shown and len(declared) < n:
+                        declared.append(f"{rel}:{at + 1}: {_statement(lines, at)}")
+                    shown.add(at)
+                elif len(other) < n:
+                    other.append(f"{rel}:{i + 1}: {line.rstrip()[:LINE_CHARS]}")
+            if open_statement and ":=" in line:
+                open_statement = False
     hits = (declared + other)[:n]
     return {"hits": hits, "total": total, "declarations": min(len(declared), len(hits)), "files_searched": searched, "stopped": stopped}
 
@@ -226,11 +234,12 @@ def status(lib: dict, lean_project: Path) -> dict:
     """What there is of a library in a Lean project: its source files, how many have a compiled module (None
     when the library's file does not say where those are), and its revision."""
     listed = files(lib, lean_project)
+    modules = [rel for rel, _ in listed if rel.endswith(".lean")]  # what Lean compiles; a list beside them is text
     compiled = None
     if lib.get("compiled"):
         base = source_root(lib, lean_project) / lib["compiled"]
-        compiled = sum(1 for rel, _ in listed if (base / rel).with_suffix(".olean").is_file())
-    return {"name": lib["name"], "title": lib["title"], "files": len(listed), "compiled": compiled,
+        compiled = sum(1 for rel in modules if (base / rel).with_suffix(".olean").is_file())
+    return {"name": lib["name"], "title": lib["title"], "files": len(listed), "modules": len(modules), "compiled": compiled,
             "revision": revision(lib, lean_project)}
 
 
@@ -250,7 +259,7 @@ def status_line(s: dict) -> str:
     rev = f" at {s['revision'][:12]}" if s.get("revision") else ""
     line = f"{s['title']}{rev}: {s['files']:,} source files the agent can search and read"
     if s.get("compiled") is not None:
-        missing = s["files"] - s["compiled"]
+        missing = s.get("modules", s["files"]) - s["compiled"]
         line += (", every one compiled" if not missing else
                  f"; {missing:,} of them have no compiled module here, and an import of one of those fails")
     return line

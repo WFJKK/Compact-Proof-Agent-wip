@@ -15,7 +15,7 @@
 #     lake exe cache get
 #     lake build CompactCheck.Ranges CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest \
 #       CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound \
-#       compactcheck acceptcheck
+#       MechLib compactcheck acceptcheck
 #
 # Before starting it, the dry start (no agent and no API call: READY or NOT READY), then the run:
 #
@@ -27,9 +27,14 @@
 # only its memory of Mathlib's names. The run's start says how many of Mathlib's files are compiled here, before
 # any session.
 #
+# It can also search, read and import MechLib, the Lean project's library of general theorems that Mathlib lacks
+# (weighted averages, softmax, ReLU, linear functions over a box, margins, sizes of matrix products and more;
+# the Lean project's docs/MECHLIB.md). It names no network and is the same for every run. Build it with the rest:
+# `lake build MechLib` in the Lean project.
+#
 # Budget, when billed to an API key (--auth api_key): at most $40 a session and $200 for the run, as
 # attn-max4-ptl-1.
 extends: attn-max4-ptl-1.yaml
 run_id: attn-max4-ptl-2
 open_lane:
-  libraries: [mathlib]
+  libraries: [mathlib, mechlib]

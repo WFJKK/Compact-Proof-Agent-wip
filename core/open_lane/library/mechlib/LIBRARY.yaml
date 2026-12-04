@@ -1,0 +1,17 @@
+# MechLib, the Lean project's own library of general theorems (its docs/MECHLIB.md): what Mathlib lacks and
+# proofs about small networks use. It imports Mathlib alone and names no network, so it is the same for every
+# run. An agent's proofs may import it since the Lean service's policy v22; a run that names this library
+# (open_lane.libraries: [mathlib, mechlib]) lets the agent search and read its source (core/open_lane/libraries.py).
+title: MechLib
+# its files are in the Lean project itself, in the folder MechLib/
+root: .
+prefix: MechLib/
+# MechLib/INDEX.md lists every theorem with its statement (the Lean project writes it from the sources)
+suffixes: [.lean, .md]
+# where Lake puts the project's own compiled modules (lake build MechLib)
+compiled: .lake/build/lib/lean
+note: >-
+  General theorems about numbers, finite sums, functions and matrices that Mathlib does not have, each with
+  its proof. MechLib/INDEX.md lists every one with its statement, file by file (read_file reads it). Your
+  modules may import any file of it (MechLib/Margins.lean is `import MechLib.Margins`), and what it proves you
+  need not prove again.

@@ -88,16 +88,17 @@ def _session(tmp_path: Path, project: Path, name: str = "run", **open_lane) -> S
 def test_mathlib_is_a_library_by_its_description_file_and_a_run_names_the_libraries_it_offers(tmp_path, stand_in_surface):
     """One file describes the library; no code names it. A run offers none unless it says so, and an unknown
     name is refused before the run starts."""
-    assert libraries.known() == ["mathlib"]
+    assert libraries.known() == ["mathlib", "mechlib"]
     lib = libraries.definition("mathlib")
     assert (lib["title"], lib["root"], lib["prefix"], lib["suffixes"]) == ("Mathlib", ".lake/packages/mathlib", "Mathlib/", [".lean"])
     assert lib["compiled"] == ".lake/build/lib/lean" and lib["package"] == "mathlib" and "import Mathlib.Order.Lattice" in lib["note"]
     code = "".join(p.read_text() for p in (REPO_ROOT / "core").rglob("*.py"))
-    assert not re.search(r"""["']mathlib["']""", code)  # the pipeline's code names no library: the description file does
+    for name in libraries.known():  # the pipeline's code names no library: the description files do
+        assert not re.search(rf"""["']{name}["']""", code), name
     project = stand_in(tmp_path)
     assert merge(_cfg(tmp_path, project))["open_lane"]["libraries"] == [] and libraries.of_run(merge(_cfg(tmp_path, project))) == []
     assert libraries.of_run(merge(_cfg(tmp_path, project, libraries=["mathlib"]))) == [lib]
-    for bad, why in ((["mathlibx"], "no library 'mathlibx': the libraries are mathlib"), ("mathlib", "must be a list of library names"),
+    for bad, why in ((["mathlibx"], "no library 'mathlibx': the libraries are mathlib, mechlib"), ("mathlib", "must be a list of library names"),
                      (["mathlib", "mathlib"], "each once"), (["../x"], "no library")):
         with pytest.raises(RunConfigError, match=why):
             merge(_cfg(tmp_path, project, libraries=bad))
@@ -107,7 +108,7 @@ def test_mathlib_is_a_library_by_its_description_file_and_a_run_names_the_librar
 
 def test_the_runs_prepared_for_repetition_offer_mathlib_and_the_runs_made_before_do_not():
     for name in ("linear-max4-ptl-3", "attn-max4-ptl-2", "rnn-2nd-argmax3-real-ptl-2", "rnn-2nd-argmax10-real-ptl-1"):
-        assert load_run_config(REPO_ROOT / "config" / "pilot" / f"{name}.yaml")["open_lane"]["libraries"] == ["mathlib"], name
+        assert load_run_config(REPO_ROOT / "config" / "pilot" / f"{name}.yaml")["open_lane"]["libraries"] == ["mathlib", "mechlib"], name
     for name in ("linear-max4-ptl-1", "attn-max4-ptl-1", "rnn-2nd-argmax3-real-ptl-1"):
         assert load_run_config(REPO_ROOT / "config" / "pilot" / f"{name}.yaml")["open_lane"]["libraries"] == [], name
 
@@ -169,10 +170,24 @@ def test_what_a_run_records_of_a_library_and_that_it_must_be_there(tmp_path):
     project = stand_in(tmp_path)
     lib = libraries.definition("mathlib")
     s = libraries.status(lib, project)
-    assert s == {"name": "mathlib", "title": "Mathlib", "files": 3, "compiled": 2, "revision": "abc123def4567890"}
+    assert s == {"name": "mathlib", "title": "Mathlib", "files": 3, "modules": 3, "compiled": 2, "revision": "abc123def4567890"}
     assert libraries.status_line(s) == ("Mathlib at abc123def456: 3 source files the agent can search and read; 1 of them have no "
                                         "compiled module here, and an import of one of those fails")
     assert libraries.status_line({**s, "compiled": 3}).endswith("search and read, every one compiled")
+    # a list of the theorems kept beside a library's files is searched and read, and is not a module to compile
+    kit = libraries.definition("mechlib")
+    for rel, text in {"MechLib/Margins.lean": "theorem lt_of_margin : True := trivial", "MechLib/INDEX.md": "- `lt_of_margin`: ..."}.items():
+        (project / rel).parent.mkdir(parents=True, exist_ok=True)
+        (project / rel).write_text(text)
+    built = project / ".lake" / "build" / "lib" / "lean" / "MechLib" / "Margins.olean"
+    built.parent.mkdir(parents=True, exist_ok=True)
+    built.write_bytes(b"")
+    libraries._FILES.clear()
+    k = libraries.status(kit, project)
+    assert (k["files"], k["modules"], k["compiled"], k["revision"]) == (2, 1, 1, None)
+    assert libraries.status_line(k) == "MechLib: 2 source files the agent can search and read, every one compiled"
+    assert libraries.served([kit], project, "MechLib/INDEX.md") == project / "MechLib" / "INDEX.md"
+    assert libraries.served([kit], project, "CompactCheck/Spec.lean") is None and libraries.served([kit], project, "MechLib.lean") is None
     assert libraries.check([lib], project) == [s] and libraries.check([], project) == []
     empty = fake_project(tmp_path / "other")
     libraries._FILES.clear()
@@ -298,3 +313,30 @@ def test_the_real_mathlib_is_searched_whole_in_seconds_and_read_by_the_path_a_se
     assert "ConvexOn.exists_ge_of_mem_convexHull" in by_statement["text"] and "∃ y ∈ t, f x ≤ f y" in by_statement["text"]
     # nothing about the networks' own rules is in reach through it
     assert s.call("search_library", {"query": "CompactCheck|rcell", "library": "mathlib"})["total"] == 0
+
+
+needs_mechlib = pytest.mark.skipif(PROJECT is None or not (PROJECT / "MechLib" / "Softmax.lean").is_file(),
+                                   reason="needs the Lean project with its library of general theorems (policy v22)")
+
+
+@needs_mechlib
+def test_the_projects_own_library_of_general_theorems_is_searched_and_read(tmp_path, stand_in_surface):
+    """MechLib as the Lean project has it: the bound on a softmax weight from a gap between scores is found by
+    what it says, its list of theorems is read, and nothing of the project's own side is in it."""
+    libraries._FILES.clear()
+    s = _session(tmp_path, fake_project(tmp_path), libraries=["mathlib", "mechlib"])
+    s.lean_project = PROJECT
+    assert [lib["name"] for lib in s.libraries()] == ["mathlib", "mechlib"]
+    assert s.tools["search_library"]["schema"]["properties"]["library"]["enum"] == ["mathlib", "mechlib"]
+    found = s.call("search_library", {"query": r"softmax .*≥|≤ softmax", "library": "mechlib"})
+    assert "MechLib/Softmax.lean" in found["text"] and "theorem softmax_ge_of_gap" in found["text"]
+    assert "1 / (1 + ((s.card : ℝ) - 1) * Real.exp (-g)) ≤ softmax s z i" in found["text"]
+    index = s.call("read_file", {"path": "MechLib/INDEX.md", "lines": 400})
+    assert "# MechLib: general theorems" in index["text"] and index["total_lines"] > 150
+    for name in ("le_add_of_summary", "sum_mul_sub_le_sum_abs_mul", "sum_mul_swap_sub", "relu_le_chord", "sum_sq_mulVec_le_of_gram"):
+        hit = s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})
+        assert hit["declarations"] == 1, name
+    assert s.call("search_library", {"query": r"CompactCheck|Protected\.|numCorrect", "library": "mechlib"})["total"] == 0
+    status = libraries.status(s.libraries()[1], PROJECT)
+    assert status["modules"] >= 14 and status["files"] == status["modules"] + 1
+

@@ -43,11 +43,40 @@ installed (the one for Lean 4.35.0-rc4: 8,599 files, about 190,000 theorems and 
   which also holds rules written for these networks. A library here is another package, shown whole, and no path
   through it reaches the Lean project's files.
 
+## The second library: MechLib (4 December 2026, later the same day)
+
+Mathlib has no ReLU by that name, no softmax, no bound on a linear function over a box and none of the
+inequalities that proofs about small networks keep using. Those are now a library of the Lean project,
+`MechLib` (its `docs/MECHLIB.md`; the Lean service's policy v22 lets a proof import it), and a second
+description file here, `core/open_lane/library/mechlib/LIBRARY.yaml`. A run offers both with
+
+    open_lane:
+      libraries: [mathlib, mechlib]
+
+What it holds (145 declarations in 13 files when it was first offered), every theorem proved on the standard
+axioms: weighted averages; softmax (the bound from a gap between scores, bounds without division, log-sum-exp);
+bounding a sum of two terms that share a variable with a summary such as the mean; the spread of a row through a
+product; which arrangement makes a weighted average largest (swaps, thresholds); ReLU; a linear function over a
+box; a quantity kept as a linear form plus an error; margins; sizes of matrix-vector products from sums of
+entries (bounds on the largest singular value); convex functions on boxes; symmetry and counting; sigmoid, tanh
+and SiLU.
+
+It imports Mathlib alone and names no network, task or checker (a test in the Lean project holds it to that), so
+it is the same for every run. `MechLib/INDEX.md` lists every theorem with its statement, and the agent reads it
+with `read_file`.
+
+This is a decision about what agents are given, and it changes what a result means. Three of its files state, as
+general inequalities, the proof ideas of the paper this work follows for the attention network: the mean as a
+summary, the spread of a row through a product, and the swap of two positions. A run that is offered MechLib and
+uses them has applied them, not found them. The words the surfaces forbid in what the pipeline itself shows (low
+rank, symmetric, permutation and others) do appear in the library, which is shown whole. A run that is to find
+its arguments unaided offers `[mathlib]` alone, or no library.
+
 ## What it does not do
 
 - It does not tell an agent anything about its network: Mathlib is the same for every run.
-- It adds no theorem. ReLU, softmax, margins and ranges of a linear function over a box are not in Mathlib; a
-  library of those would be written in Lean and offered the same way.
+- Mathlib itself gains no theorem. ReLU, softmax, margins and ranges of a linear function over a box are not in
+  it; they are in MechLib (above), written in Lean and offered the same way.
 - It does not change the prompt's structure. One paragraph says what the tools reach; the Lean that prompts
   paste today is as it was.
 - It does not check an import for the agent: a file found by a search is imported by its path with dots, and
