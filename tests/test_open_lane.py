@@ -1707,3 +1707,46 @@ def test_lean_check_gives_a_planned_checkers_plan_to_the_protected_module(tmp_pa
                        scored=scored)
     sent = json.loads(next((s.path / "submissions").glob("*/manifest.json")).read_text())
     assert sent["scored"]["plan"] == plan
+
+
+def test_a_session_leaves_a_transcript_with_its_reasoning_for_a_person_to_read(tmp_path):
+    """The CLI's stream carries the model's reasoning beside what it wrote and the tools it called. The
+    pipeline reads the written text and the receipts only; the whole session, in order, is kept as
+    transcript.md so that a person can read afterwards how a proof was found. A reasoning block that the CLI
+    gives without its text is counted and said to be missing."""
+    from core.agent.backends.claude_code import session_transcript
+    from core.agent.build_prompt import Prompt
+
+    def said(*content, stop=None):
+        return {"type": "assistant", "session_id": "sess_1", "message": {"role": "assistant", "content": list(content), "stop_reason": stop}}
+
+    source = "theorem t : 1 = 1 := rfl -- " + "x" * 3000
+    events = [cli_init_event(),
+              said({"type": "thinking", "thinking": "The rows look sorted. Is the largest entry what decides?", "signature": "sig"}),
+              said({"type": "text", "text": "I will test that on a sample."}),
+              said({"type": "tool_use", "id": "t1", "name": "mcp__cpl__run_python", "input": {"network": "n", "code": "print(1)"}}),
+              said({"type": "thinking", "thinking": "", "signature": "sig"}),
+              said({"type": "redacted_thinking", "data": "abc"}),
+              said({"type": "tool_use", "id": "t2", "name": "mcp__cpl__lean_check", "input": {"path": "Candidate/T.lean", "source": source}}),
+              said({"type": "text", "text": "CLAIM: nothing"}, stop="end_turn"),
+              {"type": "result", "subtype": "success", "is_error": False, "result": "CLAIM: nothing", "session_id": "sess_1",
+               "num_turns": 3, "usage": {"input_tokens": 10, "output_tokens": 5}}]
+    stdout = "\n".join(json.dumps(e) for e in events) + "\n"
+    assert [i["kind"] for i in session_transcript(stdout)] == ["reasoning", "wrote", "called", "reasoning", "reasoning", "called", "wrote"]
+    b, where, _ = tool_backend_session(tmp_path, stdout)
+    r = b.respond(Prompt("one", "two", {}), 0, where=where)
+    assert r.text == "I will test that on a sample.\nCLAIM: nothing" or r.text.endswith("CLAIM: nothing")  # the answer is as it was
+    assert r.meta["reasoning"] == {"blocks": 3, "hidden": 2, "chars": len("The rows look sorted. Is the largest entry what decides?")}
+    text = (where / "transcript.md").read_text()
+    assert text.startswith("# Round 1: the session, in order\n\n1 block of reasoning (56 characters), 2 more that the CLI gave "
+                           "without their text; 2 written messages; 2 tool calls")
+    order = [text.index(part) for part in ("## reasoning\n\nThe rows look sorted.", "## wrote\n\nI will test that on a sample.",
+                                           "## called run_python", "(not given by the CLI)", "## called lean_check",
+                                           "## wrote\n\nCLAIM: nothing")]
+    assert order == sorted(order)
+    assert '"code": "print(1)"' in text and "x" * 1600 not in text and " ..." in text  # long arguments are cut; tools.jsonl has them
+    assert "reasoning" not in json.loads((where / "response_raw.json").read_text())["assistant_messages"][0]  # the messages are as they were
+    # a session whose stream holds nothing of the model leaves no transcript
+    b2, where2, _ = tool_backend_session(tmp_path / "b", json.dumps(cli_init_event()) + "\n" + json.dumps(events[-1]) + "\n")
+    b2.respond(Prompt("one", "two", {}), 0, where=where2)
+    assert not (where2 / "transcript.md").exists()

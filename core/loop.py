@@ -48,7 +48,7 @@ from .rounds import Context, RoundError, now, run_round
 from .run_config import METRIC_KEYS, RunConfigError, load_run_config, parse_overrides, resolve
 from .runner import Limits
 from .sandbox import SandboxError, check_probe, choose, probe, protected_paths
-from .scoring import frontier, summarize
+from .scoring import frontier, sampled_note, summarize, with_gamma
 from .util import REPO_ROOT, git_state, read_json, write_json
 from .versions import changed, collect
 from .zoo import networks
@@ -88,7 +88,7 @@ def select_networks(folder, cfg) -> list[dict]:
             f"E and B in the manifest were computed under {', '.join(map(str, stale))} but the checker is {COST_VERSION}; "
             "run python -m core.check.costs on the model folder"
         )
-    return chosen
+    return with_gamma(chosen, cfg)  # each carries the run's finishing_gamma, which the score reads off it
 
 
 def baseline_files(folder, selection) -> list:
@@ -361,6 +361,9 @@ def preflight(cfg: dict, folder, log=print) -> dict:
         if planned(cfg):
             check_inspection(project)
         found["surface"] = check_surface(cfg, folder, entries, log)
+        libs = check_libraries(cfg, log)
+        if libs:
+            found["libraries"] = libs
         from .open_lane import continuation
 
         if continuation.setting(cfg):  # the earlier run must be one this run can go on from, before anything is made
@@ -385,6 +388,21 @@ def check_inspection(project: Path) -> None:
         self_check(project)
     except InspectError as exc:
         raise LoopError(f"the lock of the seed check cannot ask the Lean of {project} about compiled modules: {exc}")
+
+
+def check_libraries(cfg: dict, log=print) -> list[dict]:
+    """The libraries of general mathematics the run lets its agent search and read (open_lane.libraries;
+    core.open_lane.libraries) are in the Lean project. Returns what there is of each (its revision, its source
+    files, how many of them are compiled), which the run records; a line says so."""
+    from .open_lane import libraries
+
+    try:
+        found = libraries.check(libraries.of_run(cfg), resolve(cfg["open_lane"]["lean_project"]))
+    except libraries.LibraryError as exc:
+        raise LoopError(str(exc)) from exc
+    for s in found:
+        log("library: " + libraries.status_line(s))
+    return found
 
 
 def check_surface(cfg: dict, folder, entries: list[dict], log=print) -> str:
@@ -415,6 +433,10 @@ def check_surface(cfg: dict, folder, entries: list[dict], log=print) -> str:
         part1_t, part2_t = load_template(workflow.general_template(cfg))
         shown = {"the prompt's first part": fill(part1_t, statics),
                  "the prompt's second part (its template)": part2_t}
+        if workflow.is_free(cfg):  # a free run's rounds send their own template, built by its own module
+            from .open_lane import free_prompt
+
+            shown.update(free_prompt.shown_texts(cfg, folder, entries))
         if workflow.is_phased(cfg):  # the phases' own templates, which the rounds send instead
             for phase, name in workflow.templates(cfg).items():
                 p1, p2 = load_template(name)
@@ -540,10 +562,15 @@ def start(config_path: str | Path, log=print, run_id: str | None = None, overrid
         versions["lean_checker"] = lean_identity(resolve(cfg["open_lane"]["lean_project"]), knowledge=cfg["open_lane"]["knowledge"])
         if found.get("surface"):
             versions["surface"] = found["surface"]  # what the run shows the agent, kept for the whole run
+        if found.get("libraries"):
+            versions["libraries"] = found["libraries"]  # the libraries its agent could search, and their revisions
     write_json(run.path / "versions.json", {**versions, "git": git_state(), "created": now(),
                                             "config_file": str(config_path), "set_on_command_line": overrides or {}})
     from .open_lane import continuation, workflow
 
+    if workflow.is_free(cfg):  # the number of rounds and the template, fixed now for the run's whole life
+        workflow.record(run.path, cfg)
+        log(f"workflow free: {cfg['rounds_max']} rounds, the agent chooses the order of Python and Lean")
     if workflow.is_phased(cfg):  # the schedule, fixed now for the run's whole life
         sched = workflow.record(run.path, cfg)["schedule"]
         log(f"workflow python_then_lean: discovery rounds {sched['discovery_rounds'][0]} to {sched['discovery_rounds'][1]}, "
@@ -613,7 +640,7 @@ def drive(ctx: Context) -> None:
     from .open_lane import workflow
 
     # a python_then_lean run keeps a fixed schedule of phases: patience does not apply (core.open_lane.workflow)
-    phased = workflow.is_phased(cfg)
+    phased = workflow.is_scheduled(cfg)
     ended = f"the round limit ({cfg['rounds_max']})"  # why the proof rounds ended, when they ended for good
     k = max(run.next_round(), 1)
     while k <= cfg["rounds_max"] and not stages.started(run):
@@ -715,7 +742,7 @@ def status_text(run: RunDir, diagnostics: bool = False) -> str:
         )
         for nid, m in s["networks"].items():
             full = f"{m['shortest_full']:,} (B/{m['B'] / m['shortest_full']:.1f})" if m["shortest_full"] else "none"
-            real = f"{m['real_accuracy']:.5f}" if m["real_accuracy"] is not None else "?"
+            real = f"{m['real_accuracy']:.5f}{sampled_note(m.get('real_sample'))}" if m["real_accuracy"] is not None else "?"
             lines.append(
                 f"    {nid}: Q {m['Q']:.4f}, Q_above {m['Q_above']:.4f} ({m['points_above_line']} of {m['points']} frontier proofs above "
                 f"the brute-force line), best certified accuracy {m['best_accuracy']:.5f} of {real}, "

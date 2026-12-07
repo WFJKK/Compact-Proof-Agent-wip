@@ -134,6 +134,7 @@ def run(cfg: dict, check: bool, keep: bool, log=print) -> int:
         loop.check_inspection(project)
     ident = loop.lean_identity(project, knowledge=ol.get("knowledge", "minimal"))
     log(f"Lean service: {project} at {str(ident.get('commit'))[:12]} (the lock's commit), policy {ident.get('policy')}")
+    loop.check_libraries(cfg, log)  # the libraries the agent may search and read (open_lane.libraries), with a line each
 
     tmp = resolve(cfg["runs_dir"]) / FOLDER / cfg["run_id"]
     continuation.remove_tree(tmp)
@@ -204,12 +205,17 @@ def scored_line(receipt: dict, log) -> bool:
         log(f"NOT READY: accepted, not scored: {scoring.get('reason')} ({size}; measured length {scoring.get('measured_length')})")
         return False
     how = {"compiled": "; the run made by the service with compiled code", "kernel": "; the run checked by the kernel"}
-    log(f"accepted and scored: {receipt.get('certified_count')} inputs, length {scoring.get('length'):,}; {size}"
+    unit = "cells" if receipt.get("inputs") == "real" else "inputs"  # a network on real inputs: a count of cells
+    log(f"accepted and scored: {receipt.get('certified_count')} {unit}, length {scoring.get('length'):,}; {size}"
         + how.get(receipt.get("run"), ""))
+    ran = next((s for s in receipt.get("steps") or [] if s.get("step") == "run" and s.get("code")), None)
+    if ran:  # the service's policy v18: the checker's own code as machine code where it can be built and loaded
+        log("  the checker's own code ran " + ("as machine code" if ran["code"] == "native" else "interpreted")
+            + f" ({str(ran.get('native') or '')[:400]})")
     last = scoring.get("last_bits") or {}
     if last.get("runs"):  # the service's last-bits test (its policy v14)
         fewest = min(r["count"] for r in last["runs"] if r["level"] in last["levels"])
-        log(f"  the last-bits test: at least {fewest:,} inputs on every copy of the network at 2^-{last['levels'][0]} and "
+        log(f"  the last-bits test: at least {fewest:,} {unit} on every copy of the network at 2^-{last['levels'][0]} and "
             f"2^-{last['levels'][-1]}" + (f"; the count holds down to 2^-{last['holds_to']}" if last.get("holds_to") else ""))
     return True
 
@@ -226,6 +232,7 @@ def start_report(session: Session, cfg: dict, network: str, check: bool, log) ->
     config names for it; with `check`, that checker is submitted. Returns (0 when every module compiled and every
     submission was accepted and scored, whether one was submitted)."""
     status, submitted = 0, False
+    unit = "cells" if (cfg.get("open_lane") or {}).get("inputs") == "real" else "inputs"  # a count on real inputs is of cells
     for r in (cfg.get("open_lane") or {}).get("start_drafts") or []:
         block = r.get("scored") if isinstance(r.get("scored"), dict) else None
         try:
@@ -244,7 +251,7 @@ def start_report(session: Session, cfg: dict, network: str, check: bool, log) ->
         preview = out.get("scoring_preview") or {}
         ran, last = preview.get("run") or {}, preview.get("last_bits") or {}
         if ran:
-            line += (f"; its checker's run: {ran.get('count'):,} inputs, bill {ran.get('bill'):,}, length {ran.get('length'):,}"
+            line += (f"; its checker's run: {ran.get('count'):,} {unit}, bill {ran.get('bill'):,}, length {ran.get('length'):,}"
                      f"; description size {preview.get('description_size')} of {preview.get('size_budget')}"
                      + ("; the last-bits test passes" if last.get("passes") is True else
                         f"; the last-bits test: {str(last.get('reason') or 'does not pass')[:300]}"))

@@ -1,0 +1,16 @@
+# The dry start of rnn-2nd-argmax3-real-ptl-2: the same run, given a probe as a start draft, so that the Lean service
+# exports the network on real inputs, tests its table of cut-point bounds, compiles a module against it, checks a
+# soundness theorem and scores a compiled run before any agent session. Never a run: the run itself
+# (rnn-2nd-argmax3-real-ptl-2.yaml) starts from nothing and is never given this module.
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax3-real-dry.yaml --sandbox seatbelt --check
+extends: rnn-2nd-argmax3-real-ptl-2.yaml
+run_id: rnn-2nd-argmax3-real-dry
+open_lane:
+  start_drafts:
+    - path: Candidate/Probe.lean
+      with: config/pilot/start/rnn-2nd-argmax3-real-probe/Probe.lean
+      note: >-
+        A probe for the dry start: arithmetic on ranges with the table of cut-point bounds, for the first 32 inner
+        bins each with every inner bin (196,224 operations), no cell counted, with its soundness proof.
+      scored: {checker: Candidate.Probe.D, sound: Candidate.Probe.D_sound, certificate: []}

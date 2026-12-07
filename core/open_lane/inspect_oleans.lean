@@ -2,7 +2,7 @@
 What a compiled submission declares, read from its .olean files by Lean itself.
 
     lean --run inspect_oleans.lean --olean <module>=<file.olean> ... [--protected <module>] [--network <module>]
-         [--where <constant> ...] [--closure <constant> ...]
+         [--where <constant> ...] [--closure <constant> ...] [--mentions <namespace> ...]
 
 Prints one JSON object:
 
@@ -35,6 +35,11 @@ their own (`--network`, `Protected.N_<network>`), with the definitions the prote
 and the two constants have the same text (`mismatched` says where they do not), so a closure lists the
 constant once. So a checker has the same texts whichever of the two modules it names, and the texts it
 had when there was one protected module.
+
+With `--mentions <namespace> ...` it also prints `mentions`: every constant named under one of those
+namespaces that a constant of the given modules, the protected modules' apart, mentions in its type, its
+value or its proof, with the constants that mention it. This is how a run records which theorems of a
+library of general mathematics a proof uses (core/open_lane/libraries.py); it decides nothing.
 
 With `--library <module>=<file.olean> ...` (the modules of the Lean project's own library, as its
 build compiled them) and what a run shows of them, `--shown-whole <module> ...` and
@@ -325,6 +330,7 @@ def run (args : List String) : IO UInt32 := do
   let mut library : Array (String × String) := #[]
   let mut shownSpec : Array (String × Shown) := #[]
   let mut classify : Array Name := #[]
+  let mut mentions : Array Name := #[]
   let mut rest := args
   while !rest.isEmpty do
     match rest with
@@ -351,6 +357,7 @@ def run (args : List String) : IO UInt32 := do
       | _ => IO.eprintln s!"--shown-lines takes <module>=<line>,<line>,..., not {spec}"; return 2
       rest := more
     | "--classify" :: n :: more => classify := classify.push n.toName; rest := more
+    | "--mentions" :: n :: more => mentions := mentions.push n.toName; rest := more
     | other :: _ => IO.eprintln s!"unknown argument {other}"; return 2
     | [] => pure ()
   let mut consts : Std.HashMap Name ConstantInfo := {}
@@ -448,11 +455,27 @@ def run (args : List String) : IO UInt32 := do
         ("exposed", strs ((exposed.toArray.qsort byName).map (·.toString))),
         ("taken_apart_closed", strs ((partly.toArray.qsort byName).map (·.toString)))]),
       ("classes", Json.mkObj classes.toList), ("uses", Json.arr uses)])]
+  -- which constants of the named namespaces the given modules mention, and where
+  let mut mentionJson : List (String × Json) := []
+  if !mentions.isEmpty then
+    let mut found : Std.HashMap Name (Array String) := {}
+    for (m, f) in oleans do
+      if prot.claim == some m.toName || prot.network == some m.toName || m.toName.getRoot == `Protected then continue
+      let (data, _region) ← readModuleData f
+      for ci in data.constants do
+        for e in allTerms ci do
+          for n in e.getUsedConstants do
+            if mentions.any (·.isPrefixOf n) then
+              let users := found.getD n #[]
+              if !users.contains ci.name.toString then found := found.insert n (users.push ci.name.toString)
+    let entries := (found.toArray.qsort fun a b => byName a.1 b.1).map fun (n, users) =>
+      Json.mkObj [("name", Json.str n.toString), ("by", strs (users.qsort (· < ·)))]
+    mentionJson := [("mentions", Json.arr entries)]
   IO.println (Json.mkObj ([
     ("modules", Json.mkObj modules.toList), ("duplicates", Json.arr duplicates),
     ("reserved", strs ((reserved.qsort byName).map (·.toString))),
     ("mismatched", strs ((mismatched.qsort byName).map (·.toString))),
-    ("where", Json.mkObj whereJson.toList), ("closures", Json.mkObj closureJson.toList)] ++ surface)).compress
+    ("where", Json.mkObj whereJson.toList), ("closures", Json.mkObj closureJson.toList)] ++ surface ++ mentionJson)).compress
   return 0
 
 end InspectOleans

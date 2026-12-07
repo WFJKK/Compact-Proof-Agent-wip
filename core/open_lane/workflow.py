@@ -10,6 +10,11 @@
       the rounds after, to rounds_max  formalization: the strongest saved candidates into accepted Lean results
       then                           the seed check and the scaling question, as before (core/open_lane/stages.py)
 
+- free: the agent chooses the order itself. Every proof round is one kind of round: Python and Lean as the agent
+  sees fit, the research folder, a scored proof whenever it has one. A fixed number of rounds (rounds_max), no
+  phases, no discovery allowance and no patience; one prompt template (TEMPLATE_FREE) and one system message
+  (core/open_lane/backends.py). A round's `phase` is recorded as "free".
+
   Patience does not apply in either phase (a discovery round without a submission is the plan, and its history
   must not use up formalization's rounds); the hard limits, a stop by the user, a backend's failure and the
   model declining stop a run as before. Each phase has its prompt template (TEMPLATES), recorded in each
@@ -38,9 +43,10 @@ from pathlib import Path
 
 from . import research
 
-INTERLEAVED, PYTHON_THEN_LEAN = "interleaved", "python_then_lean"
-MODES = (INTERLEAVED, PYTHON_THEN_LEAN)
+INTERLEAVED, PYTHON_THEN_LEAN, FREE = "interleaved", "python_then_lean", "free"
+MODES = (INTERLEAVED, PYTHON_THEN_LEAN, FREE)
 DISCOVERY, FORMALIZATION = "discovery", "formalization"
+TEMPLATE_FREE = "open_lane_free_v1"  # the one template of a free run's proof rounds
 TEMPLATES = {DISCOVERY: "open_lane_discovery_v1", FORMALIZATION: "open_lane_formalization_v1"}
 # How a scored proof's run on the network is established (open_lane.instance; core/run_config.py INSTANCES).
 # kernel: the agent proves the run as an instance theorem, which Lean's kernel checks. compiled: the agent proves
@@ -50,6 +56,10 @@ TEMPLATES = {DISCOVERY: "open_lane_discovery_v1", FORMALIZATION: "open_lane_form
 KERNEL, COMPILED = "kernel", "compiled"
 TEMPLATES_COMPILED = {DISCOVERY: "open_lane_discovery_v2", FORMALIZATION: "open_lane_formalization_v2"}
 GENERAL_COMPILED = "open_lane_v7"  # the first part of the prompt of a session after the proof rounds, in such a run
+# A run on a network that reads real numbers (open_lane.inputs real; it is always compiled): the compiled templates
+# with the passages about inputs, brute force and the specification rewritten (core.open_lane.real_inputs).
+TEMPLATES_REAL = {DISCOVERY: "open_lane_discovery_real_v2", FORMALIZATION: "open_lane_formalization_real_v2"}
+GENERAL_REAL = "open_lane_real_v2"
 STATE_FILE = "workflow.json"
 PROBES_FILE = "probes.json"
 TRANSITION_FILE = "transition.json"
@@ -75,10 +85,23 @@ def is_phased(cfg: dict) -> bool:
     return mode(cfg) == PYTHON_THEN_LEAN
 
 
+def is_free(cfg: dict) -> bool:
+    """A run whose agent chooses the order of Python and Lean itself, on a fixed number of rounds."""
+    return mode(cfg) == FREE
+
+
+def is_scheduled(cfg: dict) -> bool:
+    """A run with a fixed number of proof rounds and a research folder: patience ends none of them."""
+    return mode(cfg) in (PYTHON_THEN_LEAN, FREE)
+
+
 def phase(cfg: dict, k: int) -> str | None:
-    """The phase of proof round k (1 to rounds_max) in a python_then_lean run; None otherwise."""
-    if not is_phased(cfg) or not 1 <= k <= int(cfg["rounds_max"]):
+    """The phase of proof round k (1 to rounds_max) in a python_then_lean run, "free" in a free run; None
+    otherwise."""
+    if not is_scheduled(cfg) or not 1 <= k <= int(cfg["rounds_max"]):
         return None  # round 0, and the sessions after the proof rounds, have no phase
+    if is_free(cfg):
+        return FREE
     return DISCOVERY if k <= int(cfg["open_lane"]["discovery_rounds"]) else FORMALIZATION
 
 
@@ -92,13 +115,22 @@ def is_compiled(cfg: dict) -> bool:
     return instance(cfg) == COMPILED
 
 
+def is_real(cfg: dict) -> bool:
+    """Whether the run is about a network on real inputs (open_lane.inputs, the model folder's)."""
+    return (cfg.get("open_lane") or {}).get("inputs") == "real"
+
+
 def templates(cfg: dict) -> dict:
     """The phases' prompt templates of a python_then_lean run."""
+    if is_real(cfg):
+        return TEMPLATES_REAL
     return TEMPLATES_COMPILED if is_compiled(cfg) else TEMPLATES
 
 
 def general_template(cfg: dict) -> str:
     """The template whose first part a session outside the phases gets (a session after the proof rounds)."""
+    if is_real(cfg):
+        return GENERAL_REAL
     return GENERAL_COMPILED if is_compiled(cfg) else cfg["prompt_template"]
 
 
@@ -109,6 +141,9 @@ def schedule(cfg: dict) -> dict:
     ol = cfg["open_lane"]
     n, total = int(ol.get("discovery_rounds", 0)), int(cfg["rounds_max"])
     out = {"mode": mode(cfg), "rounds_max": total}
+    if out["mode"] == FREE:
+        out.update(template=TEMPLATE_FREE,
+                   research={"mb": float(ol["research_workspace_mb"]), "files": int(ol["research_workspace_files"])})
     if out["mode"] == PYTHON_THEN_LEAN:
         out.update(discovery_rounds=[1, n], formalization_rounds=[n + 1, total], templates=dict(templates(cfg)),
                    probe={"compile_calls": int(ol["probe_compile_calls"]), "auxiliary_submissions": int(ol["probe_auxiliary_submissions"]),
@@ -120,8 +155,11 @@ def schedule(cfg: dict) -> dict:
 
 
 def template(cfg: dict, k: int) -> str:
-    """The prompt template of round k: the phase's in a python_then_lean run, prompt_template otherwise."""
+    """The prompt template of round k: the phase's in a python_then_lean run, the free template in a free run,
+    prompt_template otherwise."""
     p = phase(cfg, k)
+    if p == FREE:
+        return TEMPLATE_FREE
     return templates(cfg)[p] if p else cfg["prompt_template"]
 
 
@@ -145,8 +183,8 @@ def check_resume(run_dir: Path, cfg: dict) -> None:
     interleaved; a python_then_lean run without its record, or with another, does not go on."""
     have = recorded(run_dir)
     if have is None:
-        if is_phased(cfg):
-            raise WorkflowError("this python_then_lean run has no record of its schedule (workflow/workflow.json); "
+        if is_scheduled(cfg):
+            raise WorkflowError(f"this {mode(cfg)} run has no record of its schedule (workflow/workflow.json); "
                                 "it cannot be resumed as one: start a new run")
         return
     if have["schedule"] != schedule(cfg):
@@ -268,6 +306,7 @@ def phase_usage(run) -> dict:
         p = phase(cfg, k)
         if p is None or ((run.read(k, "meta.json") or {}).get("prompt") or {}).get("phase") not in (None, p):
             continue  # a session after the proof rounds has a round of its own and no phase
+        out.setdefault(p, {"rounds": [], "seconds": 0.0, "tools": {}})  # a free run's one kind of round
         out[p]["rounds"].append(k)
         j = 0
         while (run.round_path(k) / f"attempt_{j}").is_dir():
@@ -283,6 +322,12 @@ def lines(run, records: list[dict] | None = None, markdown: bool = False) -> lis
     """The workflow's part of `status` and of the report: the mode, the phases, the research candidates and their
     provisional estimates, the discovery phase's Lean checks, and the accepted proofs beside the estimates."""
     cfg = run.config()
+    if is_free(cfg):  # one kind of round: the rounds done, their time and their tool calls
+        u = phase_usage(run).get(FREE, {"rounds": [], "seconds": 0.0, "tools": {}})
+        tools = ", ".join(f"{t} {n}" for t, n in sorted(u["tools"].items())) or "no tool calls"
+        head = ["", "## Workflow (free)", ""] if markdown else ["Workflow (free):"]
+        return head + [f"{'' if markdown else '  '}- rounds 1 to {cfg['rounds_max']} configured, {len(u['rounds'])} done "
+                       f"({', '.join(map(str, u['rounds'])) or 'none'}); {u['seconds']:,.0f} s of sessions; {tools}"]
     if not is_phased(cfg):
         return []
     sched = recorded(run.path)

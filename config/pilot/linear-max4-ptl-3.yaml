@@ -1,0 +1,39 @@
+# Run linear-max4-ptl-3: the linear max-of-4 network (max4-v64-s0) again, set up as linear-max4-ptl-1 (23 November
+# 2026), with what every run is given since 3 December 2026 (docs/decisions/ranges-for-every-run.md):
+#
+#   - arithmetic on ranges, pasted into every prompt: the counted computations a checker may call
+#     (CompactCheck/RangeOps.lean) and the rules with their proofs (CompactCheck/Ranges.lean). They are rules of
+#     arithmetic, the same for any numbers; no rule that applies them to the network is shown;
+#   - a prompt that does not say which output is correct (the task is the protected module's label function).
+#
+# linear-max4-ptl-1 had neither. The id linear-max4-ptl-2 is taken: it was given out on 3 December 2026 for a
+# repeat of that run on its own footing. From an empty workspace: no earlier proof is given.
+#
+# The Lean service at the commit lean-checker.lock names (policy v21), built (in the Lean project):
+#
+#     lake exe cache get
+#     lake build CompactCheck.Ranges CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest \
+#       CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound \
+#       MechLib compactcheck acceptcheck
+#
+# Before starting it, the dry start (no agent and no API call: READY or NOT READY), then the run:
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/linear-max4-dry.yaml --sandbox seatbelt --check
+#     caffeinate -i python3 -m core.loop run --config config/pilot/linear-max4-ptl-3.yaml --sandbox seatbelt --auth api_key
+#
+# The agent can search and read all of Mathlib's source with search_library and read_file (open_lane.libraries,
+# since 4 December 2026; docs/decisions/libraries.md). Its proofs could always import Mathlib; before, it had
+# only its memory of Mathlib's names. The run's start says how many of Mathlib's files are compiled here, before
+# any session.
+#
+# It can also search, read and import MechLib, the Lean project's library of general theorems that Mathlib lacks
+# (weighted averages, softmax, ReLU, linear functions over a box, margins, sizes of matrix products and more;
+# the Lean project's docs/MECHLIB.md). It names no network and is the same for every run. Build it with the rest:
+# `lake build MechLib` in the Lean project.
+#
+# Budget, when billed to an API key (--auth api_key): at most $30 a session and $180 for the run, as
+# linear-max4-ptl-1 (which cost $37.42).
+extends: linear-max4-ptl-1.yaml
+run_id: linear-max4-ptl-3
+open_lane:
+  libraries: [mathlib, mechlib]

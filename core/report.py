@@ -46,7 +46,9 @@ def _metric_rows(s: dict) -> list[tuple[str, str, str]]:
         ("Q_grid (mean accuracy over the fixed budgets)", f"{s['Q_grid_median']:.4f}", f"{s['Q_grid_worst']:.4f}"),
         ("Q_exact (log-area of the frontier over [max(E, B/1000), B]; mean, worst)", f"{s['Q_exact_mean']:.4f}", f"{s['Q_exact_worst']:.4f}"),
         ("Q_above (the frontier's log-area above the brute-force line, over the room above it; mean, worst)", f"{s['Q_above_mean']:.4f}", f"{s['Q_above_worst']:.4f}"),
-        ("cost of finishing (B / total)", f"{s['cost_of_finishing_median']:.2f}", f"{s['cost_of_finishing_worst']:.2f}"),
+        ("cost of finishing (B / total)" + (f", with gamma {nets[0]['finishing_gamma']:g} on what a proof leaves uncertified"
+                                           if nets and nets[0].get("finishing_gamma", 1.0) != 1.0 else ""),
+         f"{s['cost_of_finishing_median']:.2f}", f"{s['cost_of_finishing_worst']:.2f}"),
         ("cost of finishing, geometric mean (a network without a proof counts 1)", f"{s['cost_of_finishing_geomean']:.2f}", ""),
     ]
     full = [m["B"] / m["shortest_full"] if m["shortest_full"] else None for m in nets]
@@ -233,6 +235,8 @@ def build_report(run_path: str | Path, reference_path: str | Path | None = None)
     keys = sorted({(p["round"], p["attempt"]) for pts in frontier(records).values() for p in pts})
     fr = frontier(records)
     if open_lane:
+        from .open_lane import libraries
+
         lines += ["## Proofs that hold the frontier", ""]
         for key in keys:
             on = [(nid, p) for nid, pts in fr.items() for p in pts if (p["round"], p["attempt"]) == key]
@@ -242,7 +246,9 @@ def build_report(run_path: str | Path, reference_path: str | Path | None = None)
                 lines.append(f"- round {key[0]}: `{rec.get('theorem')}` on {nid}: certified {p['certified']}/{p['n_inputs']}, length {p['length']:,}"
                              + (f", description size {rec['description_size']:,}" if rec.get("description_size") else "")
                              + (", run by the service with compiled code" if rec.get("run") == "compiled" else
-                                ", run checked by the kernel" if rec.get("run") == "kernel" else ""))
+                                ", run checked by the kernel" if rec.get("run") == "kernel" else "")
+                             + (f". Library theorems it uses: {libraries.uses_line(rec['library_uses'], libraries.of_run(cfg))}"
+                                if rec.get("library_uses") else ""))
             notes = (run.read(key[0], f"attempt_{key[1]}/parsed.json") or {}).get("claim", "").strip()
             if notes:
                 lines += ["", f"> {notes}"]

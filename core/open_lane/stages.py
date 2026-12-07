@@ -41,7 +41,7 @@ from pathlib import Path
 
 from ..agent.build_prompt import CHARS_PER_TOKEN, Prompt, PromptError, TEMPLATES, fill, forbidden, load_template
 from ..archive import RunDir
-from ..scoring import fallback_cost_per_input
+from ..scoring import charge_per_input
 from .lock import LockError, LockUnread, read_lock
 from .prompt import static_values
 from .records import proof_records
@@ -117,7 +117,7 @@ def submission_dir(run: RunDir, record: dict) -> Path:
 def finishing_total(record: dict, entry: dict, records: list[dict]) -> float:
     """What finishing the network from this proof costs: its length plus brute force on every correct input
     it leaves out."""
-    unit, _ = fallback_cost_per_input(entry, records)
+    unit, _ = charge_per_input(entry, records)
     return record["length"] + max(0, (entry.get("real_correct") or 0) - record["certified"]) * unit
 
 
@@ -431,7 +431,11 @@ def report_lines(run: RunDir) -> list[str]:
     if locked is None:
         why = "; ".join(f"`{p['record_id']}`: {p['reason']}" for p in state["passed_over"]) or "the run has no scored proof"
         return lines + [f"No proof could be locked ({why}), so nothing followed.", ""]
-    lines += [f"Locked: `{locked['record_id']}` on {locked['network']}, {locked['certified']:,} of {locked['real_correct']:,} correct inputs "
+    # what a proof counts: inputs, or cells on real inputs, where the number of right ones is an estimate
+    config = getattr(run, "config", None)  # a run folder says which; anything else is read as a run on tokens
+    real = config is not None and (config().get("open_lane") or {}).get("inputs") == "real"
+    right = "right cells (estimated)" if real else "correct inputs"
+    lines += [f"Locked: `{locked['record_id']}` on {locked['network']}, {locked['certified']:,} of {locked['real_correct']:,} {right} "
               f"certified at length {locked['length']:,} (B {locked['B']:,}; cost of finishing {locked['ratio']:.3f}). "
               f"Checker modules: {', '.join(locked['modules'])}.", ""]
     for p in state["passed_over"]:

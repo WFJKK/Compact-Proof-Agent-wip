@@ -1,0 +1,65 @@
+{
+  "model": "rnn2nd_real3",
+  "networks": [
+    {
+      "B": 165356242974,
+      "E": 2078,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn2nd_real3-k1024-s0",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.984562873840332,
+      "real_correct": 1057166336,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 1048576,
+        "right": 1032389,
+        "seed": 20261202,
+        "standard_error": 0.00012039404266516105
+      },
+      "seed": 0,
+      "setting": "k1024",
+      "sha256": "1336bba280308a3bd074c3db20744762bd60b4af587553e725e4e3f8a6b308c9",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s0.npz",
+        "inputs": "real",
+        "sha256": "eb4a7bd3f58321f62d926d44e9e86b020afc5d1399b0f621d32ab2eae92f60a4"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "c8ca60099e59058df7e68a42e7f0d3f48cda6e690975cf1393eb4b0e2a5ce14b",
+      "weights": "rnn2nd_real3-k1024-s0.npz"
+    },
+    {
+      "B": 165356242974,
+      "E": 2078,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn2nd_real3-k1024-s1",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.8929462432861328,
+      "real_correct": 958793728,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 1048576,
+        "right": 936322,
+        "seed": 20261202,
+        "standard_error": 0.0003019351374705125
+      },
+      "seed": 1,
+      "setting": "k1024",
+      "sha256": "23442e6a66e7d858c7f7108acfef57acb8f6102b19190fc1d042a34ee3ca8955",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s1.npz",
+        "inputs": "real",
+        "sha256": "6a1ce6b15464c4fdb9dfcf9760359f0cd9c8639d61d6e909dc16d8aee23e7c0c"
+      },
+      "split": "held_out",
+      "train_seconds": null,
+      "training_key": "7fd36bd3987febe09ebcd59c8dd939cb82715e51fb8faedbbb91ac8515febad9",
+      "weights": "rnn2nd_real3-k1024-s1.npz"
+    }
+  ]
+}

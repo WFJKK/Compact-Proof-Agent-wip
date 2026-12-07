@@ -1,0 +1,243 @@
+{
+ "schema": "open-lane-receipt-v1",
+ "candidate_id": "attempt_0-s000",
+ "status": "accepted",
+ "reason": null,
+ "claim_kind": "performance",
+ "certified_count": 1010835746,
+ "domain_size": 1073741824,
+ "claimed_count": null,
+ "network": "rnn-2nd-argmax3-real-k1024-s0",
+ "theorem": "Candidate.Sound.D_sound",
+ "statement": null,
+ "axioms": [
+  "propext",
+  "Classical.choice",
+  "Quot.sound"
+ ],
+ "isolation": "seatbelt",
+ "steps": [
+  {
+   "step": "protected",
+   "module": "Protected.N_rnn_2nd_argmax3_real_k1024_s0_c0_p9d5c9dd999f17568",
+   "network_module": "Protected.N_rnn_2nd_argmax3_real_k1024_s0",
+   "cached": false,
+   "table": true
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.BoxChk",
+   "rc": 0,
+   "seconds": 1.8,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Sem",
+   "rc": 0,
+   "seconds": 1.8,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Affine",
+   "rc": 0,
+   "seconds": 2.2,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Run",
+   "rc": 0,
+   "seconds": 2.2,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Transfer",
+   "rc": 0,
+   "seconds": 1.9,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Closed",
+   "rc": 0,
+   "seconds": 1.9,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Glue",
+   "rc": 0,
+   "seconds": 1.9,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Cells",
+   "rc": 0,
+   "seconds": 2.4,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Count",
+   "rc": 0,
+   "seconds": 2.3,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "compile",
+   "module": "Candidate.Sound",
+   "rc": 0,
+   "seconds": 1.8,
+   "timed_out": false,
+   "kernel": false
+  },
+  {
+   "step": "closure",
+   "rc": 0,
+   "seconds": 1.2,
+   "timed_out": false
+  },
+  {
+   "step": "kernel",
+   "rc": 0,
+   "seconds": 3.1,
+   "timed_out": false,
+   "scores": true
+  },
+  {
+   "step": "run",
+   "rc": 0,
+   "seconds": 1451.5,
+   "timed_out": false,
+   "status": "ok",
+   "workers": 9,
+   "code": "interpreted",
+   "native": "native library of 11 modules; run again interpreted, because: native: the library cannot be loaded: error loading library, dlopen(/Users/kames/auto-research-compact-proof-runs/rnn-2nd-argmax3-real-ptl-1/open_lane_work/submissions/attempt_0-s000-1796309088/out/native/libchecker-e5d3937ac3d65aef911c.dylib, 0x0009): Library not loaded: @rpath/libLake_shared.dylib"
+  }
+ ],
+ "digests": {
+  "commit": "97545f507ff3c7fecc35f8432870af60fa538a83",
+  "toolchain": "lean:d1d9c26a539f54fe",
+  "lean_project": "3c181f512e14fb1a",
+  "policy": "7756ddad396af5b3",
+  "acceptcheck": "dfe4837ce9dd3cfe",
+  "modules": {
+   "Candidate.Sound": "0b01d80bcd405f5b8dc08e028b92173aaca4fd06e205d25f3bceca28ea1a45a2",
+   "Candidate.Count": "3c399f81361c9cc08911dc66ca48873c0688bf062b6beea83573348ea3696b82",
+   "Candidate.Cells": "7275617907e01f4ce55a1e7bd35b001bf6eefd4f82bd19c03a9b7f09ed535db4",
+   "Candidate.Run": "7e40672ee90b827416011b75ec8de10df6daade7bcf9c7763a17161091abf50c",
+   "Candidate.Glue": "08a82395f02007ab5a8446e63c53f181d3e953ded917f45923bc622729120484",
+   "Candidate.Closed": "7af7a6daacc8e668bc85804486010d8d25787137cc7b061a58b5bfc82170535b",
+   "Candidate.Sem": "45b73f315b56aa1cdb36d186f3211afbef360ead297f71eb9dfd2a74c2567341",
+   "Candidate.Transfer": "fab623350ca30706829e25cf1ac107364f9baf4441237c2c2eced18e0f72d44b",
+   "Candidate.Affine": "9a29d1698008ab8c4fc494fcff3281c6d02c0be9bed53c732e3421844a80388e",
+   "Candidate.BoxChk": "5d580b58644667015a2d26c76b114a6c81ccbf5162a69ff9199076143fcf2748"
+  },
+  "network_file": "f0fb8a3c66c0ee77b89ddc74af71f39676b46a6caa64157c7fd4bd4b7de1c78c"
+ },
+ "score_eligible": true,
+ "execution_assurance": "compiled_instance",
+ "run": "compiled",
+ "cost_model": "cost-v3",
+ "policy_version": "open-lane-policy-v20",
+ "knowledge": "minimal",
+ "scoring": {
+  "status": "scored",
+  "reason": null,
+  "cost_model": "cost-v3",
+  "run": "compiled",
+  "assurance": "compiled_instance",
+  "bill": 1240624416,
+  "extract": 2078,
+  "read": 0,
+  "length": 1240626494,
+  "plan_entries": 55,
+  "plan_bits": 285,
+  "plan_bits_budget": 12424,
+  "measured_bill": 1240624416,
+  "measured_length": 1240626494,
+  "description_size": 13121,
+  "weight_bits": 49697,
+  "size_budget": 16504,
+  "general_kernel_ms": 684,
+  "general_kernel_budget_ms": 120000,
+  "rest_kernel_ms": 63,
+  "last_bits": {
+   "levels": [
+    20,
+    16
+   ],
+   "recorded": [
+    12,
+    8
+   ],
+   "copies": 2,
+   "keep": "9/10",
+   "runs": [
+    {
+     "level": 20,
+     "count": 1010837554
+    },
+    {
+     "level": 20,
+     "count": 1010836386
+    },
+    {
+     "level": 16,
+     "count": 1010812598
+    },
+    {
+     "level": 16,
+     "count": 1010834746
+    },
+    {
+     "level": 12,
+     "count": 1008792268
+    },
+    {
+     "level": 12,
+     "count": 1010806572
+    },
+    {
+     "level": 8,
+     "count": 956630016
+    },
+    {
+     "level": 8,
+     "count": 977704032
+    }
+   ],
+   "least_share": 1.0,
+   "holds_to": 8,
+   "passed": true
+  },
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "closure_visited": 184,
+  "general_constants": 411,
+  "checker_constants": 81
+ },
+ "seconds": 1482.2,
+ "time": "2026-12-03T14:44:48+0000",
+ "inputs": "real",
+ "bins": 1024,
+ "replayed_constants": 866,
+ "receipt_path": "/Users/kames/auto-research-compact-proof-runs/rnn-2nd-argmax3-real-ptl-1/open_lane_work/receipts/attempt_0-s000-1796309088.json",
+ "submission": 0
+}

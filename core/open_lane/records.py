@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 
 from ..archive import record_id
-from . import offered
+from . import libraries, offered
 from .session import Session, shorten_paths, under_lock
 
 
@@ -168,6 +168,11 @@ def open_lane_records(ctx, k: int, j: int, source: str) -> list[dict]:
                                    f"the run offers of the Lean project's library is not known ({exc}); the run halts and can "
                                    "be resumed")
             rec["offered"] = offered.summary(verdict)
+        # which theorems of the libraries the run offers (MechLib) the accepted submission uses: a record for the
+        # reader, kept beside the receipt; no score and no status depends on it
+        used = libraries.uses(session.libraries(), session.lean_project, lock_file.parent)
+        if used is not None:
+            rec["library_uses"] = libraries.uses_summary(used)
         unclean = verdict is not None and not verdict["clean"]
         if unverified:
             rec["context"] = {"verified": False, "problems": context["problems"]}

@@ -1,0 +1,155 @@
+{
+  "model": "rnn-2nd-argmax3-real",
+  "networks": [
+    {
+      "B": 165356242974,
+      "E": 2078,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-real-k1024-s0",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.9845119118690491,
+      "real_correct": 1057111616,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 16517369,
+        "seed": 20261202,
+        "standard_error": 3.014737098015262e-05
+      },
+      "seed": 0,
+      "setting": "k1024",
+      "sha256": "1336bba280308a3bd074c3db20744762bd60b4af587553e725e4e3f8a6b308c9",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s0.npz",
+        "inputs": "real",
+        "sha256": "eb4a7bd3f58321f62d926d44e9e86b020afc5d1399b0f621d32ab2eae92f60a4"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "c8ca60099e59058df7e68a42e7f0d3f48cda6e690975cf1393eb4b0e2a5ce14b",
+      "weights": "rnn-2nd-argmax3-real-k1024-s0.npz"
+    },
+    {
+      "B": 165356242974,
+      "E": 2078,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-real-k1024-s1",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.8928579688072205,
+      "real_correct": 958698944,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 14979671,
+        "seed": 20261202,
+        "standard_error": 7.551116649548088e-05
+      },
+      "seed": 1,
+      "setting": "k1024",
+      "sha256": "23442e6a66e7d858c7f7108acfef57acb8f6102b19190fc1d042a34ee3ca8955",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s1.npz",
+        "inputs": "real",
+        "sha256": "6a1ce6b15464c4fdb9dfcf9760359f0cd9c8639d61d6e909dc16d8aee23e7c0c"
+      },
+      "split": "held_out",
+      "train_seconds": null,
+      "training_key": "7fd36bd3987febe09ebcd59c8dd939cb82715e51fb8faedbbb91ac8515febad9",
+      "weights": "rnn-2nd-argmax3-real-k1024-s1.npz"
+    },
+    {
+      "B": 165356242974,
+      "E": 2078,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-real-k1024-s2",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.751209020614624,
+      "real_correct": 806604544,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 12603196,
+        "seed": 20261202,
+        "standard_error": 0.00010554502426598555
+      },
+      "seed": 2,
+      "setting": "k1024",
+      "sha256": "5f3ac9a075d73260009c41e99682bb42a72c604a24926ab755504f2990f01e27",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s2.npz",
+        "inputs": "real",
+        "sha256": "3d2abdd4950400d6425ce77fd6cf272e3bd3782ff5ad3e44eb5f06c28d9092c9"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "58700a216835fc15c2d9ff6855f73c57bc1751cfc1a87d790c2ffd3b2a53f47c",
+      "weights": "rnn-2nd-argmax3-real-k1024-s2.npz"
+    },
+    {
+      "B": 165356242974,
+      "E": 2078,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-real-k1024-s3",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.836658239364624,
+      "real_correct": 898354944,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 14036796,
+        "seed": 20261202,
+        "standard_error": 9.02532218862289e-05
+      },
+      "seed": 3,
+      "setting": "k1024",
+      "sha256": "c532777b31090cf344abe6073fa96f7034754c741b1e14da0e2a4343cad06ba6",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s3.npz",
+        "inputs": "real",
+        "sha256": "66ef3181172f122d46fbb72490d1a0a969eac6111288d8c14c47d86ccaaf65e1"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "a94e641ed1460dd2596038495b43008d73febf3766e31d745b07d5fd8cf836f7",
+      "weights": "rnn-2nd-argmax3-real-k1024-s3.npz"
+    },
+    {
+      "B": 165356242974,
+      "E": 2078,
+      "correct": null,
+      "cost_model": "cost-v4",
+      "final_loss": null,
+      "id": "rnn-2nd-argmax3-real-k1024-s4",
+      "n_inputs": 1073741824,
+      "real_accuracy": 0.945055365562439,
+      "real_correct": 1014745472,
+      "real_sample": {
+        "distribution": "normal",
+        "inputs": 16777216,
+        "right": 15855398,
+        "seed": 20261202,
+        "standard_error": 5.5632851713040466e-05
+      },
+      "seed": 4,
+      "setting": "k1024",
+      "sha256": "f68ad9b189fc279ce4d21d201be36065c67a8bcfdb1a340891686090380ac3a6",
+      "source": {
+        "file": "algzoo/2nd_argmax_4_3_s4.npz",
+        "inputs": "real",
+        "sha256": "08f97b75b9284de7fbf4cc995f8a086322e3d9d8872c0e8523fe7336c9fd31c7"
+      },
+      "split": "dev",
+      "train_seconds": null,
+      "training_key": "c30403e0e4d02004c01eb7faa31ad62de15f3321e0f84e9f08c1b1c788aa5c71",
+      "weights": "rnn-2nd-argmax3-real-k1024-s4.npz"
+    }
+  ]
+}

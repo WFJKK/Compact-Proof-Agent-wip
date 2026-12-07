@@ -40,6 +40,7 @@ from pathlib import Path
 from ..agent.backends import BackendError, Response
 from ..agent.backends.api import StopRun
 from ..agent.backends.claude_code import (API_KEY_SOURCE, KEY_VARIABLES, ClaudeCodeBackend, _join, _parse_output, cli_init,
+                                          session_transcript, transcript_markdown,
                                           isolation_problems, model_events, models_used, refused, swapped)
 from ..util import REPO_ROOT
 from . import api_budget
@@ -63,6 +64,17 @@ RESEARCH_SYSTEM_PROMPT = (
 )
 
 
+# A proof round of a free run (core/open_lane/workflow.py, mode free): the same seven tools, and this system
+# message, word for word as the run's owner wrote it (4 December 2026).
+FREE_SYSTEM_PROMPT = (
+    "You are a mathematical mechanistic interpretability agent. You prove theorems about how neural networks "
+    "compute. In this run, use what you learn about the model\u2019s internal computation to build a compact proof "
+    "of a lower bound on its accuracy. Use Python to develop and test hypotheses, and Lean to build checkers and "
+    "prove them sound. You are free to choose the order. Submit a working checker when you expect it to improve "
+    "the score. Only a scored receipt can establish a new best result."
+)
+
+
 def mcp_tools(names) -> tuple[str, ...]:
     return tuple(f"mcp__{SERVER}__{t}" for t in names)
 
@@ -70,6 +82,8 @@ def mcp_tools(names) -> tuple[str, ...]:
 def inventory(session) -> tuple[tuple[str, ...], str]:
     """The tools a session's CLI must load, and its system prompt: the research inventory in a python_then_lean
     proof round, the five otherwise (the sessions after the proof rounds included)."""
+    if session is not None and session.phase() == "free":
+        return mcp_tools(session.tool_names()), FREE_SYSTEM_PROMPT
     if session is not None and session.phase():
         return mcp_tools(session.tool_names()), RESEARCH_SYSTEM_PROMPT
     return MCP_TOOLS, SYSTEM_PROMPT
@@ -249,6 +263,7 @@ class ClaudeCodeToolBackend(_Bound, ClaudeCodeBackend):
         timeout = float(self.cfg["open_lane"]["worker_seconds"])
         reserve = float(self.cfg["open_lane"].get("notes_reserve_seconds", 0))  # a run from before the reserve has none
         events, declined, init = [], None, None
+        stream = ""  # what the CLI printed in the latest try, for the transcript a person reads afterwards
         for attempt in range(tries):
             this_try, n = list(cmd), None
             if self.auth == "api_key":
@@ -290,6 +305,7 @@ class ClaudeCodeToolBackend(_Bound, ClaudeCodeBackend):
                     if n is not None:
                         api_budget.end(self.run_path, k, n, 0.0, "not started")
                     raise StopRun(f"could not run the Claude Code CLI: {exc}") from exc
+            stream = self.scrub(raw).strip() or stream
             if r is not None:
                 out = self.scrub(raw).strip()
                 data, messages = _parse_output(out)
@@ -346,6 +362,12 @@ class ClaudeCodeToolBackend(_Bound, ClaudeCodeBackend):
         tmp = Path(where) / "response_raw.json.tmp"
         tmp.write_text(self.scrub(json.dumps({**data, "assistant_messages": messages, "cli_init": init})))
         tmp.replace(Path(where) / "response_raw.json")
+        transcript = session_transcript(stream)  # the reasoning included, where the CLI's stream carries it
+        reasoning = [i for i in transcript if i["kind"] == "reasoning"]
+        if transcript:
+            tmp = Path(where) / "transcript.md.tmp"
+            tmp.write_text(self.scrub(transcript_markdown(transcript, f"Round {k}: the session, in order")))
+            tmp.replace(Path(where) / "transcript.md")
         usage = data.get("usage") or {}
         last_stop = messages[-1].get("stop_reason") if messages else None
         session.reload()  # the tools ran in the MCP server's process; the counters are in the saved session
@@ -370,6 +392,8 @@ class ClaudeCodeToolBackend(_Bound, ClaudeCodeBackend):
             "api_equivalent_usd": data.get("total_cost_usd"),
             "num_turns": data.get("num_turns"),
             "assistant_messages": len(messages),
+            "reasoning": {"blocks": len(reasoning), "hidden": sum(1 for i in reasoning if i.get("hidden")),
+                          "chars": sum(len(i.get("text") or "") for i in reasoning)},  # kept in transcript.md
             "tools_used": session.state["used"],
             "submissions": len(session.receipts()),
             "request": {"command": cmd[:1] + cmd[1:10]},

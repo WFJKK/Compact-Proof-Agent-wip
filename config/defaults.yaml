@@ -111,6 +111,13 @@ rule_set: [single, interval, skip, contract, symmetry, approximate]
 # so where a recipe places its proofs earns nothing; Q_above counts only what
 # beats brute force of the same length; the report shows all of them.
 metric: Q
+# gamma, the weight of what a proof leaves uncertified in the cost of finishing:
+#     F = length + finishing_gamma * c * (correct inputs the proof does not certify)
+# 1 is the score as it always was: an input left out costs what brute force on it costs. Below 1 a short
+# proof that certifies less gains on a long one that certifies more; a proof that certifies almost nothing
+# then scores about 1 / gamma, so compare runs of one gamma only. Other than 1 it needs a free run, whose
+# prompt states it (open_lane.workflow_mode: free; docs/decisions/finishing-gamma.md).
+finishing_gamma: 1.0
 lean_spot_check: false
 
 # The open lane (docs/OPEN_LANE.md): instead of one recipe per round, the agent
@@ -214,6 +221,15 @@ open_lane:
   # whose prompt or files would show something that surface forbids (an earlier proof as second_example, say)
   # does not start.
   knowledge: minimal
+  # What the network reads: tokens, or real numbers (a proof then counts cells and bounds a probability: the Lean
+  # service's docs/REAL_INPUTS.md). The model folder's config.yaml says which (open_lane.inputs), not a run.
+  inputs: tokens
+  # Whole libraries of general mathematics that the agent may search and read with search_library and read_file,
+  # besides the files of the Lean project the run shows (docs/OPEN_LANE.md, "Libraries"; core/open_lane/libraries.py).
+  # Each is a description file, core/open_lane/library/<name>/LIBRARY.yaml; `mathlib` is Mathlib as the Lean project
+  # has it. They are the same for every network. None by default, as in every run before 4 December 2026:
+  #   libraries: [mathlib]
+  libraries: []
   # How the proof rounds are organised (docs/OPEN_LANE.md, "Choosing a workflow"; core/open_lane/workflow.py),
   # chosen before a run starts and kept for its whole life:
   #   interleaved       the agent explores in Python and develops and submits Lean proofs in every round

@@ -1,0 +1,10 @@
+# rnn-2nd-argmax10-real-ptl-1 in the free workflow (docs/decisions/free-workflow.md): the recurrent network on ten real numbers, with one kind of
+# round. The agent chooses the order of Python and Lean itself, has the seven tools in every round and is
+# given labels as data (the prompt's examples, run_python's label_inputs). Everything else is rnn-2nd-argmax10-real-ptl-1's:
+# the network, the rounds, the budgets, the libraries, the Lean project's sources.
+#
+#     python -m core.loop run --config config/pilot/rnn-2nd-argmax10-real-free-1.yaml
+extends: rnn-2nd-argmax10-real-ptl-1.yaml
+run_id: rnn-2nd-argmax10-real-free-1
+open_lane:
+  workflow_mode: free

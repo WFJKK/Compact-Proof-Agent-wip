@@ -28,7 +28,7 @@ from .rounds import Context, RoundError, now, run_attempt
 from .run_config import resolve
 from .runner import Limits
 from .sandbox import SandboxError
-from .scoring import frontier, summarize
+from .scoring import frontier, sampled_note, summarize
 from .util import read_json, write_json
 from .versions import changed
 from .zoo import networks
@@ -50,6 +50,8 @@ def held_out_entries(folder, dev: list[dict]) -> list[dict]:
     settings = list(dict.fromkeys(e["setting"] for e in dev))
     order = {s: i for i, s in enumerate(settings)}
     held = [e for e in networks(folder, "held_out") if e["setting"] in order]
+    if dev and dev[0].get("finishing_gamma") is not None:  # scored with the run's gamma, as its development networks
+        held = [{**e, "finishing_gamma": dev[0]["finishing_gamma"]} for e in held]
     held.sort(key=lambda e: (order[e["setting"]], e["seed"]))
     if not held:
         raise LoopError(f"{folder.name} has no held-out networks in the run's size settings")
@@ -153,7 +155,7 @@ def render(summary: dict) -> str:
             lines.append(f"| {m} | {_fmt(s['development'][m])} | {_fmt(s['held_out'][m])} |")
         lines += ["", "| Held-out network | Q | Best certified accuracy | Real accuracy |", "| --- | --- | --- | --- |"]
         for nid, m in s["held_out_networks"].items():
-            lines.append(f"| {nid} | {m['Q']:.4f} | {m['best_accuracy']:.5f} | {m['real_accuracy']:.5f} |")
+            lines.append(f"| {nid} | {m['Q']:.4f} | {m['best_accuracy']:.5f} | {m['real_accuracy']:.5f}{sampled_note(m.get('real_sample'))} |")
         lines.append("")
     return "\n".join(lines)
 

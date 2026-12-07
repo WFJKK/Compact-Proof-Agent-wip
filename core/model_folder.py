@@ -66,7 +66,11 @@ TRAINING_KEYS = ("optimizer", "lr", "batch_size", "steps")
 # prompt (what is known about running this architecture in Lean's kernel).
 # `compiled`: {example, notes} for a run whose instance the Lean service runs compiled (open_lane.instance): a
 # worked example with no instance theorem, and notes that say nothing about the kernel's run.
-OPEN_LANE_FACTS = {"example": str, "extra_sources": list, "notes": str, "compiled": dict, "task_text": str}
+# `inputs`: "real" for a network on real inputs (task.py's ENCODING "real", core/inputs.py), whose proofs count
+# cells and claim a bound on a probability (the Lean service's docs/REAL_INPUTS.md); "tokens" otherwise (the
+# default). A run takes it from the folder, and its prompt, templates and surface follow it.
+OPEN_LANE_FACTS = {"example": str, "extra_sources": list, "notes": str, "compiled": dict, "task_text": str, "inputs": str}
+INPUT_KINDS = ("tokens", "real")
 
 
 class ModelFolderError(ValueError):
@@ -213,6 +217,8 @@ def load_model_folder(path: str | Path) -> ModelFolder:
     other = block.get("compiled", {})
     if not set(other) <= {"example", "notes"} or not all(isinstance(v, str) for v in other.values()):
         raise ModelFolderError(f"{path.name}: config.yaml open_lane.compiled may hold example and notes, each a text")
+    if block.get("inputs", "tokens") not in INPUT_KINDS:
+        raise ModelFolderError(f"{path.name}: config.yaml open_lane.inputs must be one of {', '.join(INPUT_KINDS)}")
 
     model_mod = _import_file(path / "model.py", "model")
     import torch
@@ -238,6 +244,8 @@ def load_model_folder(path: str | Path) -> ModelFolder:
         raise ModelFolderError(
             f"{path.name}: unsupported ENCODING {task_mod.ENCODING!r}; supported: {inputs.SUPPORTED_ENCODINGS}"
         )
+    if (block.get("inputs", "tokens") == "real") != (task_mod.ENCODING == "real"):
+        raise ModelFolderError(f"{path.name}: config.yaml open_lane.inputs must be real exactly when task.py's ENCODING is real")
 
     rules_mod = _import_file(path / "rules.py", "rules") if (path / "rules.py").is_file() else None
 

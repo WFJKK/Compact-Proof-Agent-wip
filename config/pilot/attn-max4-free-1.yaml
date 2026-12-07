@@ -1,0 +1,10 @@
+# attn-max4-ptl-2 in the free workflow (docs/decisions/free-workflow.md): the one-head attention network on four tokens, with one kind of
+# round. The agent chooses the order of Python and Lean itself, has the seven tools in every round and is
+# given labels as data (the prompt's examples, run_python's label_inputs). Everything else is attn-max4-ptl-2's:
+# the network, the rounds, the budgets, the libraries, the Lean project's sources.
+#
+#     python -m core.loop run --config config/pilot/attn-max4-free-1.yaml
+extends: attn-max4-ptl-2.yaml
+run_id: attn-max4-free-1
+open_lane:
+  workflow_mode: free

@@ -1,0 +1,36 @@
+# The second-largest of 3 numbers on real inputs, on the recurrent network of models/rnn-2nd-argmax10-real
+# (model.py and task.py, copied) at 3 numbers and 4 units: ARC's trained networks of models/rnn-2nd-argmax3, seeds
+# 0 and 1, with the table of cut points of 1,024 bins (1,024^3 = 2^30 cells). Used by the Lean service's tests of
+# networks on real inputs (scripts/test_real_network.py there), where the supplied rule for one cell accepts most
+# cells around typical inputs. The zoo:
+# python3 models/rnn-2nd-argmax10-real/make_zoo.py --folder tests/rnn2nd_real3 --samples 1048576
+size_settings:
+  k1024:
+    n_ctx: 3
+    n_bins: 1024
+    d_hidden: 4
+seeds: [0, 1]
+split:
+  held_out_per_setting: 1
+  seed: 7
+  held_out_seeds:
+    k1024: [1]
+training:
+  optimizer: AdamW
+  lr: 0.02
+  weight_decay: 0.001
+  batch_size: 1024
+  steps: 1048576
+zoo_path: zoo
+cost_model: cost-v4
+control_networks: []
+hygiene: []
+source: "algzoo/2nd_argmax_{d_hidden}_{n_ctx}_s{seed}.npz"
+open_lane:
+  inputs: real
+  # What the prompt says of the task in words: the inputs and how the output is read, never which output is
+  # correct (docs/decisions/agent-told-nothing.md).
+  task_text: >-
+    Each input is a sequence of n_ctx real numbers, each drawn independently from the standard normal
+    distribution, given as a tensor of shape (batch, n_ctx, 1); the output is one of the positions 0 to
+    n_ctx - 1.

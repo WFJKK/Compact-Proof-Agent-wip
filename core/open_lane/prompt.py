@@ -28,15 +28,17 @@ from __future__ import annotations
 
 import json
 import re
+import textwrap
 from pathlib import Path
 
 from ..agent.build_prompt import CHARS_PER_TOKEN, Prompt, PromptError, fill, forbidden, grid_text, load_template, metric_scores, metric_text
 from ..archive import RunDir
 from ..model_folder import ModelFolder
-from ..scoring import (brute_force_line, finishing_detail, finishing_ratio, frontier, line_certified, run_cost_of_finishing,
+from ..scoring import (brute_force_line, finishing_detail, finishing_ratio, frontier, line_certified, run_cost_of_finishing, sampled_note,
                        summarize)
 from ..util import REPO_ROOT, read_json
 from . import continuation
+from . import libraries
 from . import research
 from . import surface as surfaces
 from . import workflow
@@ -65,6 +67,9 @@ AIM_UNCOVERED_TEXT = (
     "{n} of the {total} networks still stand at 1.000 (no proof beats brute force there). Under a geometric mean "
     "a given factor counts the same on every network, and a network at 1.000 usually has the largest factor left."
 )
+# The same aims on real inputs, where a proof counts cells (WORDS below).
+AIM_REAL = (("for the same inputs, covering inputs still uncertified", "for the same cells, covering cells still uncertified"),
+            ("no proof beats brute force there", "no proof beats the cell-by-cell price there"))
 
 
 # In a run with a seed check, when the proof the score rests on cannot be taken there.
@@ -301,9 +306,17 @@ def second_example_text(rel: str | None) -> str:
 
 
 def extra_sources_text(project: Path, rels: list[str], surface: dict) -> str:
-    if not rels:
-        return ""
-    return "\n".join(f"From {rel}:\n{lean_block(_read(project, rel, surface))}" for rel in rels)
+    """What the prompt pastes of the Lean project after the counted language: the files the surface has every
+    prompt paste (`pasted`, under the surface's note on them), then the run's own (open_lane.extra_sources)."""
+    pasted = [rel for rel in surface.get("pasted") or [] if rel not in rels]
+    parts = []
+    if pasted:
+        note = str(surface.get("pasted_note") or "").strip()
+        parts.append((textwrap.fill(note, width=72) + "\n" if note else "") + "\n".join(
+            f"From {rel}:\n{lean_block(_read(project, rel, surface))}" for rel in pasted))
+    if rels:
+        parts.append("\n".join(f"From {rel}:\n{lean_block(_read(project, rel, surface))}" for rel in rels))
+    return "\n".join(parts)
 
 
 def protected_interface(instance: str = workflow.KERNEL) -> str:
@@ -336,14 +349,60 @@ def protected_interface(instance: str = workflow.KERNEL) -> str:
 
 
 def tools_text(surface: dict, ol: dict | None = None, table: dict | None = None) -> str:
-    """The tools, how they run, and what two of them reach: the files of the Lean project that the run offers.
+    """The tools, how they run, and what two of them reach: the files of the Lean project that the run offers,
+    and the libraries of general mathematics it offers whole (open_lane.libraries; core.open_lane.libraries).
     `table` is another inventory than the five (a python_then_lean run's, session.RESEARCH_TOOLS)."""
-    out = "\n".join(f"- {name}: {spec['description']}" for name, spec in (table or Session.TOOLS).items())
+    libs = libraries.of_run({"open_lane": ol or {}})
+    table = libraries.extend_tools(table or Session.TOOLS, libs)  # as the run's sessions have them
+    out = "\n".join(f"- {name}: {spec['description']}" for name, spec in table.items())
     out += "\nThe tools answer one call at a time, in the order you make them: a call starts when the one before it has answered."
     if ol and ol.get("python_workspace_mb"):
         out += (f" Your Python workspace (py/) holds up to {ol['python_workspace_mb']:g} MB in "
                 f"{ol['python_workspace_files']:,} files.")
-    return out + "\n" + surfaces.describe(surface)
+    return out + "\n" + surfaces.describe(surface) + ("\n" + libraries.describe(libs) if libs else "")
+
+
+def protected_interface_real() -> str:
+    """The protected module of a network on real inputs, which a proof is written against (its run is always
+    compiled: nothing is claimed)."""
+    return lean_block(
+        "namespace Protected.N_<network>     -- for example Protected.N_rnn2nd_real_tiny_k8_s0\n"
+        "def graph : Graph := ...            -- the network's graph, operation by operation; its input gives the numbers\n"
+        "def weights : Weights ℚ := ...      -- every weight, an exact dyadic rational, and the table bin_lo, bin_hi\n"
+        "def task : RTask := ...             -- the task: its positions, its bins and its label\n"
+        "end Protected.N_<network>"
+    )
+
+
+def networks_text_real(entries: list[dict]) -> str:
+    """The networks of a run on real inputs: the probability of a right answer, estimated from drawn real inputs, as
+    the number of cells it comes to; E; B."""
+    lines = []
+    for e in entries:
+        real, s = e.get("real_correct"), e.get("real_sample") or {}
+        acc = ("unknown" if real is None else
+               f"right with probability about {100 * e['real_accuracy']:.3f}% ({s.get('inputs', 0):,} real inputs drawn "
+               f"from the normal), {real:,} of its {e['n_inputs']:,} cells")
+        lines.append(f"- {e['id']} ({e['setting']}): {acc}; E {e['E']:,}; B {e['B']:,}")
+    return "\n".join(lines)
+
+
+def metric_text_real(cfg: dict, entries: list[dict]) -> str:
+    """The score of a run on real inputs (cost of finishing, in cells)."""
+    if cfg["metric"] != "cost_of_finishing":
+        raise PromptError("a run on real inputs is scored on cost of finishing")
+    eb = "; ".join(f"{e['id']}: E {e['E']:,}, B {e['B']:,}" for e in entries)
+    return ("Your score is the cost of finishing. For a checked proof P, the completion cost is\n\n"
+            "    F(P) = length(P) + c * (correct - certified(P))\n\n"
+            "with correct the network's probability of answering correctly times the number of cells (an estimate "
+            "from drawn real inputs, which no count of cells reaches), certified(P) the number of cells P certifies, "
+            "and c the price of one cell in B (B divided by the number of cells). F(P) is what P would cost "
+            "with every right cell it leaves charged c: a computed figure, not a proof that was built and checked. "
+            "The score is B divided by the smallest F over the checked proofs, so it is never below 1. A submission "
+            "improves the score when it lowers the best completion cost found so far. With this many cells, the "
+            "score follows the share of the probability a proof certifies far more than its length. There are no "
+            f"budgets to aim at.\nE (reading the weights, the table of cut points included) and B (the cell-by-cell "
+            f"price: every cell at c): {eb}.")
 
 
 def networks_text(entries: list[dict]) -> str:
@@ -390,8 +449,9 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict]) -> dict:
     project = lean_project(cfg)
     surface = surfaces.of_run(cfg)
     settings = list(dict.fromkeys(e["setting"] for e in entries))
+    units = WORDS[is_real(cfg)]["units"]  # what a size setting has so many of: inputs, or cells on real inputs
     size_settings = "; ".join(
-        f"{s}: " + ", ".join(f"{k}={v}" for k, v in folder.sizes(s).items()) + f" ({folder.n_inputs(s):,} inputs)" for s in settings
+        f"{s}: " + ", ".join(f"{k}={v}" for k, v in folder.sizes(s).items()) + f" ({folder.n_inputs(s):,} {units})" for s in settings
     )
     ol = cfg["open_lane"]
     budgets = budgets_text(ol)
@@ -400,9 +460,10 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict]) -> dict:
         "MODEL_SOURCE": "\n```python\n" + folder.source().rstrip() + "\n```",
         "TASK_DESCRIPTION": task_text(ol, folder),
         "SIZE_SETTINGS": size_settings,
-        "NETWORKS": networks_text(entries),
-        "PROTECTED_INTERFACE": protected_interface(workflow.instance(cfg)),
-        "SPEC": lean_block(_read(project, "CompactCheck/Spec.lean", surface)),
+        "NETWORKS": networks_text_real(entries) if is_real(cfg) else networks_text(entries),
+        "PROTECTED_INTERFACE": protected_interface_real() if is_real(cfg) else protected_interface(workflow.instance(cfg)),
+        "SPEC": ("\n".join(lean_block(_read(project, rel, surface)) for rel in REAL_SPEC) if is_real(cfg) else
+                 lean_block(_read(project, "CompactCheck/Spec.lean", surface))),
         "COUNTED": lean_block(_read(project, "CompactCheck/Counted.lean", surface)),
         "COUNTED_OPS": lean_block(_read(project, "CompactCheck/CountedOps.lean", surface)),
         "EXAMPLE": lean_block(elide_repeats(_read(project, ol["example"], surface))),
@@ -415,7 +476,7 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict]) -> dict:
         "KNOWLEDGE": KNOWLEDGE_TEXT[ol.get("knowledge", "minimal")],
         "TOOLS": tools_text(surface, cfg["open_lane"], tool_table(False, compiled)),
         "BUDGETS": budgets,
-        "METRIC": metric_text(cfg, folder, entries) + (
+        "METRIC": (metric_text_real(cfg, entries) if is_real(cfg) else metric_text(cfg, folder, entries)) + (
             f"\nThe budget grid, per size setting: {grid_text(entries, cfg['budget_ratio'])}." if cfg["metric"] == "Q_grid" else ""),
         **phase_static_values(cfg, surface),
     }
@@ -445,25 +506,46 @@ def phase_static_values(cfg: dict, surface: dict) -> dict:
 
 
 # part 2 ------------------------------------------------------------------------------------
+# What a run on real inputs pastes as the specification (the templates' {SPEC}): what "correct" means on real
+# numbers, and the probability and what a count of cells claims.
+REAL_SPEC = ("CompactCheck/CorrectReal.lean", "CompactCheck/SpecReal.lean")
+
+
+def is_real(cfg: dict) -> bool:
+    """Whether the run is about a network on real inputs (open_lane.inputs, the model folder's): its proofs count
+    cells and bound a probability (the Lean service's docs/REAL_INPUTS.md)."""
+    return (cfg.get("open_lane") or {}).get("inputs") == "real"
+
+
+# How the scoreboard and the receipts name what a proof counts and what finishing costs: inputs and brute force
+# on tokens; on real inputs cells, and the cell-by-cell price (every cell at what the Lean service's rule for
+# one cell charges; a price and no supplied proof, since runs are not given that rule).
+WORDS = {False: {"brute": "brute force", "units": "inputs", "unit": "input", "right": "correct inputs",
+                 "rest": "inputs by brute force"},
+         True: {"brute": "the cell-by-cell price", "units": "cells", "unit": "cell",
+                "right": "right cells (estimated)", "rest": "cells at the cell-by-cell price"}}
+
+
 def _num(x: float) -> str:
     return f"{x:,.0f}" if float(x).is_integer() else f"{x:,.1f}"
 
 
-def finishing_scoreboard(records: list[dict], entries: list[dict], budget_ratio) -> str:
+def finishing_scoreboard(records: list[dict], entries: list[dict], budget_ratio, real: bool = False) -> str:
     """The scoreboard of a run scored on cost of finishing: the one score, then per network the cheapest way
     to finish from the checked proofs (the proof used, and what is left to brute force). No other metric is
     shown: the agent is asked to raise this number and nothing else."""
     summary = summarize(records, entries, budget_ratio)
     if not summary:
         return "nothing checked yet"
+    w = WORDS[real]
     fr = frontier(records)
     by_id = {e["id"]: e for e in entries}
     n = sum(len(v["networks"]) for v in summary.values())
     if n == 1:
-        lines = [f"Score: {run_cost_of_finishing(summary):.3f} (cost of finishing; brute force is 1.000)"]
+        lines = [f"Score: {run_cost_of_finishing(summary):.3f} (cost of finishing; {w['brute']} is 1.000)"]
     else:
         lines = [f"Score: {run_cost_of_finishing(summary):.3f} (cost of finishing, the geometric mean over the {n} "
-                 f"networks of the run; brute force everywhere is 1.000)"]
+                 f"networks of the run; {w['brute']} everywhere is 1.000)"]
     for setting, v in summary.items():
         if n != 1:
             lines.append(f"{setting}: geometric mean {v['cost_of_finishing_geomean']:.3f}")
@@ -471,23 +553,23 @@ def finishing_scoreboard(records: list[dict], entries: list[dict], budget_ratio)
             e = by_id[nid]
             d = finishing_detail(fr.get(nid, []), e, records)
             if d is None:
-                lines.append(f"  {nid}: 1.000. No proof yet: finishing is brute force, B = {e['B']:,}.")
+                lines.append(f"  {nid}: 1.000. No proof yet: finishing is {w['brute']}, B = {e['B']:,}.")
             elif d["total"] >= e["B"]:
-                lines.append(f"  {nid}: 1.000. No proof beats brute force yet (B = {e['B']:,}; one input by brute force "
-                             f"costs {_num(d['per_input'])}).")
+                lines.append(f"  {nid}: 1.000. No proof beats {w['brute']} yet (B = {e['B']:,}; one {w['unit']} by "
+                             f"{'that price' if real else 'brute force'} costs {_num(d['per_input'])}).")
             elif d["uncovered"] == 0:
                 lines.append(f"  {nid}: {d['ratio']:.3f}. Cheapest complete proof: length {d['length']:,}, certifying all "
-                             f"{e['real_correct']:,} correct inputs (B = {e['B']:,}).")
+                             f"{e['real_correct']:,} {w['right']} (B = {e['B']:,}).")
             else:
                 lines.append(f"  {nid}: {d['ratio']:.3f}. Cheapest way to finish: {_num(d['total'])} = a proof of length "
-                             f"{d['length']:,} certifying {d['certified']:,} of the {e['real_correct']:,} correct inputs, plus "
-                             f"{d['uncovered']:,} inputs by brute force at {_num(d['per_input'])} each (B = {e['B']:,}).")
+                             f"{d['length']:,} certifying {d['certified']:,} of the {e['real_correct']:,} {w['right']}, plus "
+                             f"{d['uncovered']:,} {w['rest']} at {_num(d['per_input'])} each (B = {e['B']:,}).")
     return "\n".join(lines)
 
 
-def scoreboard(records: list[dict], entries: list[dict], budget_ratio, metric: str | None = None) -> str:
+def scoreboard(records: list[dict], entries: list[dict], budget_ratio, metric: str | None = None, real: bool = False) -> str:
     if metric == "cost_of_finishing":
-        return finishing_scoreboard(records, entries, budget_ratio)
+        return finishing_scoreboard(records, entries, budget_ratio, real)
     lines = []
     for setting, s in summarize(records, entries, budget_ratio).items():
         lines.append(f"{setting}: Q_above mean {s['Q_above_mean']:.4f}, worst {s['Q_above_worst']:.4f}; "
@@ -497,7 +579,7 @@ def scoreboard(records: list[dict], entries: list[dict], budget_ratio, metric: s
             full = f"{m['shortest_full']:,} (B/{m['B'] / m['shortest_full']:.1f})" if m["shortest_full"] else "none"
             line = m["brute_force_line"]
             lines.append(f"  {nid}: Q_above {m['Q_above']:.4f}, Q_exact {m['Q_exact']:.4f}, Q {m['Q']:.4f}; best certified accuracy "
-                         f"{100 * m['best_accuracy']:.3f}% of {100 * (m['real_accuracy'] or 0):.3f}%; shortest full-accuracy proof "
+                         f"{100 * m['best_accuracy']:.3f}% of {100 * (m['real_accuracy'] or 0):.3f}%{sampled_note(m.get('real_sample'))}; shortest full-accuracy proof "
                          f"{full}; {m['points']} frontier proofs, {m['points_above_line']} above the brute-force line "
                          f"(k inputs for {line['c']:g} k + {line['E']:g}, up to {line['coverage']})")
     return "\n".join(lines) if lines else "nothing checked yet"
@@ -523,7 +605,7 @@ def lock_readiness(run: RunDir, records: list[dict], project: Path, unread: list
 
 
 def receipts_text(records: list[dict], entries: list[dict] | None = None, metric: str | None = None,
-                  ready: dict | None = None) -> str:
+                  ready: dict | None = None, real: bool = False) -> str:
     """The agent's submissions so far, one line each. A scored proof's line says what it is worth under the
     run's metric: under cost of finishing, what finishing from it costs against brute force; otherwise,
     whether it lies above the brute-force line. In a run with a seed check (`ready`, lock_readiness) it
@@ -544,9 +626,10 @@ def receipts_text(records: list[dict], entries: list[dict] | None = None, metric
             if finishing and e is not None:
                 d = finishing_detail([{"length": r["length"], "certified": r["certified"], "n_inputs": e["n_inputs"]}], e, records)
                 if d is not None:
-                    above = (f"; finishing from it costs {_num(d['total'])}, against {e['B']:,} for brute force (a ratio of {d['ratio']:.3f})"
+                    brute = WORDS[real]["brute"]
+                    above = (f"; finishing from it costs {_num(d['total'])}, against {e['B']:,} for {brute} (a ratio of {d['ratio']:.3f})"
                              if d["total"] < e["B"] else
-                             f"; finishing from it costs {_num(d['total'])}, no less than brute force ({e['B']:,}): it adds nothing to the score")
+                             f"; finishing from it costs {_num(d['total'])}, no less than {brute} ({e['B']:,}): it adds nothing to the score")
             elif line is not None:
                 k = line_certified(line, r["length"])
                 above = (f"; above the brute-force line (which certifies {k} at this length)" if r["certified"] > k
@@ -583,7 +666,7 @@ def earlier_receipts(run: RunDir, cfg: dict, entries: list[dict]) -> str:
         records = [r for r in continuation.records_of(base) if not r.get("stage")]
         parts.append(f"{'Before this run' if i == 0 else 'Before that'}, in the earlier run {continuation.run_id_of(base)}, "
                      f"whose work this run goes on with ({service}; they count there, not here):\n"
-                     + receipts_text(records, entries, cfg["metric"], None))
+                     + receipts_text(records, entries, cfg["metric"], None, is_real(cfg)))
     note = str((cfg.get("open_lane") or {}).get("continue_note") or "").strip()
     return "\n\n".join(parts + ([note] if note else []))
 
@@ -669,9 +752,11 @@ def python_line(path: str, f: dict) -> str:
     return f"- py/{path} ({f.get('bytes', 0):,} bytes, {when})"
 
 
-def workspace_text(carried, drafts=None, python=None) -> str:
+def workspace_text(carried, drafts=None, python=None, real: bool = False) -> str:
     """Part 2's account of the modules carried into this round's workspace, of the agent's drafts and of its
-    Python workspace (core.open_lane.session): the accepted ones first, the drafts apart, then the Python files."""
+    Python workspace (core.open_lane.session): the accepted ones first, the drafts apart, then the Python files.
+    A proof's count is of inputs, or of cells on real inputs."""
+    units = WORDS[real]["units"]
     parts = []
     if carried and isinstance(carried, list):
         lines = [WORKSPACE_HEAD]
@@ -681,9 +766,9 @@ def workspace_text(carried, drafts=None, python=None) -> str:
             elif m.get("kind") == "auxiliary":
                 what = f"accepted lemma {m.get('theorem')}"
             elif m.get("scored"):
-                what = f"scored proof ({m.get('certified')} inputs, length {m.get('length'):,})" if m.get("length") else "scored proof"
+                what = f"scored proof ({m.get('certified')} {units}, length {m.get('length'):,})" if m.get("length") else "scored proof"
             else:
-                what = f"verified proof ({m.get('certified')} inputs)"
+                what = f"verified proof ({m.get('certified')} {units})"
             state = "compiled" if m.get("compiled") else "did not compile here: " + " | ".join(m.get("errors") or [])[:MAX_REASON]
             where = f"round {m['round']}" + (f" of the earlier run {m['from_run']}" if m.get("from_run") else "")
             lines.append(f"- {m['path']} ({m.get('lines')} lines; {where}, submission {m['submission']}, {what}): {state}")
@@ -723,11 +808,12 @@ def workspace_text(carried, drafts=None, python=None) -> str:
 NO_ANSWER = re.compile(r"^\(the session (ran out of time|reached its turn limit)\)$")
 
 
-def latest_notes(run: RunDir, k: int, max_chars: int) -> str:
+def latest_notes(run: RunDir, k: int, max_chars: int, heading: str | None = None) -> str:
     """The notes of the latest round whose sessions left any: of this run's rounds before k, then, in a run that
     continues an earlier one (core.open_lane.continuation), of that run's proof rounds, named as the earlier
     run's. A round whose sessions ended without the agent's answer (out of time) is named, so the agent knows
-    these notes are older than its last round."""
+    these notes are older than its last round. With `heading` (a free run's CLAIM), an answer is taken from that
+    heading on, heading included, where it has one."""
     sources = [(run.path, list(range(k - 1, 0, -1)), None)]
     sources += [(base, sorted(continuation.rounds_of(base), reverse=True), continuation.run_id_of(base))
                 for base in reversed(continuation.roots(run.path))]
@@ -741,7 +827,8 @@ def latest_notes(run: RunDir, k: int, max_chars: int) -> str:
                 f = rdir / f"attempt_{j}" / "response.md"
                 t = f.read_text() if f.is_file() else None
                 if t:
-                    m = re.search(r"NOTES:(.*)\Z", t, re.S)
+                    m = re.search(rf"^({re.escape(heading)}:.*)\Z", t, re.S | re.M) if heading else None
+                    m = m or re.search(r"NOTES:(.*)\Z", t, re.S)
                     if m or not (NO_ANSWER.match(t.strip()) or _stopped_on_budget(rdir / f"attempt_{j}")):
                         texts.append((m.group(1) if m else t).strip())
                 j += 1
@@ -796,6 +883,9 @@ def aim(records: list[dict], entries: list[dict], cfg: dict, k: int, stall: bool
         text = AIM_TEXT.format(scores=f"{cfg['metric']}: " + metric_scores(summary, cfg["metric"]))
     if stall and stalled(records, k, cfg["open_lane"]["stall_rounds"]):
         text += "\n" + STALL_TEXT.format(n=cfg["open_lane"]["stall_rounds"])
+    if is_real(cfg):  # a proof on real inputs counts cells, and what finishing costs is the cell-by-cell price
+        for old, new in AIM_REAL:
+            text = text.replace(old, new)
     return text
 
 
@@ -893,10 +983,10 @@ def shortlist_text(run_dir: Path) -> str:
 
 
 def phase_values(cfg: dict, run: RunDir, records: list[dict], entries: list[dict], k: int, session, nudge: str) -> dict:
-    values = {"PHASE_NOW": phase_now(cfg, k), "SCOREBOARD": scoreboard(records, entries, cfg.get("budget_ratio"), cfg["metric"]),
-              "RECEIPTS": receipts_text(records, entries, cfg["metric"], None),
+    values = {"PHASE_NOW": phase_now(cfg, k), "SCOREBOARD": scoreboard(records, entries, cfg.get("budget_ratio"), cfg["metric"], is_real(cfg)),
+              "RECEIPTS": receipts_text(records, entries, cfg["metric"], None, is_real(cfg)),
               "RESEARCH": research_text(run.path),
-              "WORKSPACE": workspace_text(session.state.get("carried"), session.state.get("drafts"), session.state.get("py_files"))}
+              "WORKSPACE": workspace_text(session.state.get("carried"), session.state.get("drafts"), session.state.get("py_files"), is_real(cfg))}
     if workflow.phase(cfg, k) == workflow.DISCOVERY:
         values["PROBES"] = probes_text(run.path)
     else:
@@ -908,6 +998,10 @@ def phase_values(cfg: dict, run: RunDir, records: list[dict], entries: list[dict
 def build_open_lane_prompt(cfg: dict, folder: ModelFolder, entries: list[dict], run: RunDir, k: int) -> Prompt:
     template = workflow.template(cfg, k)  # the phase's in a python_then_lean run, prompt_template otherwise
     phase = workflow.phase(cfg, k)
+    if phase == workflow.FREE:  # a free run's rounds have their own prompt (core.open_lane.free_prompt)
+        from . import free_prompt
+
+        return free_prompt.build(cfg, folder, entries, run, k)
     part1_t, part2_t = load_template(template)
     terms = forbidden(folder)
     part1 = fill(part1_t, static_values(cfg, folder, entries))
@@ -931,13 +1025,13 @@ def build_open_lane_prompt(cfg: dict, folder: ModelFolder, entries: list[dict], 
     earlier = earlier_receipts(run, cfg, entries)  # a continuation's earlier run, listed apart
     if phase:
         values = phase_values(cfg, run, records, entries, k, session, nudge)
-        values["RECEIPTS"] = receipts_text(records, entries, cfg["metric"], ready) + (f"\n\n{earlier}" if earlier else "")
+        values["RECEIPTS"] = receipts_text(records, entries, cfg["metric"], ready, is_real(cfg)) + (f"\n\n{earlier}" if earlier else "")
     else:
         values = {
-            "SCOREBOARD": scoreboard(records, entries, cfg.get("budget_ratio"), cfg["metric"]),
-            "RECEIPTS": receipts_text(records, entries, cfg["metric"], ready) + (f"\n\n{earlier}" if earlier else ""),
+            "SCOREBOARD": scoreboard(records, entries, cfg.get("budget_ratio"), cfg["metric"], is_real(cfg)),
+            "RECEIPTS": receipts_text(records, entries, cfg["metric"], ready, is_real(cfg)) + (f"\n\n{earlier}" if earlier else ""),
             "AIM": aim(records, entries, cfg, k) + ("\n" + nudge if nudge else ""),
-            "WORKSPACE": workspace_text(session.state.get("carried"), session.state.get("drafts"), session.state.get("py_files")),
+            "WORKSPACE": workspace_text(session.state.get("carried"), session.state.get("drafts"), session.state.get("py_files"), is_real(cfg)),
         }
     while True:
         values["LEMMAS"] = accepted_sources(run, records, cfg["shown_top_recipes"], lemma_chars)

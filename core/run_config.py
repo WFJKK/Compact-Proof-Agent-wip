@@ -80,7 +80,8 @@ def read_run_config_file(path: str | Path, _seen: tuple = ()) -> dict:
     return out
 
 
-MODEL_OPEN_LANE_KEYS = ("example", "extra_sources", "notes", "task_text")
+MODEL_OPEN_LANE_KEYS = ("example", "extra_sources", "notes", "task_text", "inputs")
+INPUT_KINDS = ("tokens", "real")  # open_lane.inputs, the model folder's (core.model_folder: OPEN_LANE_FACTS)
 INSTANCES = ("kernel", "compiled")  # open_lane.instance: who runs the checker on the network (the Lean service's scored.run)
 
 
@@ -269,6 +270,12 @@ def validate(cfg: dict, source: str = "run config") -> None:
     _number(cfg, "max_consecutive_refusals", errors, integer=True, minimum=1)
     if cfg["metric"] not in METRICS:
         errors.append(f"metric must be one of {METRICS}")
+    gamma = cfg.get("finishing_gamma", 1.0)
+    if isinstance(gamma, bool) or not isinstance(gamma, (int, float)) or not 0 < gamma < float("inf"):
+        errors.append("finishing_gamma must be a number above 0 (1: an input a proof leaves out costs what brute force on it costs)")
+    elif gamma != 1 and not (isinstance(cfg.get("open_lane"), dict) and cfg["open_lane"].get("workflow_mode") == "free"):
+        errors.append("finishing_gamma other than 1 needs a free run (open_lane.workflow_mode: free): only its prompt tells the "
+                      "agent the gamma it is scored with")
     ratio = cfg.get("budget_ratio")
     if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or ratio <= 1:
         errors.append("budget_ratio must be a number above 1 (each fixed budget is the previous one divided by it)")
@@ -293,9 +300,10 @@ def validate(cfg: dict, source: str = "run config") -> None:
 
 OPEN_LANE_KEYS = {"enabled", "lean_project", "work_dir", "python", "compile_calls", "compile_seconds", "python_calls", "submissions",
                   "max_turns", "worker_seconds", "notes_reserve_seconds", "python_workspace_mb", "python_workspace_files", "stall_rounds", "fake_scripts", "task_text", "example", "extra_sources", "knowledge", "second_example", "notes",
-                  "seed_check", "scaling", "code_review", "split_example", "workflow_mode", "discovery_rounds", "probe_compile_calls",
+                  "seed_check", "scaling", "code_review", "split_example", "workflow_mode", "discovery_rounds", "libraries", "probe_compile_calls",
                   "probe_auxiliary_submissions", "probe_seconds", "research_workspace_mb", "research_workspace_files",
-                  "continue_from", "continue_note", "carried_replace", "instance", "start_drafts", "scaling_steps", "scaling_names"}
+                  "continue_from", "continue_note", "carried_replace", "instance", "start_drafts", "scaling_steps", "scaling_names",
+                  "inputs"}
 # The scaling proofs after a run (core/open_lane/scaling). A step is the session for the general checker, the
 # sessions for every size of the network (one each), or the session for one size, named by its symbol.
 SCALING_GENERAL = "general"
@@ -358,7 +366,7 @@ def scaling_names_errors(block: object) -> list[str]:
 
 
 KNOWLEDGE_CONDITIONS = ("minimal", "maximum")
-WORKFLOW_MODES = ("interleaved", "python_then_lean")
+WORKFLOW_MODES = ("interleaved", "python_then_lean", "free")
 
 
 def workflow_errors(cfg: dict, ol: dict) -> list[str]:
@@ -375,6 +383,15 @@ def workflow_errors(cfg: dict, ol: dict) -> list[str]:
     for key in ("research_workspace_mb", "research_workspace_files"):
         if key in ol:
             _number(ol, key, errors, positive=True, integer=key.endswith("files"))
+    if mode == "free" and not errors:
+        if ol.get("enabled") is not True:
+            errors.append("open_lane.workflow_mode free needs open_lane.enabled: true")
+        if ol.get("instance") != "compiled":
+            errors.append("open_lane.workflow_mode free is for runs whose checker the service runs "
+                          "(open_lane.instance: compiled)")
+        if cfg.get("metric") != "cost_of_finishing":
+            errors.append("open_lane.workflow_mode free is scored on the cost of finishing, which its prompt is written "
+                          "for (metric: cost_of_finishing)")
     if mode == "python_then_lean" and not errors:
         if ol.get("enabled") is not True:
             errors.append("open_lane.workflow_mode python_then_lean needs open_lane.enabled: true")
@@ -389,6 +406,25 @@ def workflow_errors(cfg: dict, ol: dict) -> list[str]:
     return errors
 
 
+def libraries_errors(ol: dict) -> list[str]:
+    """open_lane.libraries: the libraries of general mathematics the agent may search and read, by name
+    (core/open_lane/libraries.py; each has a description file there)."""
+    from .open_lane import libraries
+
+    names = ol.get("libraries")
+    if names is None:
+        return []
+    if not isinstance(names, list) or any(not isinstance(n, str) for n in names) or len(set(names)) != len(names):
+        return ["open_lane.libraries must be a list of library names, each once"]
+    errors = []
+    for name in names:
+        try:
+            libraries.definition(name)
+        except libraries.LibraryError as exc:
+            errors.append(f"open_lane.libraries: {exc}")
+    return errors
+
+
 def open_lane_errors(cfg: dict) -> list[str]:
     ol = cfg.get("open_lane")
     if not isinstance(ol, dict):
@@ -396,6 +432,9 @@ def open_lane_errors(cfg: dict) -> list[str]:
     unknown = sorted(set(ol) - OPEN_LANE_KEYS)
     if unknown:
         return [f"open_lane: unknown keys {unknown}"]
+    lib_errors = libraries_errors(ol)
+    if lib_errors:
+        return lib_errors
     errors = []
     if not isinstance(ol.get("enabled"), bool):
         errors.append("open_lane.enabled must be true or false")
@@ -464,9 +503,9 @@ def open_lane_errors(cfg: dict) -> list[str]:
         errors += scaling_names_errors(ol["scaling_names"])
     if ol.get("instance", "kernel") not in INSTANCES:
         errors.append(f"open_lane.instance must be one of {', '.join(INSTANCES)}")
-    elif ol.get("instance") == "compiled" and ol.get("workflow_mode", "interleaved") != "python_then_lean":
-        errors.append("open_lane.instance: compiled is for a python_then_lean run (open_lane.workflow_mode): the prompts "
-                      "that tell the agent to leave the run to the service are that workflow's")
+    elif ol.get("instance") == "compiled" and ol.get("workflow_mode", "interleaved") not in ("python_then_lean", "free"):
+        errors.append("open_lane.instance: compiled is for a python_then_lean run or a free run (open_lane.workflow_mode): "
+                      "the prompts that tell the agent to leave the run to the service are those workflows'")
     starts = ol.get("start_drafts") or []
     name = r"Candidate(\.[A-Za-z_][A-Za-z0-9_]*)+"
     naturals = lambda v: isinstance(v, list) and all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in v)
@@ -491,6 +530,12 @@ def open_lane_errors(cfg: dict) -> list[str]:
                       "(open_lane.continue_from) starts from that run's modules")
     if ol.get("knowledge") not in KNOWLEDGE_CONDITIONS:
         errors.append(f"open_lane.knowledge must be one of {', '.join(KNOWLEDGE_CONDITIONS)}")
+    if ol.get("inputs", "tokens") not in INPUT_KINDS:
+        errors.append(f"open_lane.inputs must be one of {', '.join(INPUT_KINDS)} (the model folder's config.yaml says which)")
+    elif ol.get("inputs", "tokens") != model_open_lane(cfg.get("model")).get("inputs", "tokens"):
+        errors.append("open_lane.inputs is the model folder's to say (its config.yaml), not a run's")
+    elif ol.get("inputs") == "real" and ol.get("instance") != "compiled":
+        errors.append("a network on real inputs is scored with its checker run by the Lean service: open_lane.instance compiled")
     errors += workflow_errors(cfg, ol)
     errors = [f"open_lane: {e}" if not e.startswith("open_lane") else e for e in errors]
     if ol.get("enabled") is True and not errors:

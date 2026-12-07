@@ -1,0 +1,65 @@
+# Run rnn-2nd-argmax10-real-ptl-1: the open lane on rnn-2nd-argmax10-real-k1024-s5 (ARC's 432-weight network for
+# the second-largest of 10 numbers) on real inputs, set up as rnn-2nd-argmax10-ptl-1 was on the grid: Python, then
+# Lean, the run compiled; one discovery round and four formalization rounds of at most 90 minutes, then a reading
+# of the best checker.
+#
+# What is different from the grid: the claim is about real numbers. A count n of cells claims
+# n / 2^100 <= P(the network answers right), each cell counting only if every real input in it is answered right
+# (the Lean service's docs/REAL_INPUTS.md).
+#
+# What the run is given, as every run since 3 December 2026 (docs/decisions/ranges-for-every-run.md): arithmetic on
+# ranges, pasted into every prompt (CompactCheck/RangeOps.lean, CompactCheck/Ranges.lean), and the mathematics
+# about its inputs (bins, the table of cut-point bounds and what it says of a bin's numbers, counting cells). No
+# rule for a cell: the Lean service's Interp.rcell is a maximum-knowledge rule since its policy v21, and the
+# worked example goes through every cell with a test that accepts none.
+#
+# B, the score's 1.000, is every cell at what that rule charges. It is a price, not a proof that exists: the rule
+# bounds the network over a cell with ranges, which widen two to three times a step, and after ten steps it
+# accepts no cell of this network (2 December 2026: none of 194,255 drawn cells in a float computation; on ARC's
+# 3-number network it accepts 69% of all cells). Certifying any of the probability takes an argument of the
+# agent's own. The ratio of a locked proof is close to 1 / (0.9531 - the certified share of the probability),
+# whatever the proof's length: read the certified share.
+#
+# The Lean service at the commit lean-checker.lock names (policy v21), with Mathlib's measure theory and every
+# module the minimal-real surface shows built (in the Lean project):
+#
+#     lake exe cache get
+#     lake build CompactCheck.Ranges CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest \
+#       CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound \
+#       MechLib compactcheck acceptcheck
+#
+# Before starting it, the dry start (no agent and no API call: READY or NOT READY):
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax10-real-dry.yaml --sandbox seatbelt --check
+#     caffeinate -i python3 -m core.loop run --config config/pilot/rnn-2nd-argmax10-real-ptl-1.yaml --sandbox seatbelt --auth api_key
+#
+# The agent can search and read all of Mathlib's source with search_library and read_file (open_lane.libraries,
+# since 4 December 2026; docs/decisions/libraries.md). Its proofs could always import Mathlib; before, it had
+# only its memory of Mathlib's names. The run's start says how many of Mathlib's files are compiled here, before
+# any session.
+#
+# It can also search, read and import MechLib, the Lean project's library of general theorems that Mathlib lacks
+# (weighted averages, softmax, ReLU, linear functions over a box, margins, sizes of matrix products and more;
+# the Lean project's docs/MECHLIB.md). It names no network and is the same for every run. Build it with the rest:
+# `lake build MechLib` in the Lean project.
+#
+# Budget, when billed to an API key (--auth api_key): at most $40 a session and $200 for the run.
+extends: rnn-2nd-argmax10-real.yaml
+run_id: rnn-2nd-argmax10-real-ptl-1
+rounds_max: 5
+api_budget: {run_usd: 200, round_usd: 40}
+open_lane:
+  workflow_mode: python_then_lean
+  libraries: [mathlib, mechlib]
+  instance: compiled
+  discovery_rounds: 1
+  probe_compile_calls: 3
+  probe_auxiliary_submissions: 1
+  probe_seconds: 600
+  worker_seconds: 5400
+  seed_check: null
+  scaling: false
+  # The checker of the best scored proof is read after the rounds, in a session that proves and submits nothing,
+  # for numbers of the network written into its code. A language model's reading: an alarm for a person.
+  code_review: true
+  start_drafts: []

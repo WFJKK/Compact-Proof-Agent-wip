@@ -1,0 +1,48 @@
+# Run rnn-2nd-argmax3-real-ptl-2: ARC's 32-weight network on real inputs (rnn-2nd-argmax3-real-k1024-s0) again, set
+# up as rnn-2nd-argmax3-real-ptl-1 (3 December 2026), which certified 94.14% of the probability at 0.750% of B.
+#
+# What is different (docs/decisions/ranges-for-every-run.md). That run was given two things runs no longer get:
+#
+#   - a ready-made rule for one cell (the Lean service's Interp.rcell), with its source and its proof. It bounds
+#     the network over a cell, which is a method applied to the network. Since the service's policy v21 it is a
+#     maximum-knowledge rule: this run's agent is not shown it, and a checker that calls it is refused scoring.
+#     The worked example goes through every cell with a test that accepts none;
+#   - the task in words in its prompt. The prompt now gives the inputs and how the output is read; which output is
+#     correct is the protected module's label function to say.
+#
+# What it is given instead, as every run is: arithmetic on ranges, pasted into every prompt
+# (CompactCheck/RangeOps.lean, CompactCheck/Ranges.lean), and the mathematics about its inputs (bins, the table of
+# cut-point bounds and what it says of a bin's numbers, counting cells). B is unchanged, 165,356,242,974: every
+# cell at 154, what the rule for one cell charges. It is a price; no proof at that price is supplied.
+#
+# From an empty workspace: the first run's proofs are not given.
+#
+# The Lean service at the commit lean-checker.lock names (policy v21), with Mathlib's measure theory and every
+# module the minimal-real surface shows built (in the Lean project):
+#
+#     lake exe cache get
+#     lake build CompactCheck.Ranges CompactCheck.SpecReal CompactCheck.CellRule CompactCheck.QuantileTest \
+#       CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps CompactCheck.CountedGeneralSound \
+#       MechLib compactcheck acceptcheck
+#
+# Before starting it, the dry start (no agent and no API call: READY or NOT READY), then the run:
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax3-real-dry.yaml --sandbox seatbelt --check
+#     caffeinate -i python3 -m core.loop run --config config/pilot/rnn-2nd-argmax3-real-ptl-2.yaml --sandbox seatbelt --auth api_key
+#
+# The agent can search and read all of Mathlib's source with search_library and read_file (open_lane.libraries,
+# since 4 December 2026; docs/decisions/libraries.md). Its proofs could always import Mathlib; before, it had
+# only its memory of Mathlib's names. The run's start says how many of Mathlib's files are compiled here, before
+# any session.
+#
+# It can also search, read and import MechLib, the Lean project's library of general theorems that Mathlib lacks
+# (weighted averages, softmax, ReLU, linear functions over a box, margins, sizes of matrix products and more;
+# the Lean project's docs/MECHLIB.md). It names no network and is the same for every run. Build it with the rest:
+# `lake build MechLib` in the Lean project.
+#
+# Budget, when billed to an API key (--auth api_key): at most $40 a session and $200 for the run (the first run
+# cost $68.80).
+extends: rnn-2nd-argmax3-real-ptl-1.yaml
+run_id: rnn-2nd-argmax3-real-ptl-2
+open_lane:
+  libraries: [mathlib, mechlib]

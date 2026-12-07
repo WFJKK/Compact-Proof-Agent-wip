@@ -270,6 +270,13 @@ the run's whole life (the run records it; a resume with another schedule is refu
   stop a run as before, and a resume continues the same phase. The phases choose their own templates
   (`open_lane_discovery_v1`, `open_lane_formalization_v1`, recorded in each round's meta); `prompt_template`
   goes on deciding only for interleaved runs.
+- `free` (4 December 2026): one kind of round. The agent chooses the order of Python and Lean itself, has the
+  seven tools in every round and may submit a scored proof in any of them. A fixed number of rounds
+  (`rounds_max`), no phases, no Lean allowance and no patience. Its own system message and its own template
+  (`open_lane_free_v1`), labels as data (eight labelled inputs in the prompt, `label_inputs` in run_python) and
+  the checker's rules as a file the agent reads (`guide/checker.md`). It needs `instance: compiled`,
+  `metric: cost_of_finishing` and one network. See "The free workflow" below and
+  [decisions/free-workflow.md](decisions/free-workflow.md).
 
 To run the new mode, start a separate run from a config that sets it, for example
 
@@ -310,6 +317,110 @@ frontier or a score; an accepted auxiliary lemma stays a lemma; a formalization 
 ordinary record (with `phase`, never `stage`) and enters the frontier and the score. `status` and the report
 show the mode, the rounds, time and tool calls of each phase, the Lean checks and their outcomes, the
 candidates with their estimates, and the accepted proofs that name each candidate.
+
+## The free workflow (4 December 2026)
+
+    python3 -m core.loop run --config config/pilot/rnn-2nd-argmax3-real-free-1.yaml
+
+What a free round sends and offers:
+
+- The system message is the owner's text (`FREE_SYSTEM_PROMPT`, core/open_lane/backends.py).
+- The prompt is core/agent/prompts/open_lane_free_v1.md, filled by core/open_lane/free_prompt.py. Part 1: the
+  network's id, sizes and protected module; its inputs and output indices; eight labelled inputs; model.py; a
+  first run_python call that loads the weights, runs the model and prints its answers beside the labels; what to
+  prove; L, F and the score with T, K, E, B and c; the specification and the exact statement of the soundness
+  theorem; the tools; the workspace's paths; where the checker's rules are. Part 2: the round and how many
+  follow, the best scored proof or brute force, the latest 12 receipts with the reasons for refusals, the latest
+  answer from its CLAIM heading on, the research folder, the carried modules, and the session's budgets.
+- `run_python(code, network, save_as, files, outputs, label_inputs)`. `label_inputs` is rows of inputs (up to
+  20,000 in a call) or the path of a `py/<name>.npy` (up to 1,000,000 rows). The pipeline labels them with the
+  model folder's `task.label`, outside the sandbox, and the code finds `label_inputs` and `labels` in scope. The
+  folder holds model.py and never task.py.
+- `read_file("guide/checker.md")`: what a scored proof is, the exact statement, the plan, what a checker may use,
+  the limits, the run and its preview, the submission format, the run's notes on its network and where the
+  worked example is. The same text in every round.
+- `submit_candidate` answers with `arithmetic` beside the receipt: the fraction certified, the full length, the
+  finishing cost, the score, and whether it beats the best so far. A `lean_check` preview has the same sums,
+  marked provisional.
+- The research folder and `candidate_id` work as in a formalization round: a candidate may be named, and none
+  has to be.
+
+The check before a run (loop.check_surface) scans the free prompt's first part, the rules file and the tools' own
+descriptions against the surface's forbidden words, and refuses any of them that says in words what the correct
+output is.
+
+### What a session leaves for a person to read (7 December 2026)
+
+| File, in `round_NNN/attempt_J/` | Holds |
+| --- | --- |
+| `transcript.md` | the session in order: the model's reasoning where the CLI's stream carries it, what it wrote, each tool call with its arguments (cut at 1,500 characters) |
+| `response.md` | the final answer |
+| `open_lane/tools.jsonl` | every tool call whole, with its answer |
+| `open_lane/experiments/` | every run_python call: its code, inputs and output |
+| `open_lane/submissions/NNN/` | each submission: manifest, receipt, `offered.json`, `library_uses.json` |
+
+`response_meta.json` counts the reasoning (`reasoning`: blocks, characters, and blocks the CLI gave without
+their text). The pipeline reads none of the reasoning: the answer and the receipts are what count.
+
+`library_uses.json` lists the theorems of the run's libraries (MechLib) that an accepted proof uses, by file,
+with the constants of the proof that mention them ([decisions/libraries.md](decisions/libraries.md)).
+
+### gamma (7 December 2026)
+
+`finishing_gamma` (top level of a run's settings, default 1) weighs what a proof leaves uncertified:
+F = L + γ × c × max(0, K − C). Below 1 a short proof that certifies less gains on a long one that certifies
+more. A gamma other than 1 needs a free run, whose prompt states it. A proof that certifies almost nothing
+scores about 1 / γ, so scores of different gammas are not comparable
+([decisions/finishing-gamma.md](decisions/finishing-gamma.md)).
+
+## Libraries: searching and reading Mathlib (4 December 2026)
+
+An agent's proofs could always import Mathlib, and the prompt says so. What it could not do is look: `read_file`
+and `search_library` reach only the files of the Lean project that the run's surface shows. So it used the names
+it remembered, and where it remembered one that this version of Mathlib does not have, a compile was lost (in
+rnn-2nd-argmax3-real-ptl-1, `le_or_lt` three times; here the lemma is `le_or_gt`).
+
+A run can now offer whole libraries of general mathematics to search and read (core/open_lane/libraries.py):
+
+    open_lane:
+      libraries: [mathlib]
+
+A library is one description file, `core/open_lane/library/<name>/LIBRARY.yaml`: its title, its folder in the
+Lean project (`.lake/packages/mathlib`), the folder its source is under (`Mathlib/`), where its compiled modules
+are, its package name in `lake-manifest.json`, and a sentence for the agent. No code names a library, so adding
+one is adding a folder with its file. The default is none, and a run made before has none.
+
+What the agent gets, through the two tools it already has:
+
+- `search_library(query, library="mathlib", under="Mathlib/Order")`: the lines of every file of the library that
+  match the regular expression, as `file:line: text`. Lines that declare something (theorem, lemma, def and the
+  like) come first, each with the following lines of its statement; a declaration counts as one when the match
+  is in its name or its statement, not in a one-line proof that uses the name. `total` says how many lines
+  matched in all. Without `library` the search is the run's own files, as before.
+- `read_file(path)`: any file of the library, by the path a search shows (`Mathlib/Order/Defs/Lattice.lean`).
+
+A search or a read is no compile and is charged to no budget. A search of all of Mathlib (8,599 files, 2.3
+million lines) took one to three seconds on two cores. No path leaves the library (no `..`, no link, no other folder of the
+package), and the Lean project's own files stay behind the surface.
+
+Before the run, the start and the dry start check that the library is there and say what there is of it:
+
+    library: Mathlib at 1f414401f690: 8,599 source files the agent can search and read, every one compiled
+
+A source file without a compiled module can be found by a search and not imported; the line then says how many
+there are (in the Lean project: `lake exe cache get`). The run records the library's revision and these counts
+in `versions.json`.
+
+A second library is the Lean project's own, `mechlib`: MechLib, general theorems that Mathlib lacks (weighted
+averages, softmax, ReLU, linear functions over a box, margins, sizes of matrix products and more; the Lean
+project's `docs/MECHLIB.md`). A proof may import it since the Lean service's policy v22, and `MechLib/INDEX.md`
+lists every theorem with its statement. Build it in the Lean project with `lake build MechLib`. It states some of
+the proof ideas of the paper this work follows as general inequalities, so a run that is to find its arguments
+unaided does not offer it (docs/decisions/libraries.md).
+
+What the pipeline writes about a library (the tools' descriptions, a paragraph of the prompt) is held to the
+surfaces' forbidden expressions as everything it shows is. What Mathlib itself says is not: it is general
+mathematics, the same for every run and every network, and it holds no rule of the Lean project.
 
 ## Continuing an earlier run
 
@@ -530,6 +641,95 @@ for attention ones) and reports any network where it differs from the float coun
 max2 and attn-max2 network the two agree. The run halts on a count above the exact reference; a Lean count
 above the float count alone is flagged in the record (`reference_warning`), since that count is an
 approximation.
+
+## Networks on real inputs (2 December 2026)
+
+A network can read real numbers, each from the standard normal distribution, as ARC's AlgZoo networks do
+(`models/rnn-2nd-argmax3-real`, the 3-number networks of the grid run, and `models/rnn-2nd-argmax10-real`, the
+432-weight networks; one architecture and task, model.py and task.py being copies). The Lean service's policy v20 (its docs/REAL_INPUTS.md) gives such a network a
+claim about cells: each number's line is cut into bins of equal probability, a cell is one bin per position, and
+a count n of the C cells claims n / C <= P(the network answers correctly). A cell counts only if every real
+input in it is answered correctly.
+
+- **The model folder.** task.py says `ENCODING = "real"` (core/inputs.py): the module reads one number per
+  position, shape (batch, positions, 1), and the input space is the cells (bins per position). config.yaml says
+  `open_lane.inputs: real`, and the folder loader checks that the two agree. The weights hold the table of
+  cut-point bounds, `bin_lo` and `bin_hi` (`core.inputs.normal_cut_table`, equal to the service's
+  scripts/normal_table.py), as parameters the forward pass does not read; the service tests the table exactly.
+- **The zoo** (`models/rnn-2nd-argmax10-real/make_zoo.py`, with `--folder` for the other folder). P(right) is estimated from 2^24 real inputs drawn
+  from the normal (`real_sample`), and `real_correct` is that share of the cells: an estimate that no count
+  reaches, since a cell whose inputs do not all have one label is never right everywhere. There is no mask.
+- **E and B** (`core.check.checker.extraction_and_cell_costs`): E counts every weight, the table included, as the
+  service does; B is E plus, per cell, the charge of the rule for one cell (`I.rcell`: twice the single rule's
+  price of each operation and the final comparison; 154 on the 3-number network, 5,865 on the 432-weight
+  network). The fallback of cost of finishing is that charge per cell. Since 3 December 2026 a run's agent is not
+  given that rule (below), so B is a price, the cell-by-cell price, and no proof at that price is supplied.
+- **The run.** A run takes `open_lane.inputs` from the folder (it cannot set it) and must be compiled
+  (`open_lane.instance: compiled`; the service runs a checker on such a network compiled, after testing its
+  table). Its templates are `open_lane_discovery_real_v2`, `open_lane_formalization_real_v2` and
+  `open_lane_real_v2`: the compiled run's with the passages about inputs, brute force and the specification
+  rewritten and nothing else (core/open_lane/real_inputs.py; tests/test_real_inputs_prompt.py checks each
+  against its token template). Version 1, which the first run on real inputs had, spoke of a rule for one cell
+  in three passages; version 2 speaks of a price and of a worked example whose test accepts no cell. The soundness statement asked of a checker is
+
+      ∀ w c n cost, QuantileBounds task.bins w →
+        CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → CellsBound n graph w task
+
+- **What the agent is shown** is the minimal surface for such networks, `minimal-real` (core/open_lane/surface/;
+  a surface may now extend another): the minimal one with the mathematics about the inputs, which is the
+  specification on real inputs, the bins, the table of cut-point bounds and what it says of a bin's numbers
+  (`BinTables.lean`, `CutPoints.lean`), and counting cells; and nothing that names the fixed rules. Not the
+  measure theory behind the count. And, since 3 December 2026, not the rule for one cell (`Interp.rcell`), which
+  the first run on real inputs was shown: it applies bounds to the network, and the Lean service (policy v21)
+  refuses to score a minimal-knowledge checker that calls it. The worked example
+  (`examples/open_lane/rnn_real_tiny_start`) goes through every cell with a test of one cell that accepts none.
+- **Arithmetic on ranges, for every run** (3 December 2026, docs/decisions/ranges-for-every-run.md): the minimal
+  surface, and so every run on tokens or on real inputs, shows `CompactCheck/RangeOps.lean` (counted
+  computations on a pair of bounds, on the allowlist) and `CompactCheck/Ranges.lean` (the rules, their proofs,
+  what the counted computations return) whole, and every prompt pastes them (the surface's `pasted`, before
+  open_lane.extra_sources). They are arithmetic: neither names a graph, a task or a group of inputs.
+- **The Lean project** at the lock's commit, built with Mathlib's measure theory and every module the surface
+  shows: `lake exe cache get`, then `lake build CompactCheck.Ranges CompactCheck.SpecReal CompactCheck.CellRule
+  CompactCheck.QuantileTest CompactCheck.SemanticsKernel CompactCheck.Soundness CompactCheck.CountedOps
+  CompactCheck.CountedGeneralSound compactcheck acceptcheck` (the run's preflight asks Lean about each shown
+  module).
+- **The configs**, per network a base, its run (set up as the grid run on that network was) and its dry start
+  `-dry`. Since 3 December 2026 the probe (`config/pilot/start/<model>-probe/Probe.lean`) does arithmetic on ranges
+  with the table (196,224 operations) and counts no cell; before, it ran the rule for one cell on 1,024 cells.
+  On the footing of that day: `rnn-2nd-argmax3-real-ptl-2` and `rnn-2nd-argmax10-real-ptl-1`, and on tokens
+  `linear-max4-ptl-3` and `attn-max4-ptl-2`. All four dry starts are READY in the cloud (landlock), the checker's
+  own code run as machine code. The entries below are from before that day:
+  - `config/pilot/rnn-2nd-argmax3-real*.yaml` (3 December 2026): seed 0 of `models/rnn-2nd-argmax3-real`, the
+    network of the grid run rnn-2nd-argmax3-ptl-1; 2^30 cells, E 2,078, B 165,356,242,974. The dry start is READY
+    in the cloud (landlock): the probe is accepted and scored, 846 cells (as a float computation predicted), bill
+    157,080 (1,020 cells run at 154), its check 29 s. The whole loop runs on the run's config with a scripted
+    stand-in for the agent and the real service (tests/test_rnn_2nd_argmax3_real.py).
+  - `config/pilot/rnn-2nd-argmax10-real*.yaml` (2 December 2026): seed 5 of `models/rnn-2nd-argmax10-real`,
+    the network of ARC's challenge; 2^100 cells. Dry start READY: 0 cells, bill 5,982,300 (1,020 cells run at
+    5,865).
+- **What the rule for one cell certifies** (`python3 models/rnn-2nd-argmax10-real/cell_reach.py [--folder F]`:
+  floats, 200,000 drawn cells; the Lean rule agrees with such a computation wherever the two were compared).
+
+  | Share of all cells | 3 numbers (seed 0) | 10 numbers (seed 5) |
+  | --- | ---: | ---: |
+  | the network is right on (share of real inputs) | 98.45% | 95.31% |
+  | right at the corners and 64 points of the cell | 97.40% | 92.4% (2,000 cells) |
+  | the rule for one cell accepts | 69.17% | none |
+  | linear on the box and right at its corners | 95.88% | 73.5% (2,000 cells) |
+
+  The rule bounds the network over a cell's box with intervals, which widen at every step: the mean width of a
+  hidden unit's interval is 0.013, 0.076, 0.33 over the 3-number network's steps and reaches 83 after the tenth
+  step of the 10-number network (the logits' ranges about 1,900, while the logits move by about 0.6 within a
+  cell). So on 3 numbers the score's reference, the rule for one cell on every cell, would certify about 69% of
+  the probability, and the price the score puts on the right cells a proof leaves is a price: the rule cannot
+  certify three in ten of them. On 10 numbers it certifies nothing, and any certified probability is the
+  agent's own argument. The test of the grid run's proof (every unit keeps its sign at the corners, and the
+  logits are right at the corners) is exact on a real box and reaches further than the rule; the agent is told
+  neither. (A bound that keeps the hidden units' dependence on the inputs, affine arithmetic, accepts 188 of
+  200 drawn cells of the 10-number network, all of those right at 258 points each: measured in floats, not in
+  the library.)
+- `tests/rnn2nd_real_tiny` (3 numbers in 8 bins, ARC's untrained networks) and `tests/rnn2nd_real3` (seeds 0 and
+  1 of the 3-number networks in 1,024 bins) are the service's test networks on real inputs.
 
 ## Backends
 
