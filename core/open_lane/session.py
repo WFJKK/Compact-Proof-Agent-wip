@@ -221,7 +221,6 @@ def kill_tree(pid: int) -> None:
         except psutil.Error:
             pass
     psutil.wait_procs(procs, timeout=10)
-IMPORT_LINE = re.compile(r"^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)\s*$")  # as the service reads imports
 ROUND_DIR = re.compile(r"^round_(\d+)$")
 
 
@@ -229,19 +228,9 @@ class ToolError(ValueError):
     """A tool refused the call: the message goes back to the agent."""
 
 
-def module_imports(text: str) -> list[str]:
-    """The imports at the head of a module, read as the service reads them: blank lines and `--` comments are
-    skipped, and the first other line ends the imports."""
-    out = []
-    for line in text.splitlines():
-        s = line.strip()
-        if not s or s.startswith("--"):
-            continue
-        m = IMPORT_LINE.match(line)
-        if not m:
-            break
-        out.append(m.group(1))
-    return out
+# The imports at the head of a module, read as the service reads them: blank lines and `--` comments are skipped,
+# and the first other line ends the imports (one reading for the session and the libraries' own checks).
+module_imports = libraries.module_imports
 
 
 def module_name(rel: str) -> str:
@@ -1179,6 +1168,11 @@ class Session:
             if edits is not None:
                 source = self._edited(path, edits)
             src = self.workspace / path
+            refused = self._refused_imports(path, source)
+            if refused:  # nothing is compiled or spent; the source is kept, as every source is
+                src.parent.mkdir(parents=True, exist_ok=True)
+                src.write_text(source)
+                raise ToolError(f"{refused}. {path} is saved, not compiled.")
             self._check_budget("lean_check")
             if discovery:
                 try:
@@ -1602,10 +1596,12 @@ class Session:
                 except UnicodeDecodeError:
                     raise ToolError(f"{path} is not text ({p.stat().st_size:,} bytes): load it in run_python") from None
             elif isinstance(path, str) and any(path.startswith(lib["prefix"]) for lib in self.libraries()):
-                p = libraries.served(self.libraries(), self.lean_project, path)  # a file of a library the run offers
-                if p is None:
+                # a file of a library the run offers, as the library serves it (its index without what it leaves out)
+                whole = libraries.served_text(self.libraries(), self.lean_project, path)
+                if whole is None:
                     raise ToolError(f"no file {path} in the libraries this run offers (search_library with `library` shows "
                                     "the paths there are)")
+                return self._read_lines(path, whole, start, lines, args, t0)
             else:
                 surface = self.surface()
                 p = surfaces.served(surface, self.lean_project, path)
@@ -1819,6 +1815,10 @@ class Session:
             if lock:  # the locked modules always go along, so the constants the manifest names are the locked ones
                 modules = list(dict.fromkeys(list(modules) + list(lock["modules"])))
             modules = self.with_imports(modules)
+            for m in modules:
+                refused = self._refused_imports(m, (self.workspace / m).read_text()) if (self.workspace / m).is_file() else None
+                if refused:
+                    raise ToolError(f"{refused}. Nothing was submitted.")
             self._check_budget("submit_candidate")
             if discovery:
                 probe = self._probe("auxiliary", SUBMIT_TIMEOUT_S if left is None else min(SUBMIT_TIMEOUT_S, left), {**tag, "theorem": theorem})
@@ -1992,6 +1992,16 @@ class Session:
     def run_dir(self) -> Path:
         """The run's folder, for a session at <run>/round_<k>/attempt_<j>/open_lane (else the session's folder)."""
         return self.path.parent.parent.parent if round_of(self.path) is not None else self.path
+
+    def _refused_imports(self, rel: str, source: str) -> str | None:
+        """Why a module may not be compiled or submitted in this run: it imports a module of a library that the
+        run does not offer, or a file the run's view of that library leaves out (core.open_lane.libraries:
+        refused_import). None when every import may stand; the Lean service judges the rest."""
+        for name in module_imports(source):
+            why = libraries.refused_import(self.libraries(), self.lean_project, name)
+            if why:
+                return f"{rel} imports {name}, which {why}"
+        return None
 
     def with_imports(self, modules: list[str]) -> list[str]:
         """The modules, and after them every module of the workspace they import, directly or not: the service

@@ -88,7 +88,7 @@ def _session(tmp_path: Path, project: Path, name: str = "run", **open_lane) -> S
 def test_mathlib_is_a_library_by_its_description_file_and_a_run_names_the_libraries_it_offers(tmp_path, stand_in_surface):
     """One file describes the library; no code names it. A run offers none unless it says so, and an unknown
     name is refused before the run starts."""
-    assert libraries.known() == ["mathlib", "mechlib"]
+    assert libraries.known() == ["mathlib", "mechlib", "mechlib-plus"]
     lib = libraries.definition("mathlib")
     assert (lib["title"], lib["root"], lib["prefix"], lib["suffixes"]) == ("Mathlib", ".lake/packages/mathlib", "Mathlib/", [".lean"])
     assert lib["compiled"] == ".lake/build/lib/lean" and lib["package"] == "mathlib" and "import Mathlib.Order.Lattice" in lib["note"]
@@ -98,7 +98,7 @@ def test_mathlib_is_a_library_by_its_description_file_and_a_run_names_the_librar
     project = stand_in(tmp_path)
     assert merge(_cfg(tmp_path, project))["open_lane"]["libraries"] == [] and libraries.of_run(merge(_cfg(tmp_path, project))) == []
     assert libraries.of_run(merge(_cfg(tmp_path, project, libraries=["mathlib"]))) == [lib]
-    for bad, why in ((["mathlibx"], "no library 'mathlibx': the libraries are mathlib, mechlib"), ("mathlib", "must be a list of library names"),
+    for bad, why in ((["mathlibx"], "no library 'mathlibx': the libraries are mathlib, mechlib, mechlib-plus"), ("mathlib", "must be a list of library names"),
                      (["mathlib", "mathlib"], "each once"), (["../x"], "no library")):
         with pytest.raises(RunConfigError, match=why):
             merge(_cfg(tmp_path, project, libraries=bad))
@@ -107,8 +107,10 @@ def test_mathlib_is_a_library_by_its_description_file_and_a_run_names_the_librar
 
 
 def test_the_runs_prepared_for_repetition_offer_mathlib_and_the_runs_made_before_do_not():
-    for name in ("linear-max4-ptl-3", "attn-max4-ptl-2", "rnn-2nd-argmax3-real-ptl-2", "rnn-2nd-argmax10-real-ptl-1"):
-        assert load_run_config(REPO_ROOT / "config" / "pilot" / f"{name}.yaml")["open_lane"]["libraries"] == ["mathlib", "mechlib"], name
+    """The prepared runs give the agent everything, as runs on Mathlib give all of Mathlib: the whole of MechLib."""
+    for name in ("linear-max4-ptl-3", "attn-max4-ptl-2", "rnn-2nd-argmax3-real-ptl-2", "rnn-2nd-argmax10-real-ptl-1",
+                 "linear-max4-free-1", "attn-max4-free-1", "rnn-2nd-argmax3-real-free-1", "rnn-2nd-argmax10-real-free-1"):
+        assert load_run_config(REPO_ROOT / "config" / "pilot" / f"{name}.yaml")["open_lane"]["libraries"] == ["mathlib", "mechlib-plus"], name
     for name in ("linear-max4-ptl-1", "attn-max4-ptl-1", "rnn-2nd-argmax3-real-ptl-1"):
         assert load_run_config(REPO_ROOT / "config" / "pilot" / f"{name}.yaml")["open_lane"]["libraries"] == [], name
 
@@ -170,12 +172,13 @@ def test_what_a_run_records_of_a_library_and_that_it_must_be_there(tmp_path):
     project = stand_in(tmp_path)
     lib = libraries.definition("mathlib")
     s = libraries.status(lib, project)
-    assert s == {"name": "mathlib", "title": "Mathlib", "files": 3, "modules": 3, "compiled": 2, "revision": "abc123def4567890"}
+    assert s == {"name": "mathlib", "title": "Mathlib", "files": 3, "modules": 3, "compiled": 2, "revision": "abc123def4567890",
+                 "left_out": []}
     assert libraries.status_line(s) == ("Mathlib at abc123def456: 3 source files the agent can search and read; 1 of them have no "
                                         "compiled module here, and an import of one of those fails")
     assert libraries.status_line({**s, "compiled": 3}).endswith("search and read, every one compiled")
     # a list of the theorems kept beside a library's files is searched and read, and is not a module to compile
-    kit = libraries.definition("mechlib")
+    kit = libraries.definition("mechlib-plus")
     for rel, text in {"MechLib/Margins.lean": "theorem lt_of_margin : True := trivial", "MechLib/INDEX.md": "- `lt_of_margin`: ..."}.items():
         (project / rel).parent.mkdir(parents=True, exist_ok=True)
         (project / rel).write_text(text)
@@ -280,8 +283,210 @@ def test_what_a_library_adds_to_the_prompt_matches_nothing_the_surfaces_forbid()
         assert surfaces.matches(added, surfaces.definition(name)["forbidden"]) == [], name
 
 
+# two views of MechLib: mechlib leaves out three files, mechlib-plus is all of it --------------------------
+LEFT_OUT = ["MechLib/MeanDiff.lean", "MechLib/Rearrange.lean", "MechLib/RowSpread.lean"]
+INDEX = """# MechLib: general theorems
+
+Import one with `import MechLib.<File>`.
+
+6 declarations in 5 files.
+
+## `MechLib/Margins.lean`: Margins
+
+- `lt_of_margin`: `: True`
+
+## `MechLib/MeanDiff.lean`: One variable at a time
+
+- `le_add_of_summary`: `: True`
+- `mean_diff_bound`: `: True`
+
+## `MechLib/Rearrange.lean`: Which arrangement is largest
+
+- `sum_mul_swap_sub`: `: True`
+
+## `MechLib/RowSpread.lean`: The spread of a row
+
+- `sum_mul_sub_le_sum_abs_mul`: `: True`
+
+## `MechLib/Softmax.lean`: Softmax
+
+- `softmax_pos`: `: True`
+"""
+
+
+def mechlib_stand_in(project: Path) -> Path:
+    """A five-file MechLib in a stand-in Lean project, with its index: three of the files are the ones mechlib
+    leaves out, and each of them declares what the index lists for it."""
+    files = {"MechLib/Basic.lean": "import Mathlib.Order.Basic\n\ntheorem basic_fact : True := trivial\n",
+             "MechLib/Margins.lean": "import MechLib.Basic\n\ntheorem lt_of_margin : True := trivial\n",
+             "MechLib/Softmax.lean": "import MechLib.Basic\n\ntheorem softmax_pos : True := trivial\n",
+             "MechLib/MeanDiff.lean": "import MechLib.Basic\n\ntheorem le_add_of_summary : True := trivial\n"
+                                      "theorem mean_diff_bound : True := trivial\n",
+             "MechLib/Rearrange.lean": "import MechLib.Basic\n\ntheorem sum_mul_swap_sub : True := trivial\n",
+             "MechLib/RowSpread.lean": "import MechLib.Basic\n\ntheorem sum_mul_sub_le_sum_abs_mul : True := trivial\n",
+             "MechLib/INDEX.md": INDEX, "MechLib.lean": "import MechLib.Margins\nimport MechLib.MeanDiff\n"}
+    for rel, text in files.items():
+        (project / rel).parent.mkdir(parents=True, exist_ok=True)
+        (project / rel).write_text(text)
+    libraries._FILES.clear()
+    return project
+
+
+def test_mechlib_and_mechlib_plus_are_two_views_of_the_same_files():
+    base, plus = libraries.definition("mechlib"), libraries.definition("mechlib-plus")
+    assert base["exclude"] == LEFT_OUT and plus["exclude"] == [] and base["index"] == plus["index"] == "MechLib/INDEX.md"
+    assert base["imports"] == plus["imports"] == "offered" and libraries.definition("mathlib")["imports"] == "always"
+    # what the agent reads of them is the same: the title, the note, the namespace
+    assert {k: base[k] for k in ("title", "note", "namespace", "root", "prefix")} == {k: plus[k] for k in ("title", "note", "namespace", "root", "prefix")}
+    assert libraries.same_files(base, plus) and not libraries.same_files(base, libraries.definition("mathlib"))
+    assert libraries.guarded_roots() == {"MechLib": ["mechlib", "mechlib-plus"]}
+    assert libraries.module_of("MechLib/Margins.lean") == "MechLib.Margins" and libraries.module_of("MechLib/INDEX.md") is None
+
+
+def test_a_library_file_says_what_it_leaves_out_and_is_refused_when_that_is_not_a_file_of_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(libraries, "LIB_DIR", tmp_path)
+    (tmp_path / "kit").mkdir()
+    head = "title: Kit\nroot: .\nprefix: Kit/\nsuffixes: [.lean, .md]\n"
+    for extra, why in (("exclude: [Other/A.lean]\n", "exclude names files of it"), ("exclude: [Kit/A.olean]\n", "exclude names files of it"),
+                       ("exclude: Kit/A.lean\n", "exclude is a list"), ("exclude: [../Kit/A.lean]\n", "without '..'"),
+                       ("index: Kit/A.lean\nexclude: [Kit/A.lean]\n", "its index cannot be a file it leaves out"),
+                       ("imports: sometimes\n", "imports is `offered`")):
+        (tmp_path / "kit" / "LIBRARY.yaml").write_text(head + extra)
+        with pytest.raises(libraries.LibraryError, match=why):
+            libraries.definition("kit")
+    (tmp_path / "kit" / "LIBRARY.yaml").write_text(head + "exclude: [Kit/B.lean, Kit/A.lean, Kit/A.lean]\nindex: Kit/I.md\n")
+    kit = libraries.definition("kit")
+    assert (kit["exclude"], kit["index"], kit["imports"]) == (["Kit/A.lean", "Kit/B.lean"], "Kit/I.md", "always")
+
+
+def test_mechlib_leaves_out_its_three_files_from_the_listing_the_search_the_reads_and_the_index(tmp_path):
+    project = mechlib_stand_in(fake_project(tmp_path))
+    base, plus = libraries.definition("mechlib"), libraries.definition("mechlib-plus")
+    assert [rel for rel, _ in libraries.files(base, project)] == ["MechLib/Basic.lean", "MechLib/INDEX.md", "MechLib/Margins.lean",
+                                                                  "MechLib/Softmax.lean"]
+    assert len(libraries.files(plus, project)) == 7
+    # no spelling of a left-out file reaches it; mechlib-plus serves it by its own path only
+    for path in LEFT_OUT + ["MechLib/./MeanDiff.lean", "MechLib//MeanDiff.lean", "MechLib/meandiff.lean", "MechLib/MEANDIFF.lean"]:
+        assert libraries.served([base], project, path) is None and libraries.served_text([base], project, path) is None, path
+    assert libraries.served([plus], project, "MechLib/MeanDiff.lean") == project / "MechLib" / "MeanDiff.lean"
+    assert libraries.served([plus], project, "MechLib/./MeanDiff.lean") is None
+    # the index without their sections, the count of what it lists counted again; the whole index in mechlib-plus
+    index = libraries.served_text([base], project, "MechLib/INDEX.md")
+    assert "2 declarations in 2 files." in index and "6 declarations" not in index
+    assert [line for line in index.splitlines() if line.startswith("## ")] == ["## `MechLib/Margins.lean`: Margins",
+                                                                              "## `MechLib/Softmax.lean`: Softmax"]
+    for name in ("MeanDiff", "Rearrange", "RowSpread", "le_add_of_summary", "mean_diff_bound", "sum_mul_swap_sub", "sum_mul_sub_le_sum_abs_mul"):
+        assert name not in index, name
+    assert index.startswith("# MechLib: general theorems\n\nImport one with") and index.endswith("- `softmax_pos`: `: True`\n")
+    assert libraries.served_text([plus], project, "MechLib/INDEX.md") == INDEX
+    # a search finds nothing of them, in their files or in the index; in mechlib-plus it finds both
+    rx = re.compile("le_add_of_summary|sum_mul_swap_sub|sum_mul_sub_le_sum_abs_mul|MeanDiff|RowSpread|Rearrange")
+    assert libraries.search(base, project, rx, 20)["total"] == 0
+    found = libraries.search(plus, project, rx, 20)
+    assert found["declarations"] == 3 and found["total"] == 9
+    assert libraries.search(base, project, re.compile("lt_of_margin|softmax_pos"), 20)["total"] == 4
+
+
+def test_a_run_offering_mechlib_starts_only_where_the_files_it_leaves_out_are_there_and_stay_apart(tmp_path):
+    project = mechlib_stand_in(fake_project(tmp_path))
+    base, plus = libraries.definition("mechlib"), libraries.definition("mechlib-plus")
+    s = libraries.check([base], project)[0]
+    assert (s["files"], s["modules"], s["left_out"]) == (4, 3, LEFT_OUT)
+    assert libraries.status_line(s).startswith("MechLib: 4 source files the agent can search and read (as mechlib, which leaves out "
+                                               "MechLib/MeanDiff.lean, MechLib/Rearrange.lean, MechLib/RowSpread.lean)")
+    assert libraries.check([plus], project)[0]["left_out"] == []
+    with pytest.raises(libraries.LibraryError, match="two views of the same files: offer one"):
+        libraries.check([base, plus], project)
+    # a file it leaves out is gone (renamed, say): the library file must be brought up to date first
+    (project / "MechLib" / "RowSpread.lean").rename(project / "MechLib" / "Spread.lean")
+    libraries._FILES.clear()
+    with pytest.raises(libraries.LibraryError, match="leaves out MechLib/RowSpread.lean, which the Lean project does not have"):
+        libraries.check([base], project)
+    (project / "MechLib" / "Spread.lean").rename(project / "MechLib" / "RowSpread.lean")
+    # a file it serves imports one it leaves out: the left-out theorems would come along with every import of it
+    (project / "MechLib" / "Margins.lean").write_text("import MechLib.Basic\nimport MechLib.MeanDiff\n\ntheorem lt_of_margin : True := trivial\n")
+    libraries._FILES.clear()
+    with pytest.raises(libraries.LibraryError, match="serves MechLib/Margins.lean, which imports MechLib.MeanDiff"):
+        libraries.check([base], project)
+    assert libraries.check([plus], project)  # nothing is left out there
+
+
+def test_a_proof_imports_a_mechlib_file_only_where_the_run_offers_it(tmp_path, stand_in_surface):
+    project = mechlib_stand_in(stand_in(tmp_path))
+    mathlib, base, plus = (libraries.definition(n) for n in ("mathlib", "mechlib", "mechlib-plus"))
+    assert libraries.importable([mathlib, base], project) == {"MechLib.Basic", "MechLib.Margins", "MechLib.Softmax"}
+    assert libraries.importable([mathlib, plus], project) == {"MechLib.Basic", "MechLib.Margins", "MechLib.Softmax", "MechLib.MeanDiff",
+                                                              "MechLib.Rearrange", "MechLib.RowSpread"}
+    for name, only_mathlib, with_base, with_plus in (
+            ("MechLib.Margins", "is not importable in this run", None, None),
+            ("MechLib.MeanDiff", "is not importable in this run", "is not a module of MechLib as this run offers it", None),
+            ("MechLib", "is not importable in this run", "would import the whole of MechLib", "would import the whole of MechLib"),
+            ("MechLib.Missing", "is not importable in this run", "is not a module of MechLib", "is not a module of MechLib"),
+            ("Mathlib.Order.Lattice", None, None, None), ("CompactCheck.Spec", None, None, None), ("MechLibrary.A", None, None, None)):
+        for libs, want in (([mathlib], only_mathlib), ([mathlib, base], with_base), ([mathlib, plus], with_plus)):
+            got = libraries.refused_import(libs, project, name)
+            assert (got is None) if want is None else (got is not None and got.startswith(want)), (name, [lib["name"] for lib in libs], got)
+    # nothing the refusal says names a file the run leaves out, beyond the name the agent wrote
+    said = libraries.refused_import([mathlib, base], project, "MechLib.Margins2")
+    assert all(n not in said for n in ("MeanDiff", "Rearrange", "RowSpread", "plus"))
+    # a run names one view: the setting is refused before the run starts
+    with pytest.raises(RunConfigError, match="names mechlib and mechlib-plus, two views of the same files: name one"):
+        merge(_cfg(tmp_path, project, libraries=["mathlib", "mechlib", "mechlib-plus"]))
+
+
+def _compiles(calls: list):
+    def service(self, args, timeout_s):
+        calls.append(args[0])
+        return {"ok": True, "messages": ""}
+    return service
+
+
+def test_the_session_refuses_an_import_of_a_left_out_file_before_anything_is_compiled_or_spent(tmp_path, stand_in_surface, monkeypatch):
+    project = mechlib_stand_in(stand_in(tmp_path))
+    calls = []
+    monkeypatch.setattr(Session, "_service", _compiles(calls))
+    s = _session(tmp_path, project, libraries=["mathlib", "mechlib"])
+    ok = s.call("lean_check", {"path": "Candidate/A.lean", "network": NET, "claimed_count": 0,
+                               "source": "import MechLib.Margins\nimport Mathlib.Order.Lattice\n\ntheorem t : True := trivial\n"})
+    assert ok["ok"] and calls == ["compile"] and s.state["used"]["lean_check"] == 1
+    for imported, why in (("MechLib.MeanDiff", "which is not a module of MechLib as this run offers it"),
+                          ("MechLib", "which would import the whole of MechLib")):
+        source = f"-- a draft\nimport MechLib.Margins\nimport {imported}\n\ntheorem u : True := trivial\n"
+        with pytest.raises(ToolError, match=rf"Candidate/B.lean imports {imported}, {why}.*Candidate/B.lean is saved, not compiled"):
+            s.call("lean_check", {"path": "Candidate/B.lean", "network": NET, "claimed_count": 0, "source": source})
+        assert (s.workspace / "Candidate" / "B.lean").read_text() == source  # kept, as every source is
+    assert calls == ["compile"] and s.state["used"]["lean_check"] == 1  # neither compiled nor charged
+    # mended by an edit, it compiles
+    fixed = s.call("lean_check", {"path": "Candidate/B.lean", "network": NET, "claimed_count": 0,
+                                  "edits": [{"old": "import MechLib\n", "new": ""}]})
+    assert fixed["ok"] and calls == ["compile", "compile"]
+    # a submission carries every module it imports: one of them importing a left-out file stops it before the service
+    (s.workspace / "Candidate" / "C.lean").write_text("import MechLib.RowSpread\n\ntheorem v : True := trivial\n")
+    (s.workspace / "Candidate" / "D.lean").write_text("import Candidate.C\n\ntheorem w : True := trivial\n")
+    with pytest.raises(ToolError, match="Candidate/C.lean imports MechLib.RowSpread, which is not a module of MechLib as this run "
+                                        "offers it.*Nothing was submitted"):
+        s.call("submit_candidate", {"network": NET, "claimed_count": 0, "theorem": "Candidate.D.w", "modules": ["Candidate/D.lean"]})
+    assert calls == ["compile", "compile"] and s.state["used"]["submit_candidate"] == 0 and not (s.path / "submissions").exists()
+    # what the agent reads: the index without the left-out sections, and no file of them
+    index = s.call("read_file", {"path": "MechLib/INDEX.md"})
+    assert "2 declarations in 2 files." in index["text"] and "MeanDiff" not in index["text"]
+    with pytest.raises(ToolError, match="no file MechLib/MeanDiff.lean in the libraries this run offers"):
+        s.call("read_file", {"path": "MechLib/MeanDiff.lean"})
+    assert s.call("search_library", {"query": "le_add_of_summary", "library": "mechlib"})["text"] == "(no match)"
+    # with mechlib-plus the same import compiles, and a run that offers no MechLib refuses every MechLib import
+    plus = _session(tmp_path, project, name="plus", libraries=["mathlib", "mechlib-plus"])
+    assert plus.call("lean_check", {"path": "Candidate/B.lean", "network": NET, "claimed_count": 0,
+                                    "source": "import MechLib.MeanDiff\n\ntheorem u : True := trivial\n"})["ok"]
+    none = _session(tmp_path, project, name="none", libraries=["mathlib"])
+    with pytest.raises(ToolError, match="imports MechLib.Margins, which is not importable in this run: it offers no library"):
+        none.call("lean_check", {"path": "Candidate/B.lean", "network": NET, "claimed_count": 0,
+                                 "source": "import MechLib.Margins\n\ntheorem u : True := trivial\n"})
+    assert none.call("lean_check", {"path": "Candidate/E.lean", "network": NET, "claimed_count": 0,
+                                    "source": "import Mathlib.Order.Lattice\n\ntheorem u : True := trivial\n"})["ok"]
+
+
 # the Mathlib of the Lean project ---------------------------------------------------------------------
-needs_mathlib = pytest.mark.skipif(PROJECT is None or not (PROJECT / ".lake" / "packages" / "mathlib" / "Mathlib").is_dir(),
+needs_mathlib =pytest.mark.skipif(PROJECT is None or not (PROJECT / ".lake" / "packages" / "mathlib" / "Mathlib").is_dir(),
                                    reason="needs the Lean project with Mathlib's source")
 
 
@@ -324,21 +529,45 @@ def test_the_projects_own_library_of_general_theorems_is_searched_and_read(tmp_p
     """MechLib as the Lean project has it: the bound on a softmax weight from a gap between scores is found by
     what it says, its list of theorems is read, and nothing of the project's own side is in it."""
     libraries._FILES.clear()
-    s = _session(tmp_path, fake_project(tmp_path), libraries=["mathlib", "mechlib"])
+    s = _session(tmp_path, fake_project(tmp_path), libraries=["mathlib", "mechlib-plus"])
     s.lean_project = PROJECT
-    assert [lib["name"] for lib in s.libraries()] == ["mathlib", "mechlib"]
-    assert s.tools["search_library"]["schema"]["properties"]["library"]["enum"] == ["mathlib", "mechlib"]
-    found = s.call("search_library", {"query": r"softmax .*≥|≤ softmax", "library": "mechlib"})
+    assert [lib["name"] for lib in s.libraries()] == ["mathlib", "mechlib-plus"]
+    assert s.tools["search_library"]["schema"]["properties"]["library"]["enum"] == ["mathlib", "mechlib-plus"]
+    found = s.call("search_library", {"query": r"softmax .*≥|≤ softmax", "library": "mechlib-plus"})
     assert "MechLib/Softmax.lean" in found["text"] and "theorem softmax_ge_of_gap" in found["text"]
     assert "1 / (1 + ((s.card : ℝ) - 1) * Real.exp (-g)) ≤ softmax s z i" in found["text"]
     index = s.call("read_file", {"path": "MechLib/INDEX.md", "lines": 400})
     assert "# MechLib: general theorems" in index["text"] and index["total_lines"] > 150
     for name in ("le_add_of_summary", "sum_mul_sub_le_sum_abs_mul", "sum_mul_swap_sub", "relu_le_chord", "sum_sq_mulVec_le_of_gram"):
-        hit = s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})
+        hit = s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib-plus"})
         assert hit["declarations"] == 1, name
-    assert s.call("search_library", {"query": r"CompactCheck|Protected\.|numCorrect", "library": "mechlib"})["total"] == 0
+    assert s.call("search_library", {"query": r"CompactCheck|Protected\.|numCorrect", "library": "mechlib-plus"})["total"] == 0
     status = libraries.status(s.libraries()[1], PROJECT)
     assert status["modules"] >= 14 and status["files"] == status["modules"] + 1
+
+
+@needs_mechlib
+def test_the_real_mechlib_without_its_three_shortcut_files(tmp_path, stand_in_surface):
+    """MechLib as the Lean project has it, through mechlib: the three files are there and apart (the run would
+    start), the index lists the rest and counts it, and their theorems are found nowhere; mechlib-plus finds them."""
+    libraries._FILES.clear()
+    s = _session(tmp_path, fake_project(tmp_path), libraries=["mathlib", "mechlib"])
+    s.lean_project = PROJECT
+    base, plus = s.libraries()[1], libraries.definition("mechlib-plus")
+    assert libraries.check([base], PROJECT)[0]["files"] == libraries.check([plus], PROJECT)[0]["files"] - 3
+    index = s.call("read_file", {"path": "MechLib/INDEX.md", "lines": 400})["text"]
+    whole = (PROJECT / "MechLib" / "INDEX.md").read_text()
+    counts = re.search(r"(\d+) declarations in (\d+) files\.", index)
+    sections = [rel for rel in re.findall(r"^## `([^`]+)`", whole, re.M) if rel not in LEFT_OUT]
+    entries = sum(1 for line in libraries.text(base, "MechLib/INDEX.md", PROJECT / "MechLib" / "INDEX.md").splitlines() if line.startswith("- `"))
+    assert (int(counts.group(1)), int(counts.group(2))) == (entries, len(sections)) and len(sections) >= 13
+    for rel in LEFT_OUT:
+        assert rel not in index
+    for name in ("le_add_of_summary", "sum_mul_sub_le_sum_abs_mul", "sum_mul_swap_sub"):  # one of each left-out file
+        assert s.call("search_library", {"query": rf"\b{name}\b", "library": "mechlib"})["text"] == "(no match)", name
+        assert libraries.search(plus, PROJECT, re.compile(rf"theorem {name}\b"), 5)["declarations"] == 1, name
+    for name in ("relu_le_chord", "sum_sq_mulVec_le_of_gram", "softmax_ge_of_gap"):
+        assert s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})["declarations"] == 1, name
 
 
 

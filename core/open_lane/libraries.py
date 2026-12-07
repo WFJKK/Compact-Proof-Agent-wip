@@ -15,10 +15,19 @@ A library is described by one file, core/open_lane/library/<name>/LIBRARY.yaml:
               for the check that every source file has a compiled module, without which an import of it fails
     package   its name in the Lean project's lake-manifest.json, for the revision a run records; optional
     note      a sentence or two for the agent
+    namespace the Lean namespace its declarations are in, for the record of what a proof uses; optional
+    exclude   files under prefix that this library leaves out: never searched or read, left out of its index,
+              and not importable in a run that offers it; optional
+    index     the file that lists its theorems in one section per file, each headed `## `<path>``: served
+              without the sections of the files it leaves out, its count line counted again; optional
+    imports   `offered`: a proof may import a module of it only in a run that offers it, and only a file the
+              run's library serves (the session refuses any other import of such a module before Lean sees
+              it); `always` (the default, Mathlib): its modules are importable in every run
 
 A run names the libraries it offers (open_lane.libraries, a list of names); a run that names none has none, as
 every run before 4 December 2026. Nothing in the pipeline's code names a library: adding one is adding a folder
-with its file.
+with its file. Two libraries may be views of the same files (mechlib, the general theorems; mechlib-plus, those
+and the files that carry the shortcuts of a published proof); a run offers at most one of them.
 
 What the agent gets, through the two tools it already has (core/open_lane/session.py):
 
@@ -44,7 +53,13 @@ import yaml
 LIB_DIR = Path(__file__).resolve().parent / "library"
 FILE = "LIBRARY.yaml"
 NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
-KEYS = {"title", "root", "prefix", "suffixes", "compiled", "package", "note", "namespace"}
+KEYS = {"title", "root", "prefix", "suffixes", "compiled", "package", "note", "namespace", "exclude", "index", "imports"}
+IMPORTS = ("always", "offered")
+# an index's sections, one per file, and the line that counts what it lists (MechLib/INDEX.md)
+SECTION = re.compile(r"^##\s+`([^`]+)`")
+ENTRY = "- `"
+COUNT_LINE = re.compile(r"^\d[\d,]* declarations in \d[\d,]* files\.$", re.M)
+IMPORT_LINE = re.compile(r"^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)\s*$")
 USES_FILE = "library_uses.json"  # beside an accepted submission's receipt: what it uses of the run's libraries
 # what Lean adds to a declaration's name for the constants it makes itself (a proof it sets apart, an equation)
 MADE_BY_LEAN = re.compile(r"^(_.*|eq_\d+|eq_def|match_\d+|proof_\d+|sizeOf_spec|congr_simp|induct|induct_unfolding|fun_cases)$")
@@ -95,10 +110,35 @@ def definition(name: str) -> dict:
     namespace = raw.get("namespace")
     if namespace is not None and (not isinstance(namespace, str) or not re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", namespace)):
         raise LibraryError(f"library {name}: namespace is the Lean namespace its declarations are in, such as MechLib")
+    prefix = prefix if prefix.endswith("/") else prefix + "/"
+
+    def own_file(value, what):  # a file of the library: under its prefix, with one of its suffixes
+        rel = _relative(value, what, name)
+        if not rel.startswith(prefix) or Path(rel).suffix not in suffixes:
+            raise LibraryError(f"library {name}: {what} names files of it ({prefix}..., ending {' or '.join(suffixes)})")
+        return rel
+
+    exclude = raw.get("exclude") or []
+    if not isinstance(exclude, list):
+        raise LibraryError(f"library {name}: exclude is a list of its files, such as [{prefix}A.lean]")
+    exclude = sorted({own_file(x, "exclude") for x in exclude})
+    index = own_file(raw["index"], "index") if raw.get("index") is not None else None
+    if index in exclude:
+        raise LibraryError(f"library {name}: its index cannot be a file it leaves out")
+    imports = raw.get("imports", "always")
+    if imports not in IMPORTS:
+        raise LibraryError(f"library {name}: imports is `offered` (its modules importable only in a run that offers it) "
+                           "or `always`")
     return {"name": name, "title": title.strip(), "root": _relative(raw.get("root"), "root", name),
-            "prefix": prefix if prefix.endswith("/") else prefix + "/", "suffixes": list(suffixes),
+            "prefix": prefix, "suffixes": list(suffixes),
             "compiled": _relative(raw["compiled"], "compiled", name) if raw.get("compiled") else None,
-            "package": package, "note": " ".join(note.split()), "namespace": namespace}
+            "package": package, "note": " ".join(note.split()), "namespace": namespace,
+            "exclude": exclude, "index": index, "imports": imports}
+
+
+def same_files(a: dict, b: dict) -> bool:
+    """Whether two libraries are views of the same files (mechlib and mechlib-plus): a run offers one of them."""
+    return a["root"] == b["root"] and a["prefix"] == b["prefix"]
 
 
 def of_run(cfg: dict) -> list[dict]:
@@ -124,8 +164,8 @@ _FILES: dict[str, list[tuple[str, Path]]] = {}  # per source folder, for the lif
 
 
 def files(lib: dict, lean_project: Path) -> list[tuple[str, Path]]:
-    """Every file of the library, as (the path the agent names, the file), in the order of the paths. No link
-    is followed or listed."""
+    """Every file of the library, as (the path the agent names, the file), in the order of the paths: not the
+    files it leaves out (exclude). No link is followed or listed."""
     root = source_root(lib, lean_project)
     key = f"{root}\0{lib['prefix']}\0{','.join(lib['suffixes'])}"
     if key not in _FILES:
@@ -139,25 +179,69 @@ def files(lib: dict, lean_project: Path) -> list[tuple[str, Path]]:
                     if p.suffix in lib["suffixes"] and not p.is_symlink():
                         found.append((p.relative_to(root).as_posix(), p))
         _FILES[key] = sorted(found)
-    return _FILES[key]
+    left_out = set(lib.get("exclude") or [])
+    return [f for f in _FILES[key] if f[0] not in left_out] if left_out else _FILES[key]
+
+
+def text(lib: dict, rel: str, path: Path) -> str:
+    """A file of the library as the library serves it, to search_library and read_file alike: the file, and
+    its index without the sections of the files the library leaves out, the count of what it lists counted
+    again from what is left."""
+    whole = path.read_text(errors="replace")
+    left_out = set(lib.get("exclude") or [])
+    if rel != lib.get("index") or not left_out:
+        return whole
+    kept, skip = [], False
+    for line in whole.splitlines(keepends=True):
+        m = SECTION.match(line)
+        if m:
+            skip = m.group(1) in left_out
+        elif line.startswith("#"):  # any other heading ends a file's section
+            skip = False
+        if not skip:
+            kept.append(line)
+    out = "".join(kept)
+    sections = sum(1 for line in out.splitlines() if SECTION.match(line))
+    entries = sum(1 for line in out.splitlines() if line.startswith(ENTRY))
+    return COUNT_LINE.sub(f"{entries:,} declarations in {sections:,} files.", out)
+
+
+def module_of(rel: str) -> str | None:
+    """The Lean module a file of a library is (MechLib/Margins.lean is MechLib.Margins); None for other files."""
+    return rel[: -len(".lean")].replace("/", ".") if rel.endswith(".lean") else None
+
+
+def root_module(lib: dict) -> str:
+    """The module name a library's modules start with: MechLib for the prefix MechLib/."""
+    return lib["prefix"].rstrip("/").replace("/", ".")
 
 
 def served(libs: list[dict], lean_project: Path, path) -> Path | None:
     """The file a path names in one of the libraries, or None: the path starts with a library's prefix, has one
-    of its suffixes, goes through no link and stays inside the library."""
+    of its suffixes, is not a file the library leaves out, goes through no link and stays inside the library."""
+    found = _serving(libs, lean_project, path)
+    return found[1] if found else None
+
+
+def served_text(libs: list[dict], lean_project: Path, path) -> str | None:
+    """The text of the file a path names in one of the libraries, as the library serves it (text); None when
+    it serves no such file."""
+    found = _serving(libs, lean_project, path)
+    return text(found[0], path, found[1]) if found else None
+
+
+def _serving(libs: list[dict], lean_project: Path, path) -> tuple[dict, Path] | None:
+    """The library and the file for a path, when the path is, letter for letter, one the library lists (files):
+    so no other spelling of a path (MechLib/./A.lean, another letter case on a file system that ignores it)
+    reaches a file the library leaves out."""
     if not isinstance(path, str) or path.startswith("/") or "\0" in path or ".." in Path(path).parts:
         return None
     for lib in libs:
         if not path.startswith(lib["prefix"]) or Path(path).suffix not in lib["suffixes"]:
             continue
-        root = source_root(lib, lean_project)
-        p = root / path
-        try:
-            inside = p.resolve().is_relative_to((root / lib["prefix"]).resolve())
-        except OSError:
-            inside = False
-        if inside and p.is_file() and not p.is_symlink() and p.resolve() == p.parent.resolve() / p.name:
-            return p
+        p = dict(files(lib, lean_project)).get(path)  # the listing is kept; the lookup is a millisecond on Mathlib
+        if p is not None and p.is_file() and not p.is_symlink():
+            return lib, p
     return None
 
 
@@ -196,7 +280,7 @@ def search(lib: dict, lean_project: Path, rx: re.Pattern, n: int, under: str | N
             stopped = True
             break
         try:
-            lines = f.read_text(errors="replace").splitlines()
+            lines = text(lib, rel, f).splitlines()  # as read_file shows it: the index without what is left out
         except OSError:
             continue
         searched += 1
@@ -248,24 +332,99 @@ def status(lib: dict, lean_project: Path) -> dict:
         base = source_root(lib, lean_project) / lib["compiled"]
         compiled = sum(1 for rel in modules if (base / rel).with_suffix(".olean").is_file())
     return {"name": lib["name"], "title": lib["title"], "files": len(listed), "modules": len(modules), "compiled": compiled,
-            "revision": revision(lib, lean_project)}
+            "revision": revision(lib, lean_project), "left_out": list(lib.get("exclude") or [])}
 
 
 def check(libs: list[dict], lean_project: Path) -> list[dict]:
-    """Before a run starts: every library it offers is there. Returns their status, which the run records."""
+    """Before a run starts: every library it offers is there, a library that leaves files out names files the
+    Lean project has, and none of the modules it serves imports one it leaves out (that import would bring the
+    left-out theorems along). Returns their status, which the run records."""
     out = []
-    for lib in libs:
+    for i, lib in enumerate(libs):
+        for other in libs[:i]:
+            if same_files(lib, other):
+                raise LibraryError(f"the run offers {other['name']} and {lib['name']}, two views of the same files: offer one")
         s = status(lib, lean_project)
         if not s["files"]:
             raise LibraryError(f"the run offers {lib['title']} (open_lane.libraries), and the Lean project has no source of it "
                                f"under {lib['root']}/{lib['prefix']} (in the Lean project: lake update, or lake exe cache get)")
+        root = source_root(lib, lean_project)
+        missing = [rel for rel in lib.get("exclude") or [] if not (root / rel).is_file()]
+        if missing:
+            raise LibraryError(f"library {lib['name']} leaves out {', '.join(missing)}, which the Lean project does not have: "
+                               f"a file was renamed or removed, and {LIB_DIR.name}/{lib['name']}/{FILE} must say what to leave out now")
+        left_out = {module_of(rel) for rel in lib.get("exclude") or []} - {None}
+        for rel, f in files(lib, lean_project):
+            reached = [m for m in module_imports(f.read_text(errors="replace")) if m in left_out] if left_out and rel.endswith(".lean") else []
+            if reached:
+                raise LibraryError(f"library {lib['name']} serves {rel}, which imports {', '.join(reached)}: a file it leaves out "
+                                   "would come along with every import of it")
         out.append(s)
     return out
+
+
+def module_imports(source: str) -> list[str]:
+    """The imports at the head of a Lean module, read as the Lean service reads them: blank lines and `--`
+    comments are skipped, and the first other line ends them."""
+    out = []
+    for line in source.splitlines():
+        t = line.strip()
+        if not t or t.startswith("--"):
+            continue
+        m = IMPORT_LINE.match(line)
+        if not m:
+            break
+        out.append(m.group(1))
+    return out
+
+
+# what a proof may import -------------------------------------------------------------------------
+def guarded_roots() -> dict[str, list[str]]:
+    """The module names whose modules a proof may import only as far as its run offers them (the libraries
+    with `imports: offered`, whether or not the run offers one): MechLib, with the libraries that serve it."""
+    out: dict[str, list[str]] = {}
+    for name in known():
+        try:
+            lib = definition(name)
+        except LibraryError:
+            continue
+        if lib["imports"] == "offered":
+            out.setdefault(root_module(lib), []).append(name)
+    return out
+
+
+def importable(libs: list[dict], lean_project: Path) -> set[str]:
+    """The modules under a guarded root that the run's libraries serve: the files they list, as modules."""
+    roots = guarded_roots()
+    return {m for lib in libs if root_module(lib) in roots for rel, _ in files(lib, Path(lean_project)) if (m := module_of(rel))}
+
+
+def refused_import(libs: list[dict], lean_project: Path, name: str) -> str | None:
+    """Why a module of the agent's may not import `name` in this run, as a clause to follow the name ("is not
+    ..."), or None when it may (or when no library guards it: Mathlib, CompactCheck and the protected modules
+    are the Lean service's to judge). It names only what the agent wrote and what the run offers."""
+    for root in guarded_roots():
+        if name != root and not name.startswith(root + "."):
+            continue
+        offered = [lib for lib in libs if root_module(lib) == root]
+        if not offered:
+            return "is not importable in this run: it offers no library with that module"
+        if name in importable(offered, lean_project):
+            return None
+        lib = offered[0]
+        if name == root:
+            return (f"would import the whole of {lib['title']}: import the files you use one by one "
+                    f"(`import {root}.<File>`, as search_library and read_file show them)")
+        return (f"is not a module of {lib['title']} as this run offers it: import a file that search_library and "
+                f"read_file show ({lib['prefix']}...)")
+    return None
 
 
 def status_line(s: dict) -> str:
     rev = f" at {s['revision'][:12]}" if s.get("revision") else ""
     line = f"{s['title']}{rev}: {s['files']:,} source files the agent can search and read"
+    if s.get("left_out"):  # for whoever starts the run: which view of the library this is
+        line += f" (as {s['name']}, which leaves out {', '.join(s['left_out'])})"
     if s.get("compiled") is not None:
         missing = s.get("modules", s["files"]) - s["compiled"]
         line += (", every one compiled" if not missing else

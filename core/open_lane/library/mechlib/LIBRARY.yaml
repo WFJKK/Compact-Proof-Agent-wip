@@ -2,12 +2,24 @@
 # proofs about small networks use. It imports Mathlib alone and names no network, so it is the same for every
 # run. An agent's proofs may import it since the Lean service's policy v22; a run that names this library
 # (open_lane.libraries: [mathlib, mechlib]) lets the agent search and read its source (core/open_lane/libraries.py).
+#
+# This view leaves out the three files that carry the shortcuts of a published compact proof (Gross et al.
+# 2024): bounding a sum of two terms that share a variable one variable at a time (MeanDiff, the paper's
+# mean+diff), the spread of a row through a product (RowSpread, its max row-diff) and the arrangement that makes
+# a weighted average largest (Rearrange, its sorting argument). Every other file is served. The agent cannot
+# search, read or import the three, and the index it reads has no section for them. mechlib-plus is the whole
+# library; a run offers one of the two (docs/decisions/libraries.md).
 title: MechLib
 # its files are in the Lean project itself, in the folder MechLib/
 root: .
 prefix: MechLib/
 # MechLib/INDEX.md lists every theorem with its statement (the Lean project writes it from the sources)
 suffixes: [.lean, .md]
+exclude: [MechLib/MeanDiff.lean, MechLib/RowSpread.lean, MechLib/Rearrange.lean]
+# served without the sections of the files left out, its count of declarations counted again
+index: MechLib/INDEX.md
+# a proof may import a MechLib module only in a run that offers a view of MechLib, and only a file it serves
+imports: offered
 # where Lake puts the project's own compiled modules (lake build MechLib)
 compiled: .lake/build/lib/lean
 # every declaration of it is in this Lean namespace. With it, a run records which of them each accepted proof

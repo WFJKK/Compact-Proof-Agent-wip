@@ -416,12 +416,16 @@ def libraries_errors(ol: dict) -> list[str]:
         return []
     if not isinstance(names, list) or any(not isinstance(n, str) for n in names) or len(set(names)) != len(names):
         return ["open_lane.libraries must be a list of library names, each once"]
-    errors = []
+    errors, defined = [], []
     for name in names:
         try:
-            libraries.definition(name)
+            defined.append(libraries.definition(name))
         except libraries.LibraryError as exc:
             errors.append(f"open_lane.libraries: {exc}")
+    for i, lib in enumerate(defined):  # mechlib and mechlib-plus are two views of the same files
+        for other in defined[:i]:
+            if libraries.same_files(lib, other):
+                errors.append(f"open_lane.libraries names {other['name']} and {lib['name']}, two views of the same files: name one")
     return errors
 
 

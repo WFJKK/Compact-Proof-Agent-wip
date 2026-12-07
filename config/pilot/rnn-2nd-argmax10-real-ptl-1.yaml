@@ -41,7 +41,8 @@
 # It can also search, read and import MechLib, the Lean project's library of general theorems that Mathlib lacks
 # (weighted averages, softmax, ReLU, linear functions over a box, margins, sizes of matrix products and more;
 # the Lean project's docs/MECHLIB.md). It names no network and is the same for every run. Build it with the rest:
-# `lake build MechLib` in the Lean project.
+# `lake build MechLib` in the Lean project. The run offers the whole of it (mechlib-plus); with mechlib instead, the
+# agent would not see the three files that carry the shortcuts of Gross et al. 2024 (docs/decisions/libraries.md).
 #
 # Budget, when billed to an API key (--auth api_key): at most $40 a session and $200 for the run.
 extends: rnn-2nd-argmax10-real.yaml
@@ -50,7 +51,7 @@ rounds_max: 5
 api_budget: {run_usd: 200, round_usd: 40}
 open_lane:
   workflow_mode: python_then_lean
-  libraries: [mathlib, mechlib]
+  libraries: [mathlib, mechlib-plus]
   instance: compiled
   discovery_rounds: 1
   probe_compile_calls: 3

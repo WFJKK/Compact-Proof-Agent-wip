@@ -87,7 +87,8 @@ its arguments unaided offers `[mathlib]` alone, or no library.
 - It does not change the prompt's structure. One paragraph says what the tools reach; the Lean that prompts
   paste today is as it was.
 - It does not check an import for the agent: a file found by a search is imported by its path with dots, and
-  compiles where the Lean project has that module compiled. The dry start says how many are not.
+  compiles where the Lean project has that module compiled. The dry start says how many are not. (Since
+  7 December 2026 the session refuses an import of a MechLib file that the run does not offer: below.)
 
 ## Where it is
 
@@ -116,4 +117,40 @@ theorem or found its argument itself, every accepted submission gets a record of
 
 What it does not catch: an agent that reads a library theorem and writes the same argument out in its own
 module uses nothing by this record. The session's transcript is where that would show.
+
+## Two views of MechLib: mechlib and mechlib-plus (7 December 2026)
+
+Mathematicians' agents are given all of Mathlib, and the default here is the same: everything. To measure what
+the three files with the paper's ideas do to a run, MechLib now comes in two views, and a run names one:
+
+| Name | What the agent can search, read and import |
+| --- | --- |
+| `mechlib-plus` | all of MechLib (18 files on 7 December 2026) |
+| `mechlib` | all but `MeanDiff.lean`, `RowSpread.lean` and `Rearrange.lean` (15 files) |
+
+The three files carry the shortcuts of Gross et al. 2024: the mean as a summary (mean+diff), the spread of a row
+through a product (max row-diff) and the arrangement that makes a weighted average largest (the sorting
+argument). They hold 26 of the 167 entries of the index. Every other file is general mathematics.
+
+The prepared runs (`linear-max4-ptl-3`, `attn-max4-ptl-2`, `rnn-2nd-argmax3-real-ptl-2`,
+`rnn-2nd-argmax10-real-ptl-1` and the free runs built on them) name `mechlib-plus`: they get everything, as
+before. Until today `mechlib` meant the whole library: a run made with it before today had all of it.
+
+How the view is kept, all in the pipeline (the Lean service is unchanged):
+
+- A description file may name files it leaves out (`exclude`). They are not listed, searched or read; a path
+  is served only when it is, letter for letter, one the library lists, so no other spelling reaches them.
+- It may name its index (`index: MechLib/INDEX.md`): served without the sections of the left-out files, its
+  line "N declarations in M files." counted again (141 in 13 for `mechlib`). The agent sees no trace of them.
+- `imports: offered`: a proof may import a MechLib module only in a run that offers a view of MechLib, and only
+  a file that view serves. `lean_check` and `submit_candidate` refuse any other import of one before Lean sees
+  it, and nothing is compiled or charged; the module is kept. A run on `[mathlib]` alone can import no MechLib
+  file, so a comparison with and without MechLib is clean. `import MechLib` (the whole library) is refused in
+  both views, as the Lean service refuses it.
+- Before the run, the start checks that the left-out files exist (a rename would make the view quietly whole)
+  and that no file the view serves imports one of them (its import would bring their theorems along).
+- A run that names both views is refused: they are the same files.
+
+To the agent both views read the same (title MechLib, the same note); only the name in `search_library`'s
+`library` differs. The record of what a proof uses (above) works for both.
 

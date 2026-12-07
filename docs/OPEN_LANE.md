@@ -411,12 +411,14 @@ A source file without a compiled module can be found by a search and not importe
 there are (in the Lean project: `lake exe cache get`). The run records the library's revision and these counts
 in `versions.json`.
 
-A second library is the Lean project's own, `mechlib`: MechLib, general theorems that Mathlib lacks (weighted
-averages, softmax, ReLU, linear functions over a box, margins, sizes of matrix products and more; the Lean
-project's `docs/MECHLIB.md`). A proof may import it since the Lean service's policy v22, and `MechLib/INDEX.md`
-lists every theorem with its statement. Build it in the Lean project with `lake build MechLib`. It states some of
-the proof ideas of the paper this work follows as general inequalities, so a run that is to find its arguments
-unaided does not offer it (docs/decisions/libraries.md).
+A second library is the Lean project's own: MechLib, general theorems that Mathlib lacks (weighted averages,
+softmax, ReLU, linear functions over a box, margins, sizes of matrix products and more; the Lean project's
+`docs/MECHLIB.md`). A proof may import it since the Lean service's policy v22, and `MechLib/INDEX.md` lists every
+theorem with its statement. Build it in the Lean project with `lake build MechLib`. Three of its files state the
+proof ideas of the paper this work follows as general inequalities, so it comes in two views, and a run names
+one: `mechlib-plus`, all of it (the prepared runs), and `mechlib`, all but those three files, which the agent
+then cannot search, read or import, and which its index does not list. A proof may import a MechLib file only in
+a run that offers it (docs/decisions/libraries.md).
 
 What the pipeline writes about a library (the tools' descriptions, a paragraph of the prompt) is held to the
 surfaces' forbidden expressions as everything it shows is. What Mathlib itself says is not: it is general
