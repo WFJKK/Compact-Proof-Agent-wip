@@ -34,7 +34,7 @@ from pathlib import Path
 from ..agent.build_prompt import CHARS_PER_TOKEN, Prompt, PromptError, fill, forbidden, grid_text, load_template, metric_scores, metric_text
 from ..archive import RunDir
 from ..model_folder import ModelFolder
-from ..scoring import (brute_force_line, finishing_detail, finishing_ratio, frontier, line_certified, run_cost_of_finishing, sampled_note,
+from ..scoring import (brute_force_line, finishing_detail, finishing_ratio, frontier, gamma_of, line_certified, run_cost_of_finishing, sampled_note,
                        summarize)
 from ..util import REPO_ROOT, read_json
 from . import continuation
@@ -392,12 +392,18 @@ def metric_text_real(cfg: dict, entries: list[dict]) -> str:
     if cfg["metric"] != "cost_of_finishing":
         raise PromptError("a run on real inputs is scored on cost of finishing")
     eb = "; ".join(f"{e['id']}: E {e['E']:,}, B {e['B']:,}" for e in entries)
-    return ("Your score is the cost of finishing. For a checked proof P, the completion cost is\n\n"
-            "    F(P) = length(P) + c * (correct - certified(P))\n\n"
+    gamma = float(cfg.get("finishing_gamma", 1.0))  # 1: the text every run before 7 December 2026 was given
+    return ("Your score is the cost of finishing. For a checked proof P, the completion cost is\n\n" +
+            ("    F(P) = length(P) + c * (correct - certified(P))\n\n" if gamma == 1 else
+             "    F(P) = length(P) + gamma * c * (correct - certified(P))\n\n") +
             "with correct the network's probability of answering correctly times the number of cells (an estimate "
             "from drawn real inputs, which no count of cells reaches), certified(P) the number of cells P certifies, "
-            "and c the price of one cell in B (B divided by the number of cells). F(P) is what P would cost "
-            "with every right cell it leaves charged c: a computed figure, not a proof that was built and checked. "
+            "and c the price of one cell in B (B divided by the number of cells). " +
+            ("F(P) is what P would cost with every right cell it leaves charged c: a computed figure, not a proof "
+             "that was built and checked. " if gamma == 1 else
+             f"gamma = {gamma:g} is the weight of each right cell P leaves uncertified: F(P) is what P would cost with "
+             "every right cell it leaves charged gamma * c, a computed figure, not a proof that was built and "
+             "checked. Below 1, a shorter proof that certifies less can beat a longer one that certifies more. ") +
             "The score is B divided by the smallest F over the checked proofs, so it is never below 1. A submission "
             "improves the score when it lowers the best completion cost found so far. With this many cells, the "
             "score follows the share of the probability a proof certifies far more than its length. There are no "
@@ -555,15 +561,20 @@ def finishing_scoreboard(records: list[dict], entries: list[dict], budget_ratio,
             if d is None:
                 lines.append(f"  {nid}: 1.000. No proof yet: finishing is {w['brute']}, B = {e['B']:,}.")
             elif d["total"] >= e["B"]:
-                lines.append(f"  {nid}: 1.000. No proof beats {w['brute']} yet (B = {e['B']:,}; one {w['unit']} by "
-                             f"{'that price' if real else 'brute force'} costs {_num(d['per_input'])}).")
+                lines.append(f"  {nid}: 1.000. No proof beats {w['brute']} yet (B = {e['B']:,}; " +
+                             (f"one {w['unit']} by {'that price' if real else 'brute force'} costs {_num(d['per_input'])})."
+                              if gamma_of(e) == 1 else
+                              f"each {w['unit']} a proof leaves uncertified is charged {_num(d['per_input'])}, gamma "
+                              f"{gamma_of(e):g} times what {w['brute']} charges for one)."))
             elif d["uncovered"] == 0:
                 lines.append(f"  {nid}: {d['ratio']:.3f}. Cheapest complete proof: length {d['length']:,}, certifying all "
                              f"{e['real_correct']:,} {w['right']} (B = {e['B']:,}).")
             else:
+                rest = (f"{w['rest']} at {_num(d['per_input'])} each" if gamma_of(e) == 1 else
+                        f"{w['units']} left uncertified at gamma * c = {_num(d['per_input'])} each")
                 lines.append(f"  {nid}: {d['ratio']:.3f}. Cheapest way to finish: {_num(d['total'])} = a proof of length "
                              f"{d['length']:,} certifying {d['certified']:,} of the {e['real_correct']:,} {w['right']}, plus "
-                             f"{d['uncovered']:,} {w['rest']} at {_num(d['per_input'])} each (B = {e['B']:,}).")
+                             f"{d['uncovered']:,} {rest} (B = {e['B']:,}).")
     return "\n".join(lines)
 
 

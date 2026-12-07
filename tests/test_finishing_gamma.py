@@ -6,7 +6,7 @@ docs/decisions/finishing-gamma.md):
 1 is the score as it always was. Below 1 a short proof that certifies less gains on a long one that certifies
 more. Tested here: the setting and what it needs, that every place the score is computed uses it, the numbers
 of the attention network on four tokens (where the paper's sub-cubic proof overtakes the cubic one and the
-agent's), and a free run's prompt and sums."""
+agent's), a free run's prompt and sums, and the prompts of every other workflow."""
 
 from __future__ import annotations
 
@@ -109,11 +109,16 @@ def test_the_setting_and_what_it_needs(tmp_path, stand_in_surface):
     for bad in (0, -1, "small", True, float("inf")):
         with pytest.raises(RunConfigError, match="finishing_gamma must be a number above 0"):
             load_run_config(_cfg(tmp_path, finishing_gamma=bad))
+    # every workflow states gamma in its prompt, so any may be run with it; a score with no term for what a proof
+    # leaves uncertified may not
     phased = yaml.safe_load(_cfg(tmp_path, finishing_gamma=0.5).read_text())
     phased["open_lane"].update(workflow_mode="python_then_lean", discovery_rounds=1)
     (tmp_path / "p.yaml").write_text(yaml.safe_dump(phased))
-    with pytest.raises(RunConfigError, match="finishing_gamma other than 1 needs a free run"):
-        load_run_config(tmp_path / "p.yaml")
+    assert load_run_config(tmp_path / "p.yaml")["finishing_gamma"] == 0.5
+    phased["metric"] = "Q_above"
+    (tmp_path / "q.yaml").write_text(yaml.safe_dump(phased))
+    with pytest.raises(RunConfigError, match="finishing_gamma other than 1 needs metric: cost_of_finishing"):
+        load_run_config(tmp_path / "q.yaml")
 
 
 def test_a_free_runs_prompt_states_its_gamma_and_its_networks_carry_it(tmp_path, stand_in_surface):
@@ -127,3 +132,73 @@ def test_a_free_runs_prompt_states_its_gamma_and_its_networks_carry_it(tmp_path,
     assert "F = L + γ × c × max(0, K − C)" in shown and ", γ=0.25.\n" in shown and "F = L + gamma * c * max(0, K - C)" in shown
     plain = loop.select_networks(folder, load_run_config(_cfg(tmp_path)))
     assert "finishing_gamma" not in plain[0] and free_prompt.static_values(load_run_config(_cfg(tmp_path)), folder, plain)["GAMMA"] == "1"
+
+
+def _phased(tmp_path: Path, gamma: float) -> dict:
+    raw = yaml.safe_load(_cfg(tmp_path, finishing_gamma=gamma).read_text())
+    raw["open_lane"].update(workflow_mode="python_then_lean", discovery_rounds=1)
+    (tmp_path / f"phased-{gamma}.yaml").write_text(yaml.safe_dump(raw))
+    return load_run_config(tmp_path / f"phased-{gamma}.yaml")
+
+
+def test_every_prompt_on_the_cost_of_finishing_states_its_gamma_and_reads_as_before_at_one(tmp_path, stand_in_surface):
+    """The score's text of every workflow but the free one (tokens and real inputs alike): at gamma 1 the text
+    every run before 7 December 2026 was given, word for word; otherwise the formula with gamma and its value."""
+    from core.agent.build_prompt import fill, load_template, metric_text
+    from core.open_lane import prompt, workflow
+
+    one, quarter = _phased(tmp_path, 1.0), _phased(tmp_path, 0.25)
+    folder = load_model_folder(resolve(one["model"]))
+    entries = loop.select_networks(folder, quarter)
+    assert [e.get("finishing_gamma") for e in entries] == [0.25]
+    plain = metric_text(one, folder, loop.select_networks(folder, one))
+    assert "    F(P) = length(P) + c * (correct - certified(P))\n\n" in plain and "gamma" not in plain
+    assert ("F(P) is what P would cost with the rest certified by brute force: a computed figure, not a proof that was "
+            "built and checked. ") in plain
+    assert "a partial proof by certifying its inputs for less than brute force would. There are no budgets to aim at." in plain
+    weighed = metric_text(quarter, folder, entries)
+    assert "    F(P) = length(P) + gamma * c * (correct - certified(P))\n\n" in weighed
+    assert "gamma = 0.25 is the weight of each correct input P leaves uncertified" in weighed
+    assert "a partial proof by certifying its inputs for less than gamma * c each. There are no budgets to aim at." in weighed
+    # it reaches the prompt's first part, which the run checks against what the surfaces forbid before it starts
+    statics = prompt.static_values(quarter, folder, entries)
+    part1 = fill(load_template(workflow.general_template(quarter))[0], statics)
+    assert "gamma = 0.25 is the weight" in part1 and "F(P) = length(P) + gamma * c" in part1
+    loop.check_surface(quarter, folder, entries, log=lambda *a: None)
+    # on real inputs, in cells
+    nets = [{"id": "n", "E": 5, "B": 100}]
+    real_one = prompt.metric_text_real({"metric": "cost_of_finishing", "finishing_gamma": 1.0}, nets)
+    assert "    F(P) = length(P) + c * (correct - certified(P))\n\n" in real_one and "gamma" not in real_one
+    assert ("F(P) is what P would cost with every right cell it leaves charged c: a computed figure, not a proof that was "
+            "built and checked. The score is") in real_one
+    real_q = prompt.metric_text_real({"metric": "cost_of_finishing", "finishing_gamma": 0.25}, nets)
+    assert "    F(P) = length(P) + gamma * c * (correct - certified(P))\n\n" in real_q
+    assert "gamma = 0.25 is the weight of each right cell P leaves uncertified: F(P) is what P would cost with every right cell it leaves charged gamma * c" in real_q
+
+
+def test_the_scoreboard_and_the_stages_price_what_is_left_out_with_gamma(tmp_path, stand_in_surface):
+    from core.open_lane import prompt
+
+    record = {"run_id": "x", "round": 1, "attempt": 0, "record_id": "r1", "network": "attn", "lane": "open", "status": "ok",
+              "certified": CUBIC["certified"], "length": CUBIC["length"], "n_inputs": T, "knob": 1.0}
+    left = K - CUBIC["certified"]
+    for gamma, words in ((None, f"plus {left:,} inputs by brute force at {B / T:,.1f} each"),
+                         (0.5, f"plus {left:,} inputs left uncertified at gamma * c = {0.5 * B / T:,.1f} each")):
+        board = prompt.finishing_scoreboard([record], [{**_entry(gamma), "setting": "s"}], None)
+        assert words in board, board
+    nothing = prompt.finishing_scoreboard([{**record, "length": B * 2}], [{**_entry(0.5), "setting": "s"}], None)
+    assert f"each input a proof leaves uncertified is charged {0.5 * B / T:,.1f}, gamma 0.5 times what brute force charges for one" in nothing
+    # the seed check's network carries the run's gamma, and its result prices what is left out with it
+    cfg = load_run_config(_cfg(tmp_path, finishing_gamma=0.5))
+    second = {"id": "b", "setting": "v", "n_inputs": 64, "real_correct": 60, "B": 6_400, "E": 400}
+    cfg["open_lane"]["seed_check"] = {"network": "b"}
+    assert stages.check_network(cfg, "m", [{"id": "a", "setting": "v"}], [second])["finishing_gamma"] == 0.5
+    rec = {"round": 3, "stage": "seed_check", "status": "ok", "network": "b", "record_id": "s1", "certified": 40, "length": 1_000,
+           "lock": {"intact": True, "verified": True, "in_receipt": True}}
+    full = stages.seed_check_result([rec], 3, second)
+    half = stages.seed_check_result([rec], 3, {**second, "finishing_gamma": 0.5})
+    assert full["finishing_total"] == 1_000 + 20 * 6_000 / 64 and half["finishing_total"] == 1_000 + 0.5 * 20 * 6_000 / 64
+    # the locked proof's line names gamma when it is not 1; a lock written before it was recorded reads as it did
+    locked = {"certified": 10, "real_correct": 60, "length": 1_000, "B": 6_400, "finishing_total": 3_000.0, "ratio": 2.133}
+    assert stages.from_result(locked).endswith("(brute force: 6,400; finishing from it costs 3,000, a ratio of 2.133).")
+    assert stages.from_result({**locked, "gamma": 0.5}).endswith("finishing from it costs 3,000 with gamma 0.5, a ratio of 2.133).")

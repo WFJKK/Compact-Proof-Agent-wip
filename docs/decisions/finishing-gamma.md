@@ -22,9 +22,8 @@ one correct input left out.
   `core.loop.select_networks`), and `charge_per_input` is gamma times c. Every place that computes a finishing
   cost uses it: `finishing_detail`, `network_metrics`, the stages' `finishing_total`, and the sums a free
   round's receipt comes with.
-- The agent is told: a free run's prompt has γ in the formula and its value among the evaluator's numbers. A
-  gamma other than 1 therefore needs `open_lane.workflow_mode: free`; the older prompts state the score
-  without it.
+- The agent is told: a free run's prompt has γ in the formula and its value among the evaluator's numbers.
+  Every other prompt on the cost of finishing states it too (below), so any workflow may run with it.
 - The report names the gamma beside the cost of finishing when it is not 1.
 
 ## The attention network on four tokens (attn-max4-v64-s0)
@@ -56,3 +55,23 @@ A proof that certifies a single input by one forward pass has F of about γ × c
 
 - scores of different gammas cannot be compared with each other;
 - within one gamma, the score to beat is about 1 / γ, not 1.
+
+## In every prompt (7 December 2026, later the same day)
+
+At first only the free prompt stated γ, so a gamma other than 1 needed a free run. Now γ is a parameter of
+every prompt that states the score:
+
+- The score's text of the other workflows (`core/agent/build_prompt.py` `metric_text`, and on real inputs
+  `core/open_lane/prompt.py` `metric_text_real`) writes `F(P) = length(P) + gamma * c * (correct - certified(P))`
+  and gives the value, `gamma = 0.25` say, with what it weighs.
+- The scoreboard names the price of what a proof leaves out as `gamma * c`, not as brute force's.
+- The seed check's network carries the run's gamma and its result is priced with it; the locked proof's line
+  in the stages' prompts names it.
+
+At γ = 1 every one of these texts reads word for word as before, so a run at 1 is given exactly the prompt the
+runs before it were given and stays comparable with them.
+
+The rule is now: a gamma other than 1 needs `metric: cost_of_finishing`, the one score with a term for what a
+proof leaves out. The prompts of the stages after the proof rounds (the scaling question, the code review) ask
+how a proof's length grows and state no score, so they have no γ.
+

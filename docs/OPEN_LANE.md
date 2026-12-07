@@ -369,7 +369,8 @@ with the constants of the proof that mention them ([decisions/libraries.md](deci
 
 `finishing_gamma` (top level of a run's settings, default 1) weighs what a proof leaves uncertified:
 F = L + γ × c × max(0, K − C). Below 1 a short proof that certifies less gains on a long one that certifies
-more. A gamma other than 1 needs a free run, whose prompt states it. A proof that certifies almost nothing
+more. Every prompt on the cost of finishing states it (at 1 they read as before), so a gamma other than 1
+needs only `metric: cost_of_finishing`. A proof that certifies almost nothing
 scores about 1 / γ, so scores of different gammas are not comparable
 ([decisions/finishing-gamma.md](decisions/finishing-gamma.md)).
 

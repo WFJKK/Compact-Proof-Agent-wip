@@ -165,20 +165,27 @@ def metric_text(cfg: dict, folder: ModelFolder, entries: list[dict]) -> str:
         )
     elif cfg["metric"] == "cost_of_finishing":
         several = len(entries) != 1
+        gamma = float(cfg.get("finishing_gamma", 1.0))  # 1: the text every run before 7 December 2026 was given
         head = (
             ("Your score is the cost of finishing: the geometric mean over the networks of the run (each size "
              "setting and the worst network are reported too). For one network and a checked proof P, the "
              "completion cost is\n\n" if several else
              "Your score is the cost of finishing. For a checked proof P, the completion cost is\n\n") +
-            "    F(P) = length(P) + c * (correct - certified(P))\n\n"
+            ("    F(P) = length(P) + c * (correct - certified(P))\n\n" if gamma == 1 else
+             "    F(P) = length(P) + gamma * c * (correct - certified(P))\n\n") +
             "with correct the number of inputs the network answers correctly, certified(P) the number P certifies, "
             "and c what brute force charges for one input (the single rule's charge, read from round 0's "
-            "brute-force proof; B divided by the number of inputs when there is none). F(P) is what P would cost "
-            "with the rest certified by brute force: a computed figure, not a proof that was built and checked. "
+            "brute-force proof; B divided by the number of inputs when there is none). " +
+            ("F(P) is what P would cost with the rest certified by brute force: a computed figure, not a proof that "
+             "was built and checked. " if gamma == 1 else
+             f"gamma = {gamma:g} is the weight of each correct input P leaves uncertified: at 1 such an input would "
+             "cost what brute force on it costs, and below 1 a shorter proof that certifies less can beat a longer "
+             "one that certifies more. F(P) is a computed figure, not a proof that was built and checked. ") +
             "The " + ("network's score" if several else "score") + " is B divided by the smallest F over the checked "
             "proofs, brute force among them, so it is never below 1. A submission improves the score when it lowers "
             "the best completion cost found so far: a complete proof by being shorter, a partial proof by "
-            "certifying its inputs for less than brute force would. There are no budgets to aim at."
+            "certifying its inputs for less than " + ("brute force would" if gamma == 1 else "gamma * c each") +
+            ". There are no budgets to aim at."
         )
     else:
         head = (

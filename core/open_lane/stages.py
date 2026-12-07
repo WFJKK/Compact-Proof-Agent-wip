@@ -41,7 +41,7 @@ from pathlib import Path
 
 from ..agent.build_prompt import CHARS_PER_TOKEN, Prompt, PromptError, TEMPLATES, fill, forbidden, load_template
 from ..archive import RunDir
-from ..scoring import charge_per_input
+from ..scoring import charge_per_input, gamma_of, with_gamma
 from .lock import LockError, LockUnread, read_lock
 from .prompt import static_values
 from .records import proof_records
@@ -88,7 +88,7 @@ def check_network(cfg: dict, folder, entries: list[dict], dev: list[dict]) -> di
                          f"{mine['setting']}: the seed check keeps the sizes and changes the seed")
     if entry.get("E") is None or entry.get("B") is None:
         raise StageError(f"E and B are missing for {entry['id']}; run python -m core.check.costs on the model folder")
-    return entry
+    return with_gamma([entry], cfg)[0]  # scored with the run's gamma, as its own network
 
 
 # the state -----------------------------------------------------------------------------------
@@ -165,7 +165,7 @@ def begin(run: RunDir, cfg: dict, entries: list[dict], check_entry: dict | None,
                 "submission": int(record.get("submission") or 0), "submission_dir": str(submission_dir(run, record)),
                 "network": entry["id"], "certified": record["certified"], "real_correct": entry.get("real_correct"),
                 "length": record["length"], "B": entry["B"], "finishing_total": total, "ratio": entry["B"] / total,
-                "digest": lock["digest"], "fingerprints": lock["fingerprints"], "modules": sorted(lock["modules"]),
+                "gamma": gamma_of(entry), "digest": lock["digest"], "fingerprints": lock["fingerprints"], "modules": sorted(lock["modules"]),
                 "free": lock["free"],
                 "checker": lock["checker"], "sound": lock["sound"], "protected": lock["protected"],
                 "protected_modules": lock["protected_modules"],
@@ -191,8 +191,10 @@ def from_result(locked: dict) -> str:
     full = locked["certified"] >= (locked.get("real_correct") or 0)
     covered = (f"all {locked['certified']:,} inputs it answers correctly" if full else
                f"{locked['certified']:,} of the {locked['real_correct']:,} inputs it answers correctly")
+    gamma = locked.get("gamma", 1.0)  # a lock written before 7 December 2026 has none: 1
     return (f"{covered}, at length {locked['length']:,} (brute force: {locked['B']:,}; finishing from it costs "
-            f"{_num(locked['finishing_total'])}, a ratio of {locked['ratio']:.3f}).")
+            f"{_num(locked['finishing_total'])}" + ("" if gamma == 1 else f" with gamma {gamma:g}") +
+            f", a ratio of {locked['ratio']:.3f}).")
 
 
 def locked_text(lock: dict) -> str:
@@ -299,7 +301,8 @@ def seed_check_result(records: list[dict], k: int, entry: dict, session_note: st
     - `no_result`: the session ended without an accepted scored proof (it ran out of time, nothing
       compiled, the submissions were rejected). That says nothing about what the checker certifies."""
     mine = [r for r in records if r.get("round") == k and r.get("stage") == "seed_check"]
-    per_input = (entry["B"] - entry["E"]) / entry["n_inputs"]  # cost-v4: B is E plus one forward pass per input
+    # cost-v4: B is E plus one forward pass per input; gamma weighs what is left uncertified, as on the run's network
+    per_input = gamma_of(entry) * (entry["B"] - entry["E"]) / entry["n_inputs"]
     real = entry.get("real_correct") or 0
     best, unverified = None, []
     for r in mine:
