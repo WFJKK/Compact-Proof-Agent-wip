@@ -26,10 +26,18 @@ a cut falls in the middle of a line as often as not, so the pieces are
 concatenated exactly), and the result event gives the tokens used. The CLI's own dollar figure is recorded as api_equivalent_usd, while
 cost_usd stays 0 because nothing is billed per call.
 
-The CLI's environment has ANTHROPIC_API_KEY and the pipeline's key variable
-removed, so it cannot fall back to billing an API key, and has
-CLAUDE_CODE_NO_MODEL_FALLBACK set, so it cannot answer with another model when
-the requested one declines. An answer that still shows another model (a swap
+The CLI's environment is a short list (CLI_ENVIRONMENT: the search path, home,
+user, shell, locale, terminal, temporary folders, time zone, proxies and
+certificates, ANTHROPIC_BASE_URL, CLAUDE_CONFIG_DIR, and under an API key the
+run's key variable), never ANTHROPIC_API_KEY, so it cannot fall back to billing
+another key and takes nothing from the shell it was started in: started from a
+cloud Claude Code session, the CLI took that session's settings with its
+environment (isolation.py). It has CLAUDE_CODE_NO_MODEL_FALLBACK set, so it
+cannot answer with another model when the requested one declines, and
+--no-chrome where the CLI has that switch. Before a run starts or resumes, its
+command line runs once against a stand-in for the Messages API, and anything it
+would send a model beyond the run's tools, system prompt and prompt stops the
+run before a model is asked (isolation.check). An answer that still shows another model (a swap
 event, or another model's output in modelUsage) stops the run; a refusal is
 recorded as one (stop_reason refusal), and the loop counts refusals. Each
 round's meta records the output tokens of every model that answered. Usage-limit and
@@ -66,6 +74,14 @@ SYSTEM_PROMPT = (
     "completely, in exactly the format it asks for, and nothing else."
 )
 KEY_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+# All the CLI's environment holds, besides the switches below and, under an API key, the run's key variable: what
+# it needs to run, reach the API and find its login (7 December 2026, after the level-1 pipeline's finding: a CLI
+# started from a cloud Claude Code session took that session's tools and Project from its environment).
+CLI_ENVIRONMENT = frozenset({"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TERM", "TMPDIR", "TMP", "TEMP",
+                             "TZ", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy",
+                             "no_proxy", "all_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+                             "NODE_EXTRA_CA_CERTS", "ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR"})
+CLI_ENVIRONMENT_PREFIXES = ("LC_",)  # the locale's parts
 # Unless this is set, the CLI answers with another model when the requested one declines (its "refusal
 # fallback") or is unavailable, and says so only in its events and the result's modelUsage: the records
 # would credit the run's model with another model's work. A run checks every answer for a swap anyway.
@@ -387,6 +403,12 @@ def _http_get(url: str, headers: dict, timeout_s: float = 30) -> tuple[int, str]
         return exc.code, exc.read(1 << 16).decode("utf-8", errors="replace")
 
 
+def cli_environment(source: dict) -> dict:
+    """The part of an environment the CLI gets: CLI_ENVIRONMENT's variables and the locale's, never a key."""
+    return {k: v for k, v in source.items()
+            if (k in CLI_ENVIRONMENT or k.startswith(CLI_ENVIRONMENT_PREFIXES)) and k not in KEY_VARIABLES}
+
+
 class ClaudeCodeBackend:
     name = "claude_code"
 
@@ -405,28 +427,26 @@ class ClaudeCodeBackend:
         for var, what in ((self.key_var, "api_key_env"), (self.workspace_var, "api_workspace_env")):
             if var and (not VARIABLE.fullmatch(var) or var in KEY_VARIABLES):
                 raise BackendError(f"{what} must name an environment variable other than {' and '.join(KEY_VARIABLES)}, not {var!r}")
-        env = dict(os.environ if environ is None else environ)
-        for var in KEY_VARIABLES:
-            env.pop(var, None)  # never a key that happens to be in the environment
+        source = dict(os.environ if environ is None else environ)
+        env = cli_environment(source)  # never a key that happens to be in the environment, nor anything of the shell's
         self.workspace = None
         if self.auth == "api_key":
-            if not self.key_var or not env.get(self.key_var):
+            if not self.key_var or not source.get(self.key_var):
                 raise BackendError(f"auth is api_key, but {self.key_var or 'api_key_env'} is not set: put your API key in it first")
-            if not env[self.key_var].isprintable() or any(c.isspace() for c in env[self.key_var]):
+            if not source[self.key_var].isprintable() or any(c.isspace() for c in source[self.key_var]):
                 raise BackendError(f"the value of {self.key_var} has spaces or line breaks, which an API key does not have "
                                    "(a line ending from the file it came from?)")
-            self.workspace = env.get(self.workspace_var) if self.workspace_var else None
+            env[self.key_var] = source[self.key_var]  # read by the key's helper (key_flags), and by nothing else
+            self.workspace = source.get(self.workspace_var) if self.workspace_var else None
             if self.workspace:
                 if not WORKSPACE.fullmatch(self.workspace):
                     raise BackendError(f"{self.workspace_var} must hold a workspace ID (wrkspc_...)")
                 env["ANTHROPIC_CUSTOM_HEADERS"] = f"anthropic-workspace-id: {self.workspace}"
-        else:
-            for var in (self.key_var, self.workspace_var):
-                if var:
-                    env.pop(var, None)  # the CLI's own login, never a key from the environment
         env.update(NO_MODEL_FALLBACK)
         env.update(ISOLATION_ENV)
         self.env = env
+        self.no_chrome = False  # set from the CLI's help below: an older CLI has no browser to turn off
+        self.isolation = None  # what the check of the command line found (isolation.check), when it ran
         self.http = http or _http_get
         if runner is None:
             if shutil.which(self.command) is None:
@@ -436,21 +456,52 @@ class ClaudeCodeBackend:
                 raise BackendError("this machine has an organisation's managed Claude Code configuration ("
                                    + ", ".join(map(str, managed)) + "), which reaches the model whatever the run's flags "
                                    "say: Claude Code cannot run a session here as a plain model call")
+            try:
+                helptext = self._cli_help()
+            except BackendError:
+                if self.auth == "api_key":
+                    raise
+                helptext = ""  # under a login the help only decides --no-chrome; the login's check runs the CLI
+            self.no_chrome = "--no-chrome" in helptext
             if self.auth == "api_key":
-                self._check_flags()
+                self._check_flags(helptext)
                 self._check_key()
             elif check_login:
                 self._check_login()
+            if check_login:
+                self._check_isolation()
         elif http is not None and self.auth == "api_key":
             self._check_key()
 
-    def _check_flags(self) -> None:
-        """The api_key mode needs --bare, --settings and --max-budget-usd, which older versions of the CLI lack."""
+    def _cli_help(self) -> str:
         try:
             r = subprocess.run([self.command, "--help"], capture_output=True, text=True, env=self.env, timeout=60)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BackendError(f"could not run `{self.command} --help`: {exc}") from exc
-        missing = [f for f in ("--bare", "--max-budget-usd", "--settings") if f not in (r.stdout or "") + (r.stderr or "")]
+        return (r.stdout or "") + (r.stderr or "")
+
+    def check_command(self) -> tuple[list[str], str, tuple[str, ...]]:
+        """The command line the isolation check runs, the system prompt in it and the tools it may send: a
+        session's own, without the model's budget."""
+        return self.command_line(), SYSTEM_PROMPT, ()
+
+    def _check_isolation(self) -> None:
+        """Before a run asks a model anything: what its command line would send one (isolation.check). More than
+        the run's tools, system prompt and prompt stops the run here."""
+        from . import isolation
+
+        cmd, system, tools = self.check_command()
+        self.isolation = isolation.check(cmd, self.env, system, tools, key_var=self.key_var if self.auth == "api_key" else None)
+        self.log(isolation.summary(self.isolation))
+        if not self.isolation["verified"]:
+            raise BackendError("Claude Code would send a model more than this run gives it, so no model is asked: "
+                               + "; ".join(self.isolation["problems"]) + ". Start the run from a plain terminal, not from "
+                               "inside another Claude Code session, and see docs/decisions/agent-told-nothing.md")
+
+    def _check_flags(self, helptext: str | None = None) -> None:
+        """The api_key mode needs --bare, --settings and --max-budget-usd, which older versions of the CLI lack."""
+        helptext = self._cli_help() if helptext is None else helptext
+        missing = [f for f in ("--bare", "--max-budget-usd", "--settings") if f not in helptext]
         if missing:
             raise BackendError(f"this Claude Code has no {', '.join(missing)}; update it (`claude update`) to bill an API key")
 
@@ -516,7 +567,7 @@ class ClaudeCodeBackend:
         # Not --bare: that mode skips keychain reads and accepts only an API key, so a subscription
         # login would look logged out. These flags give the same isolation without touching auth.
         cmd = [self.command, "-p", "--tools", "", "--output-format", "stream-json", "--verbose", "--no-session-persistence"]
-        cmd += ["--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config"]
+        cmd += ["--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config"] + (["--no-chrome"] if getattr(self, "no_chrome", False) else [])
         cmd += ["--system-prompt", SYSTEM_PROMPT, "--model", self.cfg["agent_model"]]
         if self.cfg["effort"] is not None:
             cmd += ["--effort", self.cfg["effort"]]

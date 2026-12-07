@@ -117,6 +117,18 @@ def baseline_files(folder, selection) -> list:
     return chosen
 
 
+CLI_CHECKS = "claude_code_checks.jsonl"  # what each start's check of the Claude Code command line found (isolation)
+
+
+def record_cli_check(run_path: Path, backend, what: str) -> None:
+    """Keep the verdict of the backend's check of its command line (claude_code.isolation) in the run folder, one
+    line for each start, resume or command that follows the run. Nothing for a backend that ran no check."""
+    found = getattr(backend, "isolation", None)
+    if found:
+        with open(Path(run_path) / CLI_CHECKS, "a") as f:
+            f.write(json.dumps({"at": now(), "for": what, **found}) + "\n")
+
+
 def make_backend(cfg, log=print):
     if cfg.get("open_lane", {}).get("enabled"):
         from .open_lane.backends import ClaudeCodeToolBackend, FakeToolBackend
@@ -629,6 +641,7 @@ def drive(ctx: Context) -> None:
         else:
             run_round(ctx, 0, _NoResponses(), 0, 0, "baseline")
     backend = make_backend(cfg, ctx.log)
+    record_cli_check(run.path, backend, "the rounds")
     if hasattr(backend, "bind"):
         backend.bind(cfg, cfg["model"], ctx.entries, run.path)
     per_round = cfg["recipes_per_round"]
@@ -699,7 +712,9 @@ def follow(ctx: Context, command, args) -> None:
     """Run a command that follows a finished run (core/open_lane/after_run.py) on a run opened for it. It gets
     the run's backend and run_round, as the stages after the proof rounds do."""
     try:
-        command.run(ctx, args, make_backend(ctx.cfg, ctx.log), run_round)
+        backend = make_backend(ctx.cfg, ctx.log)
+        record_cli_check(ctx.run.path, backend, getattr(command, "NAME", "a command that follows the run"))
+        command.run(ctx, args, backend, run_round)
     except command.Error as exc:
         raise LoopError(str(exc)) from exc
 

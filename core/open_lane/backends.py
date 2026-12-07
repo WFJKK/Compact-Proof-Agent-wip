@@ -2,8 +2,9 @@
 
 - ClaudeCodeToolBackend: the Claude Code CLI headless, as core.agent.backends.claude_code, with the five
   tools attached as an MCP server (mcp_server.py) and nothing else: no built-in tools, no files, no
-  project settings, no memory. The CLI runs under the user's own login; its environment has the API keys
-  removed. What the CLI reports it loaded (its init event) must be exactly the session's tools (the five, or
+  project settings, no memory. The CLI runs under the user's own login or the run's key; its environment is
+  a short list with no API key and nothing of the shell's (claude_code.CLI_ENVIRONMENT), and before a run
+  starts or resumes, its command line is checked against a stand-in for the API (claude_code.isolation). What the CLI reports it loaded (its init event) must be exactly the session's tools (the five, or
   the seven of a python_then_lean proof round: inventory) of the cpl
   server, connected, with no skill, slash command or memory folder, and only the run's model may answer.
   Every run of the CLI is checked (a session that ran out of time on what the CLI printed until then) and
@@ -188,7 +189,7 @@ class ClaudeCodeToolBackend(_Bound, ClaudeCodeBackend):
         tools, system = inventory(session)
         cmd = [self.command, "-p", *self.key_flags()]  # with auth api_key: --bare and the key's helper
         cmd += ["--tools", "", "--output-format", "stream-json", "--verbose", "--no-session-persistence"]
-        cmd += ["--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config"]
+        cmd += ["--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config"] + (["--no-chrome"] if getattr(self, "no_chrome", False) else [])
         if mcp_config is not None:
             cmd += ["--mcp-config", str(mcp_config), "--allowedTools", ",".join(tools)]
             cmd += ["--max-turns", str(int(self.cfg["open_lane"]["max_turns"]))]
@@ -197,8 +198,17 @@ class ClaudeCodeToolBackend(_Bound, ClaudeCodeBackend):
             cmd += ["--effort", self.cfg["effort"]]
         return cmd
 
+    def check_command(self) -> tuple[list[str], str, tuple[str, ...]]:
+        """For the isolation check (claude_code.isolation): a session's command line without its tools' server, so
+        that nothing but the CLI itself can add to what it sends; the tools a session has are checked at its
+        init event."""
+        return self.command_line(None, None), SYSTEM_PROMPT, ()
+
     def mcp_config(self, session: Session, where: Path) -> Path:
         env = {"PYTHONDONTWRITEBYTECODE": "1"}
+        # the CLI's environment is a short list (claude_code.CLI_ENVIRONMENT); what the Lean service takes from its
+        # own (the ACCEPT_ test hooks, which its policy records) goes to the tools' server directly
+        env.update({k: v for k, v in os.environ.items() if k.startswith("ACCEPT_")})
         elan = Path("~/.elan/bin").expanduser()
         if elan.is_dir():
             env["PATH"] = f"{elan}:{os.environ.get('PATH', '')}"

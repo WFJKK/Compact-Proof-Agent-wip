@@ -123,6 +123,46 @@ configuration.
 
 The open lane has no API backend. One would send the run's own text and nothing else.
 
+## What a cloud session hands the CLI (7 December 2026)
+
+The level-1 pipeline found that a CLI started from inside a cloud Claude Code session takes that session's
+environment, and with it would have given the model 20 browser tools and the session's claude.ai Project, whose
+document names name the tasks. The init event shows tools (here they stop the session) but not what the CLI
+adds to the request itself.
+
+Measured here the same day, from a cloud session, with this pipeline's command line under an API key (`--bare`)
+and Claude Code 2.1.337, against a stand-in for the Messages API:
+
+- With the environment the CLI had (everything but the two key variables): the CLI appended a paragraph of
+  instructions ("# Saving skills ...") to the run's system prompt, and sent the run's prompt in a second request
+  that names a session for a list (entry point `remote_cowork`).
+- With the environment it has now: the billing header, the CLI's line saying what it is, the run's system
+  prompt, the prompt, and under `--effort` an empty system message; one request.
+
+What changed:
+
+- The CLI's environment is a short list (`claude_code.CLI_ENVIRONMENT`): the search path, home, user, shell,
+  locale, terminal, temporary folders, time zone, proxies and certificates, `ANTHROPIC_BASE_URL`,
+  `CLAUDE_CONFIG_DIR`, and under an API key the run's key variable. Before, it was everything but the two key
+  variables. The Lean service's `ACCEPT_` hooks go to the tools' server in its own configuration.
+- `--no-chrome` on every command line where the CLI has that switch (2.1.322, the Mac's on 3 December, and
+  2.1.337 both have it).
+- Before a run starts or resumes, and before a command that follows a run, its command line runs once against
+  a stand-in for the Messages API (`core/agent/backends/isolation.py`, `standin.py`; 127.0.0.1 only; request
+  bodies kept, headers never; under an API key a stand-in key, so the run's key never goes). Allowed: the run's
+  tools and the CLI's placeholder for deferred tools; the billing header, the CLI's line, the run's system prompt
+  and a note on the environment; the prompt, a context note with only the date and the account's e-mail, and
+  empty further messages. Anything else stops the run before a model is asked, naming what it was. Each verdict
+  goes to the run folder's `claude_code_checks.jsonl`. About one second.
+- Checked with the real CLI: 2.1.337 and 2.1.322 pass with the new environment; 2.1.337 fails with the old one
+  (the second request and the appended paragraph). `tests/test_claude_code_isolation.py`.
+
+What it does not see: under a login, the environment note and the context note were not seen here (no login
+in the cloud), so they are accepted in the form Claude Code writes them, and another form stops the run saying
+what it was. What a claude.ai login adds beyond the request stays for `core.open_lane.context_check` (above).
+Runs started from a terminal on the Mac had nothing of a Claude Code session in their environment; the check
+now tests that instead of assuming it.
+
 ## What this does not close
 
 - Lean itself. The agent can ask Lean about any constant of the library (`#print`), a search tactic can
