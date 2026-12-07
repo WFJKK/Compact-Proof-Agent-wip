@@ -98,3 +98,22 @@ its arguments unaided offers `[mathlib]` alone, or no library.
 - `config/pilot/linear-max4-ptl-3.yaml`, `attn-max4-ptl-2.yaml`, `rnn-2nd-argmax3-real-ptl-2.yaml`,
   `rnn-2nd-argmax10-real-ptl-1.yaml` offer Mathlib.
 - Tests: `tests/test_libraries.py`.
+
+## What a proof uses of a library is recorded (7 December 2026)
+
+A library gives the agent theorems it need not prove. To tell afterwards whether a proof applied a library
+theorem or found its argument itself, every accepted submission gets a record of what it uses.
+
+- A library's description file may name the Lean namespace its declarations are in (`namespace: MechLib`).
+  Mathlib names none: it has no one namespace, and a proof draws on hundreds of its lemmas through tactics.
+- When a submission's record is made, Lean reads the modules the service compiled for it and lists every
+  declaration of that namespace that any constant of the submission mentions, in a statement, a definition
+  or a proof (`--mentions` of core/open_lane/inspect_oleans.lean).
+- The answer is kept beside the receipt as `library_uses.json`: per library, each declaration with the file
+  that declares it and the constants of the submission that mention it. The record carries the names
+  (`library_uses`), and the report lists them beside each proof on the frontier.
+- It is a record. No score, status or length depends on it, and the agent is not shown it.
+
+What it does not catch: an agent that reads a library theorem and writes the same argument out in its own
+module uses nothing by this record. The session's transcript is where that would show.
+

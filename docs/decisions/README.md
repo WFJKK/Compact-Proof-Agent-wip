@@ -84,6 +84,10 @@ working from the repositories can read them. Each is dated; later decisions supe
   into it, so it used the names it remembered, some of which this version no longer has. A library is one
   description file and no code names one; the surface, which decides what is shown of the Lean project's own
   library, is untouched.
+- [finishing-gamma.md](finishing-gamma.md) (7 December 2026): `finishing_gamma`, a weight on what a proof leaves
+  uncertified in the cost of finishing (default 1, the score as it was). With the numbers of the attention
+  network: the paper's sub-cubic proof beats the agent's below gamma 1.06e-4, and a small gamma gives a score
+  of about 1 / gamma away for nothing.
 - [free-workflow.md](free-workflow.md) (4 December 2026): a third workflow, `open_lane.workflow_mode: free`.
   One kind of round, the agent chooses the order of Python and Lean, the owner's system message and prompt.
   Labels are given as data (in the prompt and by run_python's `label_inputs`), never as words; the checker's

@@ -49,7 +49,7 @@ RUN_FILES = ("config.yaml", "versions.json", "archive.jsonl", "stages.json")
 ROUND_FILES = ("meta.json", "DONE")
 ATTEMPT_FILES = ("response.md", "response_meta.json")
 SESSION_FILES = ("session.json", "tools.jsonl")
-SUBMISSION_FILES = ("manifest.json", "receipt.json", "research.json", "offered.json", "lock.json")
+SUBMISSION_FILES = ("manifest.json", "receipt.json", "research.json", "offered.json", "library_uses.json", "lock.json")
 LAST_SESSION_DIRS = ("workspace/Candidate", "drafts/Candidate", "py")
 
 

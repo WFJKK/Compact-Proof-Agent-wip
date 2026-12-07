@@ -10,6 +10,10 @@ prefix: MechLib/
 suffixes: [.lean, .md]
 # where Lake puts the project's own compiled modules (lake build MechLib)
 compiled: .lake/build/lib/lean
+# every declaration of it is in this Lean namespace. With it, a run records which of them each accepted proof
+# uses (library_uses.json beside the receipt; core/open_lane/libraries.py). Mathlib has no one namespace and a
+# proof draws on hundreds of its lemmas through tactics, so nothing is recorded for it.
+namespace: MechLib
 note: >-
   General theorems about numbers, finite sums, functions and matrices that Mathlib does not have, each with
   its proof. MechLib/INDEX.md lists every one with its statement, file by file (read_file reads it). Your

@@ -349,6 +349,30 @@ The check before a run (loop.check_surface) scans the free prompt's first part, 
 descriptions against the surface's forbidden words, and refuses any of them that says in words what the correct
 output is.
 
+### What a session leaves for a person to read (7 December 2026)
+
+| File, in `round_NNN/attempt_J/` | Holds |
+| --- | --- |
+| `transcript.md` | the session in order: the model's reasoning where the CLI's stream carries it, what it wrote, each tool call with its arguments (cut at 1,500 characters) |
+| `response.md` | the final answer |
+| `open_lane/tools.jsonl` | every tool call whole, with its answer |
+| `open_lane/experiments/` | every run_python call: its code, inputs and output |
+| `open_lane/submissions/NNN/` | each submission: manifest, receipt, `offered.json`, `library_uses.json` |
+
+`response_meta.json` counts the reasoning (`reasoning`: blocks, characters, and blocks the CLI gave without
+their text). The pipeline reads none of the reasoning: the answer and the receipts are what count.
+
+`library_uses.json` lists the theorems of the run's libraries (MechLib) that an accepted proof uses, by file,
+with the constants of the proof that mention them ([decisions/libraries.md](decisions/libraries.md)).
+
+### gamma (7 December 2026)
+
+`finishing_gamma` (top level of a run's settings, default 1) weighs what a proof leaves uncertified:
+F = L + γ × c × max(0, K − C). Below 1 a short proof that certifies less gains on a long one that certifies
+more. A gamma other than 1 needs a free run, whose prompt states it. A proof that certifies almost nothing
+scores about 1 / γ, so scores of different gammas are not comparable
+([decisions/finishing-gamma.md](decisions/finishing-gamma.md)).
+
 ## Libraries: searching and reading Mathlib (4 December 2026)
 
 An agent's proofs could always import Mathlib, and the prompt says so. What it could not do is look: `read_file`

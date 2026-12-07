@@ -44,7 +44,12 @@ import yaml
 LIB_DIR = Path(__file__).resolve().parent / "library"
 FILE = "LIBRARY.yaml"
 NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
-KEYS = {"title", "root", "prefix", "suffixes", "compiled", "package", "note"}
+KEYS = {"title", "root", "prefix", "suffixes", "compiled", "package", "note", "namespace"}
+USES_FILE = "library_uses.json"  # beside an accepted submission's receipt: what it uses of the run's libraries
+# what Lean adds to a declaration's name for the constants it makes itself (a proof it sets apart, an equation)
+MADE_BY_LEAN = re.compile(r"^(_.*|eq_\d+|eq_def|match_\d+|proof_\d+|sizeOf_spec|congr_simp|induct|induct_unfolding|fun_cases)$")
+DECLARES = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*"
+                      r"(?:theorem|lemma|def|abbrev|structure|inductive|instance|class)\s+([A-Za-z_][\w.'!?]*)", re.M)
 # a line that declares something, whatever attributes and modifiers stand before the keyword
 DECLARATION = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|nonrec|unsafe|partial|public|scoped|local)\s+)*"
                          r"(?:theorem|lemma|def|abbrev|structure|class|instance|inductive|alias|axiom|opaque)\b")
@@ -87,10 +92,13 @@ def definition(name: str) -> dict:
     package = raw.get("package")
     if package is not None and not isinstance(package, str):
         raise LibraryError(f"library {name}: package is the package's name in lake-manifest.json")
+    namespace = raw.get("namespace")
+    if namespace is not None and (not isinstance(namespace, str) or not re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", namespace)):
+        raise LibraryError(f"library {name}: namespace is the Lean namespace its declarations are in, such as MechLib")
     return {"name": name, "title": title.strip(), "root": _relative(raw.get("root"), "root", name),
             "prefix": prefix if prefix.endswith("/") else prefix + "/", "suffixes": list(suffixes),
             "compiled": _relative(raw["compiled"], "compiled", name) if raw.get("compiled") else None,
-            "package": package, "note": " ".join(note.split())}
+            "package": package, "note": " ".join(note.split()), "namespace": namespace}
 
 
 def of_run(cfg: dict) -> list[dict]:
@@ -300,3 +308,111 @@ def extend_tools(table: dict, libs: list[dict]) -> dict:
     t["read_file"]["description"] += (" The exception is a file of a library of general mathematics that this run offers, "
                                       f"read the same way by the path a search shows: {', '.join(lib['prefix'] + '...' for lib in libs)}.")
     return t
+
+
+# what a proof uses of a library ---------------------------------------------------------------------
+
+def recorded(libs: list[dict]) -> list[dict]:
+    """The libraries whose use a run records: those that say which namespace their declarations are in."""
+    return [lib for lib in libs if lib.get("namespace")]
+
+
+def _declaration(name: str, namespace: str) -> str:
+    """The library declaration behind a constant's name: without the namespace, and without what Lean adds
+    for the constants it makes itself."""
+    parts = name[len(namespace) + 1:].split(".")
+    while len(parts) > 1 and MADE_BY_LEAN.match(parts[-1]):
+        parts.pop()
+    return ".".join(parts)
+
+
+def declared_in(lib: dict, lean_project: Path) -> dict[str, str]:
+    """Which source file of the library declares a name (as the sources read; a name they do not show is absent)."""
+    out: dict[str, str] = {}
+    for rel, f in files(lib, Path(lean_project)):
+        if not rel.endswith(".lean"):
+            continue
+        try:
+            text = f.read_text(errors="replace")
+        except OSError:
+            continue
+        for m in DECLARES.finditer(text):
+            out.setdefault(m.group(1), rel)
+    return out
+
+
+def uses_of_submission(libs: list[dict], lean_project: Path, submission: Path, timeout_s: float | None = None) -> dict:
+    """Which declarations of the run's libraries an accepted submission mentions, anywhere in the modules the
+    service compiled for it: in a statement, a definition or a proof. Lean is asked (core.open_lane.inspect).
+    Raises InspectError when it could not be."""
+    from . import inspect
+
+    which = recorded(libs)
+    oleans, protected, network = inspect.submission_oleans(Path(submission))
+    extra = [x for lib in which for x in ("--mentions", lib["namespace"])]
+    info = inspect.inspect_oleans(inspect.lean_binary(Path(lean_project)), oleans, protected, cwd=Path(lean_project), extra=extra,
+                                  network=network, **({"timeout_s": timeout_s} if timeout_s else {}))
+    found = info.get("mentions")
+    if not isinstance(found, list) or any(not isinstance(m, dict) or not isinstance(m.get("name"), str)
+                                          or not isinstance(m.get("by"), list) for m in found):
+        raise inspect.InspectError("Lean's answer about the libraries is not of the expected shape")
+    out = {}
+    for lib in which:
+        ns = lib["namespace"]
+        homes = declared_in(lib, lean_project)
+        by: dict[str, set] = {}
+        for m in found:
+            if m["name"].startswith(ns + "."):
+                by.setdefault(_declaration(m["name"], ns), set()).update(str(u) for u in m["by"])
+        out[lib["name"]] = {"namespace": ns,
+                            "declarations": [{"name": d, "file": homes.get(d), "by": sorted(by[d])} for d in sorted(by)]}
+    return {"libraries": out}
+
+
+def uses(libs: list[dict], lean_project: Path, submission: Path) -> dict | None:
+    """The same, kept beside the receipt (library_uses.json) and read from there once it is. None for a run
+    that records no library's use. A record, and nothing a score depends on: when Lean cannot be asked, the
+    answer says so and is not kept, so that it is asked again."""
+    from . import inspect
+
+    if not recorded(libs):
+        return None
+    f = Path(submission) / USES_FILE
+    if f.is_file():
+        try:
+            kept = json.loads(f.read_text())
+            if isinstance(kept, dict) and isinstance(kept.get("libraries"), dict):
+                return kept
+        except ValueError:
+            pass
+    try:
+        found = uses_of_submission(libs, lean_project, submission)
+    except (inspect.InspectError, OSError, ValueError) as exc:
+        return {"libraries": {}, "unknown": f"Lean could not be asked: {exc}"}
+    tmp = f.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(found, indent=1))
+    tmp.replace(f)
+    return found
+
+
+def uses_summary(found: dict | None) -> dict | None:
+    """For a record: per library, the names of the declarations a proof uses (and, apart, that it is not known)."""
+    if found is None:
+        return None
+    out = {name: [d["name"] for d in lib["declarations"]] for name, lib in found.get("libraries", {}).items()}
+    if found.get("unknown"):
+        out["unknown"] = found["unknown"]
+    return out
+
+
+def uses_line(summary: dict | None, libs: list[dict] | None = None) -> str:
+    """One line for a report: what a proof uses of the libraries it was offered."""
+    if not summary:
+        return ""
+    titles = {lib["name"]: lib["title"] for lib in libs or []}
+    parts = [f"{titles.get(name, name)}: {', '.join(f'`{d}`' for d in names) if names else 'nothing'}"
+             for name, names in summary.items() if name != "unknown"]
+    if summary.get("unknown"):
+        parts.append("not known (Lean could not be asked)")
+    return "; ".join(parts)
+

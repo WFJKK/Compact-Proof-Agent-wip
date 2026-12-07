@@ -340,3 +340,81 @@ def test_the_projects_own_library_of_general_theorems_is_searched_and_read(tmp_p
     status = libraries.status(s.libraries()[1], PROJECT)
     assert status["modules"] >= 14 and status["files"] == status["modules"] + 1
 
+
+
+# what a proof uses of a library ------------------------------------------------------------------------
+USES = """import MechLib.Softmax
+import MechLib.ReLU
+
+namespace Candidate.Uses
+
+open MechLib
+
+theorem a (x y : ℝ) : |relu x - relu y| ≤ |x - y| := abs_relu_sub_relu_le x y
+
+noncomputable def twice (x : ℝ) : ℝ := relu x + relu x
+
+theorem b (z : Fin 4 → ℝ) (i : Fin 4) (h : ∀ j, j ≠ i → z j ≤ z i - 3) :
+    1 / (1 + (((Finset.univ : Finset (Fin 4)).card : ℝ) - 1) * Real.exp (-3)) ≤ softmax Finset.univ z i :=
+  softmax_ge_of_gap (s := Finset.univ) (z := z) (Finset.mem_univ i) (g := 3) (fun j _ hj => h j hj)
+
+theorem c (x : ℝ) : x ≤ x + 0 := by simp
+
+end Candidate.Uses
+"""
+
+
+def test_a_library_says_its_namespace_and_only_such_a_library_has_its_use_recorded():
+    mechlib, mathlib = libraries.definition("mechlib"), libraries.definition("mathlib")
+    assert mechlib["namespace"] == "MechLib" and mathlib["namespace"] is None
+    assert [lib["name"] for lib in libraries.recorded([mathlib, mechlib])] == ["mechlib"]
+    assert libraries.uses([mathlib], Path("/nowhere"), Path("/nowhere")) is None  # nothing to record, nothing asked
+    # the declaration behind a constant's name: without the namespace and what Lean adds for constants it makes
+    for name, want in (("MechLib.relu_mono", "relu_mono"), ("MechLib.softmax._proof_1", "softmax"), ("MechLib.relu.eq_1", "relu"),
+                       ("MechLib.mean.eq_def", "mean"), ("MechLib.Box.lo", "Box.lo"), ("MechLib.f.match_1", "f")):
+        assert libraries._declaration(name, "MechLib") == want
+    assert libraries.uses_summary({"libraries": {"mechlib": {"namespace": "MechLib", "declarations": [
+        {"name": "relu", "file": "MechLib/ReLU.lean", "by": ["Candidate.A.t"]}]}}}) == {"mechlib": ["relu"]}
+    assert libraries.uses_line({"mechlib": ["relu", "softmax_ge_of_gap"]}, [mechlib]) == "MechLib: `relu`, `softmax_ge_of_gap`"
+    assert libraries.uses_line({"mechlib": []}, [mechlib]) == "MechLib: nothing" and libraries.uses_line(None) == ""
+    assert "not known" in libraries.uses_line({"unknown": "Lean could not be asked: x"})
+
+
+@pytest.mark.skipif(PROJECT is None or not (PROJECT / ".lake" / "build" / "lib" / "lean" / "MechLib" / "Softmax.olean").is_file(),
+                    reason="the Lean project with a compiled MechLib is not there")
+def test_lean_says_which_theorems_of_the_library_an_accepted_proof_uses(tmp_path):
+    """A module with four declarations, compiled against the real MechLib: one cites a theorem about ReLU, one
+    is a definition built on `relu`, one cites the softmax bound, one uses nothing of the library. Lean reads
+    the compiled module and names the library's declarations each mentions; the answer is kept beside the
+    receipt, by declaration, with the file that declares it."""
+    import subprocess
+
+    # the folders of an accepted submission, as the session and the service leave them (core.open_lane.inspect)
+    submission, work = tmp_path / "submission", tmp_path / "work"
+    ws = work / "submissions" / "r1"
+    for d in (submission / "Candidate", ws / "Candidate", ws / "out" / "Candidate", work / "receipts"):
+        d.mkdir(parents=True)
+    (submission / "Candidate" / "Uses.lean").write_text(USES)
+    (ws / "Candidate" / "Uses.lean").write_text(USES)
+    r = subprocess.run(["lake", "env", "lean", "-R", str(ws), "-o", str(ws / "out" / "Candidate" / "Uses.olean"),
+                        str(ws / "Candidate" / "Uses.lean")], cwd=PROJECT, capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout + r.stderr
+    (submission / "manifest.json").write_text(json.dumps({"modules": ["Candidate/Uses.lean"]}))
+    (submission / "receipt.json").write_text(json.dumps({"status": "accepted", "receipt_path": str(work / "receipts" / "r1.json"), "steps": []}))
+    libs = [libraries.definition("mathlib"), libraries.definition("mechlib")]
+    found = libraries.uses(libs, PROJECT, submission)
+    assert set(found["libraries"]) == {"mechlib"}
+    decls = {d["name"]: d for d in found["libraries"]["mechlib"]["declarations"]}
+    assert set(decls) == {"abs_relu_sub_relu_le", "relu", "softmax", "softmax_ge_of_gap"}
+    assert decls["abs_relu_sub_relu_le"] == {"name": "abs_relu_sub_relu_le", "file": "MechLib/ReLU.lean", "by": ["Candidate.Uses.a"]}
+    assert decls["relu"]["by"] == ["Candidate.Uses.a", "Candidate.Uses.twice"] and decls["softmax_ge_of_gap"]["file"] == "MechLib/Softmax.lean"
+    assert not any("Candidate.Uses.c" in d["by"] for d in decls.values())  # a proof by simp alone uses nothing of it
+    assert json.loads((submission / libraries.USES_FILE).read_text()) == found
+    assert libraries.uses_summary(found) == {"mechlib": ["abs_relu_sub_relu_le", "relu", "softmax", "softmax_ge_of_gap"]}
+    # asked once: the kept answer is read again, also when Lean could no longer be asked
+    assert libraries.uses(libs, Path("/nowhere"), submission) == found
+    # a submission whose modules cannot be read: said, and not kept
+    (tmp_path / "broken").mkdir()
+    unknown = libraries.uses(libs, PROJECT, tmp_path / "broken")
+    assert unknown["libraries"] == {} and "Lean could not be asked" in unknown["unknown"] and not (tmp_path / "broken" / libraries.USES_FILE).exists()
+    assert libraries.uses_summary(unknown)["unknown"]
