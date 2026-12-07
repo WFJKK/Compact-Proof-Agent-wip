@@ -274,7 +274,8 @@ def test_a_free_run_on_stand_ins_round_by_round(tmp_path, monkeypatch):
         assert placeholders(p) <= {"MyChecker"} or not placeholders(p)  # every slot is filled
         assert p.startswith("GOAL\nFind a mechanistic property of this network\u2019s computation")
         assert f"Network: {A}. Sizes: " in p and "Examples (input, correct label): [" in p
-        assert "L = E + checker bill + number of certificate entries\nF = L + c × max(0, K − C)\nScore = B / best F" in p
+        assert "L = E + checker bill + number of certificate entries\nF = L + γ × c × max(0, K − C)\nScore = B / best F" in p
+        assert ", γ=1.\n" in p  # the score as it always was, unless the run sets finishing_gamma
         assert f"T={entry['n_inputs']:,}, K={entry['real_correct']:,} (exact: the network run on every input), E={entry['E']:,}" in p
         assert "CLAIM: What you established and its status." in p and "guide/checker.md" in p
         assert f"ROUND {k} OF 3. Scheduled rounds after this one: {3 - k}." in p
@@ -338,7 +339,7 @@ def test_every_slot_of_the_template_is_filled_and_the_owners_wording_is_kept():
     assert placeholders(part2) == {"ROUND", "TOTAL_ROUNDS", "ROUNDS_AFTER_THIS", "INCUMBENT", "RECENT_RECEIPTS", "HANDOFF", "BUDGETS"}
     assert placeholders(part1) == {"UNIT", "UNITS", "NETWORK_ID", "SIZES", "PROTECTED_MODULE", "INPUT_SPACE", "OUTPUT_SPACE",
                                    "LABELED_EXAMPLES", "MODEL_SOURCE", "MODEL_QUICKSTART", "WHAT_TO_PROVE", "T", "K",
-                                   "REFERENCE_KIND", "E", "B", "C_UNIT", "C_SOURCE", "METRIC_DEFINITIONS", "LIBRARY_TOOLS",
+                                   "REFERENCE_KIND", "E", "B", "C_UNIT", "C_SOURCE", "GAMMA", "METRIC_DEFINITIONS", "LIBRARY_TOOLS",
                                    "WORKSPACE_MAP", "CHECKER_REFERENCES"}
     for kept in ("Aim to beat the best cost of finishing shown for this round.",
                  "Lean checks soundness and computes the count and bill. Python reports the fraction, full length, finishing "

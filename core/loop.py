@@ -48,7 +48,7 @@ from .rounds import Context, RoundError, now, run_round
 from .run_config import METRIC_KEYS, RunConfigError, load_run_config, parse_overrides, resolve
 from .runner import Limits
 from .sandbox import SandboxError, check_probe, choose, probe, protected_paths
-from .scoring import frontier, sampled_note, summarize
+from .scoring import frontier, sampled_note, summarize, with_gamma
 from .util import REPO_ROOT, git_state, read_json, write_json
 from .versions import changed, collect
 from .zoo import networks
@@ -88,7 +88,7 @@ def select_networks(folder, cfg) -> list[dict]:
             f"E and B in the manifest were computed under {', '.join(map(str, stale))} but the checker is {COST_VERSION}; "
             "run python -m core.check.costs on the model folder"
         )
-    return chosen
+    return with_gamma(chosen, cfg)  # each carries the run's finishing_gamma, which the score reads off it
 
 
 def baseline_files(folder, selection) -> list:

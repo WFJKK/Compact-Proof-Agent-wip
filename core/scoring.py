@@ -323,6 +323,29 @@ def fallback_cost_per_input(entry: dict, records: list[dict] | None) -> tuple[fl
     return (B / n if n else 0.0), "estimate: B over the number of inputs (no brute-force baseline record)"
 
 
+def gamma_of(entry: dict) -> float:
+    """The run's weight on what a proof leaves uncertified (finishing_gamma), which a run's networks carry
+    (core.loop.select_networks). 1 where none is set: the cost of finishing as it always was."""
+    g = entry.get("finishing_gamma")
+    return 1.0 if g is None else float(g)
+
+
+def charge_per_input(entry: dict, records: list[dict] | None) -> tuple[float, str]:
+    """What the cost of finishing charges for one correct input a proof leaves uncertified: gamma times what
+    brute force on that input costs (fallback_cost_per_input)."""
+    c, how = fallback_cost_per_input(entry, records)
+    return gamma_of(entry) * c, how
+
+
+def with_gamma(entries: list[dict], cfg: dict) -> list[dict]:
+    """A run's networks, each carrying the run's finishing_gamma when it is not 1 (copies: the manifest's own
+    entries stay as they are)."""
+    g = cfg.get("finishing_gamma")
+    if g is None or float(g) == 1.0:
+        return entries
+    return [{**e, "finishing_gamma": float(g)} for e in entries]
+
+
 def sampled_note(sample: dict | None) -> str:
     """What to say beside the accuracy of a network on real inputs: it is measured on drawn inputs, not on every
     input (there are infinitely many), so it is an estimate. Empty for a network on tokens, whose accuracy is the
@@ -334,9 +357,9 @@ def sampled_note(sample: dict | None) -> str:
 
 
 def cost_of_finishing(points: list[dict], real_correct: int, B: float, per_input: float | None = None) -> float:
-    """B over the cheapest total of proof length plus the fallback cost of every correct input it leaves
-    uncertified. The fallback cost per input is the single rule's exact charge when known
-    (fallback_cost_per_input); B over the number of inputs otherwise."""
+    """B over the cheapest total of proof length plus the charge for every correct input it leaves
+    uncertified. `per_input` is that charge, gamma included (charge_per_input); without it, B over the number
+    of inputs."""
     if not points or not real_correct:
         return 0.0
     n = points[0]["n_inputs"]
@@ -355,7 +378,7 @@ def finishing_detail(points: list[dict], entry: dict, records: list[dict] | None
     real, B = entry.get("real_correct"), entry.get("B")
     if not points or not real or not B:
         return None
-    unit, how = fallback_cost_per_input(entry, records)
+    unit, how = charge_per_input(entry, records)  # gamma times brute force on one input
     best = None
     for p in points:
         left = max(0, real - p["certified"])
@@ -389,7 +412,7 @@ def network_metrics(points: list[dict], entry: dict, budget_ratio: float | None 
     E, B, real = entry.get("E"), entry.get("B"), entry.get("real_correct")
     ratio = budget_ratio if budget_ratio is not None else default_budget_ratio()
     full = [p["length"] for p in points if real is not None and p["certified"] >= real]
-    unit, unit_how = fallback_cost_per_input(entry, records)
+    unit, unit_how = charge_per_input(entry, records)
     line = brute_force_line(entry, records)
     return {
         "Q": q_score(points, E, B),
@@ -406,6 +429,7 @@ def network_metrics(points: list[dict], entry: dict, budget_ratio: float | None 
         "within": {f"B/{d}": accuracy_within(points, B / d) for d in BUDGET_DIVISORS} if B else {},
         "cost_of_finishing": cost_of_finishing(points, real, B, unit) if B else 0.0,
         "fallback_cost_per_input": unit_how,
+        "finishing_gamma": gamma_of(entry),
         "E": E,
         "B": B,
         "points": len(points),

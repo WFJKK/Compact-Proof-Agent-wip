@@ -111,6 +111,13 @@ rule_set: [single, interval, skip, contract, symmetry, approximate]
 # so where a recipe places its proofs earns nothing; Q_above counts only what
 # beats brute force of the same length; the report shows all of them.
 metric: Q
+# gamma, the weight of what a proof leaves uncertified in the cost of finishing:
+#     F = length + finishing_gamma * c * (correct inputs the proof does not certify)
+# 1 is the score as it always was: an input left out costs what brute force on it costs. Below 1 a short
+# proof that certifies less gains on a long one that certifies more; a proof that certifies almost nothing
+# then scores about 1 / gamma, so compare runs of one gamma only. Other than 1 it needs a free run, whose
+# prompt states it (open_lane.workflow_mode: free; docs/decisions/finishing-gamma.md).
+finishing_gamma: 1.0
 lean_spot_check: false
 
 # The open lane (docs/OPEN_LANE.md): instead of one recipe per round, the agent

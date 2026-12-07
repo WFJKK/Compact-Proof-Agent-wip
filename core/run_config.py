@@ -270,6 +270,12 @@ def validate(cfg: dict, source: str = "run config") -> None:
     _number(cfg, "max_consecutive_refusals", errors, integer=True, minimum=1)
     if cfg["metric"] not in METRICS:
         errors.append(f"metric must be one of {METRICS}")
+    gamma = cfg.get("finishing_gamma", 1.0)
+    if isinstance(gamma, bool) or not isinstance(gamma, (int, float)) or not 0 < gamma < float("inf"):
+        errors.append("finishing_gamma must be a number above 0 (1: an input a proof leaves out costs what brute force on it costs)")
+    elif gamma != 1 and not (isinstance(cfg.get("open_lane"), dict) and cfg["open_lane"].get("workflow_mode") == "free"):
+        errors.append("finishing_gamma other than 1 needs a free run (open_lane.workflow_mode: free): only its prompt tells the "
+                      "agent the gamma it is scored with")
     ratio = cfg.get("budget_ratio")
     if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or ratio <= 1:
         errors.append("budget_ratio must be a number above 1 (each fixed budget is the previous one divided by it)")

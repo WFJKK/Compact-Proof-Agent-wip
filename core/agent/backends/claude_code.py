@@ -139,6 +139,68 @@ def _parse_output(out: str) -> tuple[dict | None, list[dict]]:
     return result, messages
 
 
+def session_transcript(out: str) -> list[dict]:
+    """What the CLI streamed of a session, in order, for a person to read afterwards: the model's reasoning
+    where the stream carries it (`reasoning`; a block the stream gives without its text is kept as hidden),
+    what the model wrote (`wrote`) and the tools it called (`called`, with the name and the arguments).
+    Nothing here is read by the pipeline: the answer and the receipts are what count."""
+    items: list[dict] = []
+    for line in out.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict) or ev.get("type") != "assistant" or not isinstance(ev.get("message"), dict):
+            continue
+        content = ev["message"].get("content")
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        for block in content if isinstance(content, list) else []:
+            if not isinstance(block, dict):
+                continue
+            kind = block.get("type")
+            if kind == "thinking":
+                text = block.get("thinking")
+                items.append({"kind": "reasoning", "text": text} if isinstance(text, str) and text.strip()
+                             else {"kind": "reasoning", "hidden": True})
+            elif kind == "redacted_thinking":
+                items.append({"kind": "reasoning", "hidden": True})
+            elif kind == "text" and isinstance(block.get("text"), str) and block["text"].strip():
+                items.append({"kind": "wrote", "text": block["text"]})
+            elif kind == "tool_use":
+                items.append({"kind": "called", "name": str(block.get("name") or ""), "input": block.get("input")})
+    return items
+
+
+TRANSCRIPT_ARGUMENT_CHARS = 1500  # of a tool call's arguments shown in transcript.md; tools.jsonl has every call whole
+
+
+def transcript_markdown(items: list[dict], title: str) -> str:
+    """transcript.md: a session as a person reads it, in order."""
+    reasoning = [i for i in items if i["kind"] == "reasoning"]
+    shown = [i for i in reasoning if not i.get("hidden")]
+    head = [f"# {title}", "",
+            f"{len(shown)} block{'' if len(shown) == 1 else 's'} of reasoning ({sum(len(i['text']) for i in shown):,} characters)"
+            + (f", {len(reasoning) - len(shown)} more that the CLI gave without their text" if len(reasoning) > len(shown) else "")
+            + f"; {sum(1 for i in items if i['kind'] == 'wrote')} written messages; "
+            f"{sum(1 for i in items if i['kind'] == 'called')} tool calls (each whole, with its answer, in open_lane/tools.jsonl).", ""]
+    body = []
+    for i in items:
+        if i["kind"] == "reasoning":
+            body += ["## reasoning", "", i["text"].strip() if not i.get("hidden") else "(not given by the CLI)", ""]
+        elif i["kind"] == "wrote":
+            body += ["## wrote", "", i["text"].strip(), ""]
+        else:
+            args = json.dumps(i.get("input"), ensure_ascii=False)
+            cut = len(args) > TRANSCRIPT_ARGUMENT_CHARS
+            body += [f"## called {i['name'].rsplit('__', 1)[-1]}", "", "```json",
+                     args[:TRANSCRIPT_ARGUMENT_CHARS] + (" ..." if cut else ""), "```", ""]
+    return "\n".join(head + body)
+
+
 def managed_configuration(root=None) -> list[Path]:
     """The organisation-managed Claude Code files on this machine (none on a machine nobody manages)."""
     base = Path(root) if root is not None else Path(MANAGED_DIRS.get(sys.platform, MANAGED_DEFAULT_DIR))

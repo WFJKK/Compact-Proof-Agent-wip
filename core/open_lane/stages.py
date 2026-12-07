@@ -41,7 +41,7 @@ from pathlib import Path
 
 from ..agent.build_prompt import CHARS_PER_TOKEN, Prompt, PromptError, TEMPLATES, fill, forbidden, load_template
 from ..archive import RunDir
-from ..scoring import fallback_cost_per_input
+from ..scoring import charge_per_input
 from .lock import LockError, LockUnread, read_lock
 from .prompt import static_values
 from .records import proof_records
@@ -117,7 +117,7 @@ def submission_dir(run: RunDir, record: dict) -> Path:
 def finishing_total(record: dict, entry: dict, records: list[dict]) -> float:
     """What finishing the network from this proof costs: its length plus brute force on every correct input
     it leaves out."""
-    unit, _ = fallback_cost_per_input(entry, records)
+    unit, _ = charge_per_input(entry, records)
     return record["length"] + max(0, (entry.get("real_correct") or 0) - record["certified"]) * unit
 
 

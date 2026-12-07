@@ -30,7 +30,7 @@ import numpy as np
 from ..agent.build_prompt import CHARS_PER_TOKEN, TEMPLATES, Prompt, PromptError, fill, forbidden, load_template
 from ..archive import RunDir
 from ..model_folder import ModelFolder
-from ..scoring import fallback_cost_per_input, finishing_detail, frontier
+from ..scoring import fallback_cost_per_input, finishing_detail, frontier, gamma_of
 from . import libraries
 from . import surface as surfaces
 from . import workflow
@@ -239,14 +239,14 @@ def evaluator(cfg: dict, entry: dict, records: list[dict] | None = None) -> dict
         kind = "exact: the network run on every input"
         source = ("B / T" if how.startswith("estimate") else "the charge of one input checked on its own")
     return {"T": int(entry["n_inputs"]), "K": int(entry["real_correct"]), "E": int(entry["E"]), "B": entry["B"], "c": c,
-            "reference_kind": kind, "c_source": source}
+            "gamma": gamma_of(entry), "reference_kind": kind, "c_source": source}
 
 
 def arithmetic(ev: dict, count: int, length: int) -> dict:
     """What follows from a count and a length: the fraction, the finishing cost and the score of that proof
     alone, and whether it beats the best finishing cost this session began with."""
     left = max(0, ev["K"] - int(count))
-    F = int(length) + ev["c"] * left
+    F = int(length) + ev.get("gamma", 1.0) * ev["c"] * left
     counts = int(count) > 0  # a proof that certifies nothing never enters the score (core.scoring.frontier)
     out = {"fraction": int(count) / ev["T"], "length": int(length), "finishing_cost": F,
            "score": max(1.0, ev["B"] / F) if counts and F > 0 else 1.0, "left_uncertified": left}
@@ -268,7 +268,7 @@ def metric_definitions(cfg: dict, folder: ModelFolder, entries: list[dict], spec
             "Python, from a receipt's count C, its bill and its certificate:\n"
             "```python\n"
             "L = E + bill + len(certificate)   # full length; a plan is not charged\n"
-            "F = L + c * max(0, K - C)         # finishing cost\n"
+            "F = L + gamma * c * max(0, K - C) # finishing cost\n"
             "score = B / min(B, best_F)        # best_F: the least F over your scored receipts; 1.0 with none\n"
             "fraction = C / T                  # certified\n"
             "```")
@@ -397,7 +397,7 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict], records: 
         "MODEL_QUICKSTART": quickstart(folder, entry, x),
         "WHAT_TO_PROVE": WHAT_TO_PROVE[real],
         "T": f"{ev['T']:,}", "K": f"{ev['K']:,}", "REFERENCE_KIND": ev["reference_kind"], "E": f"{ev['E']:,}",
-        "B": _num(ev["B"]), "C_UNIT": f"{ev['c']:.10g}", "C_SOURCE": ev["c_source"],
+        "B": _num(ev["B"]), "C_UNIT": f"{ev['c']:.10g}", "C_SOURCE": ev["c_source"], "GAMMA": f"{ev['gamma']:g}",
         "METRIC_DEFINITIONS": metric_definitions(cfg, folder, entries, spec),
         "LIBRARY_TOOLS": library_tools(libs),
         "WORKSPACE_MAP": workspace_map(cfg, surface, libs),
@@ -453,7 +453,7 @@ def incumbent(cfg: dict, entry: dict, records: list[dict], ev: dict) -> tuple[st
             where = f" (round {p['round']}, submission {r.get('submission')})"
             break
     line = (f"C = {d['certified']:,} of T = {ev['T']:,} {unit} ({100 * d['certified'] / ev['T']:.3f}%; K = {ev['K']:,}), "
-            f"L = {d['length']:,}, F = L + c × {d['uncovered']:,} = {_num(d['total'])}")
+            f"L = {d['length']:,}, F = L + γ × c × {d['uncovered']:,} = {_num(d['total'])}")
     if d["total"] >= B:
         return (f"the brute-force baseline, F = B = {_num(B)}, score 1.000. Your best scored proof{where} does not beat it: "
                 f"{line}."), B
@@ -518,7 +518,8 @@ def build(cfg: dict, folder: ModelFolder, entries: list[dict], run: RunDir, k: i
     ready = lock_readiness(run, records, _project(cfg), unread) if cfg["open_lane"].get("seed_check") else None
     ev = evaluator(cfg, entry, records)
     best, best_F = incumbent(cfg, entry, records, ev)
-    session.set_evaluator({**{key: ev[key] for key in ("T", "K", "E", "B", "c")}, "best_F": best_F, "network": entry["id"]})
+    session.set_evaluator({**{key: ev[key] for key in ("T", "K", "E", "B", "c", "gamma")}, "best_F": best_F,
+                           "network": entry["id"]})
     total = int(cfg["rounds_max"])
     values = {"ROUND": k, "TOTAL_ROUNDS": total, "ROUNDS_AFTER_THIS": total - k, "INCUMBENT": best,
               "RECENT_RECEIPTS": recent_receipts(cfg, entries, run, records, ready), "BUDGETS": budgets(cfg)}

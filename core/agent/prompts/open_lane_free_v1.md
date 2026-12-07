@@ -16,11 +16,11 @@ WHAT TO PROVE AND OPTIMIZE
 {WHAT_TO_PROVE}
 
 L = E + checker bill + number of certificate entries
-F = L + c × max(0, K − C)
+F = L + γ × c × max(0, K − C)
 Score = B / best F, starting with brute force at F = B
 
-T is the {UNIT} count, K the evaluator’s reference count of correct {UNITS}, E the weight count, B the brute-force cost, and c the charge per remaining correct {UNIT}. Lean checks soundness and computes the count and bill. Python reports the fraction, full length, finishing cost, and score. Use receipts for scored results; label estimates and previews as provisional.
-Evaluator values: T={T}, K={K} ({REFERENCE_KIND}), E={E}, B={B}, c={C_UNIT} ({C_SOURCE}).
+T is the {UNIT} count, K the evaluator’s reference count of correct {UNITS}, E the weight count, B the brute-force cost, c the cost of brute force on one {UNIT}, and γ the weight of each correct {UNIT} left uncertified. Lean checks soundness and computes the count and bill. Python reports the fraction, full length, finishing cost, and score. Use receipts for scored results; label estimates and previews as provisional.
+Evaluator values: T={T}, K={K} ({REFERENCE_KIND}), E={E}, B={B}, c={C_UNIT} ({C_SOURCE}), γ={GAMMA}.
 Exact Lean definitions and Python arithmetic:
 {METRIC_DEFINITIONS}
 
