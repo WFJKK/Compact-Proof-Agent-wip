@@ -84,7 +84,11 @@ def inventory(session) -> tuple[tuple[str, ...], str]:
     """The tools a session's CLI must load, and its system prompt: the research inventory in a python_then_lean
     proof round, the five otherwise (the sessions after the proof rounds included)."""
     if session is not None and session.phase() == "free":
-        return mcp_tools(session.tool_names()), FREE_SYSTEM_PROMPT
+        # the proof agent's message is the owner's; each agent after it has its own (core.open_lane.roles)
+        from . import roles
+
+        who = (session.state.get("role") or session.state.get("stage") or {}).get("name")
+        return mcp_tools(session.tool_names()), roles.SYSTEM_PROMPTS.get(who, FREE_SYSTEM_PROMPT)
     if session is not None and session.phase():
         return mcp_tools(session.tool_names()), RESEARCH_SYSTEM_PROMPT
     return MCP_TOOLS, SYSTEM_PROMPT

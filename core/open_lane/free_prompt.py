@@ -374,7 +374,8 @@ def guide_files(cfg: dict, folder: ModelFolder, entries: list[dict]) -> dict[str
 
 # part 1 --------------------------------------------------------------------------------------
 
-def static_values(cfg: dict, folder: ModelFolder, entries: list[dict], records: list[dict] | None = None) -> dict:
+def static_values(cfg: dict, folder: ModelFolder, entries: list[dict], records: list[dict] | None = None,
+                  covered_line: bool = True) -> dict:
     from .prompt import REAL_SPEC, _read, lean_block
 
     entry = the_network(entries)
@@ -402,7 +403,9 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict], records: 
         "B": _num(ev["B"]), "C_UNIT": f"{ev['c']:.10g}", "C_SOURCE": ev["c_source"], "GAMMA": f"{ev['gamma']:g}",
         "METRIC_DEFINITIONS": metric_definitions(cfg, folder, entries, spec),
         "LIBRARY_TOOLS": library_tools(libs),
-        "WORKSPACE_MAP": workspace_map(cfg, surface, libs, covered.prompt_line(real, folder.input_space(entry["setting"]))),
+        # the line on py/covered.py is for a session that may submit a proof of correct inputs (core.open_lane.roles)
+        "WORKSPACE_MAP": workspace_map(cfg, surface, libs, covered.prompt_line(real, folder.input_space(entry["setting"]))
+                                       if covered_line else None),
         "CHECKER_REFERENCES": checker_references(cfg, surface),
     }
 

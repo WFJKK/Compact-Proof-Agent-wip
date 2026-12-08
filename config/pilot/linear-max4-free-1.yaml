@@ -9,3 +9,7 @@ run_id: linear-max4-free-1
 open_lane:
   workflow_mode: free
   neutral_names: true  # the agent is shown the network as `model` (core/open_lane/neutral.py)
+  # the agents after the proof agent, in this order (core/open_lane/roles.py); the code review is the base's
+  wrongness: 2       # rounds that prove inputs wrong on what the best proof left open
+  supervisor: true   # one session that reads the run's record, reviews it and tries one better idea
+  cost: true         # one session: the locked checker's cost in the sizes, counted in Python and proved in Lean

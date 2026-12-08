@@ -130,6 +130,7 @@ from . import offered
 from . import research
 from . import libraries
 from . import neutral
+from . import record
 from . import surface as surfaces
 from . import workflow
 
@@ -279,6 +280,7 @@ def _accepted_into(latest: dict[str, dict], base: Path, rounds, from_run: str | 
                         "certified": receipt.get("certified_count"), "length": (receipt.get("scoring") or {}).get("length"),
                         "network": manifest.get("network"), "claimed_count": int(manifest.get("claimed_count") or 0),
                         "certificate": (manifest.get("scored") or {}).get("certificate") or None,
+                        **({"claim": "wrong"} if receipt.get("claim") == "wrong" else {}),  # a proof of wrong inputs
                         **({"from_run": from_run} if from_run else {}),
                     }
 
@@ -446,7 +448,7 @@ def under_lock(stage: str | None, receipt: dict) -> bool:
         return False
     if stage == "seed_check":
         return (receipt.get("scoring") or {}).get("status") == "scored"
-    return stage == "scaling" and receipt.get("claim_kind") == "auxiliary"
+    return stage in ("scaling", "cost") and receipt.get("claim_kind") == "auxiliary"  # the cost round's theorem too
 
 
 def compiler_showed(path: Path) -> int:
@@ -537,14 +539,19 @@ class Session:
     # creation ------------------------------------------------------------------------------
     @classmethod
     def create(cls, path: Path, cfg: dict, model: str, entries: list[dict], run_path: Path, stage: dict | None = None,
-               log=None) -> "Session":
+               log=None, role: dict | None = None) -> "Session":
         """Make (or reopen) the session folder of an attempt. Budgets carry over if it exists. `log`, when given,
         gets a line per carried module as it is compiled.
 
         `stage` makes it a session after the proof rounds (core.open_lane.stages): its name (seed_check or
         scaling), the lock of the proof it is about (core.open_lane.lock) and that proof's submission folder.
         Such a session starts from the locked proof's modules alone, the locked ones cannot be changed in it,
-        and `entries` are the networks it works on (for the seed check, the second network)."""
+        and `entries` are the networks it works on (for the seed check, the second network).
+
+        `role` makes it a session of an agent after a free run's proof agent that goes on from the run's workspace
+        as a proof round does (core.open_lane.roles: the wrongness rounds, the supervisor): its name, the claim of
+        its scored submissions (`wrong`, or `either` for a session that says which per submission) and whether
+        read_file serves the run's record (Run/)."""
         path = Path(path)
         path.mkdir(parents=True, exist_ok=True)
         state_path = path / "session.json"
@@ -602,13 +609,17 @@ class Session:
         state["py_files"] = "pending" if python else {}
         if stage:
             state["stage"] = stage
-        elif workflow.is_scheduled(cfg) and k:
-            # a proof round of a python_then_lean run or of a free run: its phase ("free" in a free run), and the
-            # research tools (stages keep theirs)
-            state["workflow"] = {"mode": workflow.mode(cfg), "phase": workflow.phase(cfg, k),
+        if role:
+            state["role"] = role
+        if workflow.is_scheduled(cfg) and k and (not stage or workflow.is_free(cfg)):
+            # a proof round of a python_then_lean run or of a free run: its phase, and the research tools. Every
+            # session of a free run is a free session, those after the proof rounds too (core.open_lane.roles); in
+            # a python_then_lean run the sessions after the proof rounds keep the five tools
+            phase = workflow.FREE if workflow.is_free(cfg) else workflow.phase(cfg, k)
+            state["workflow"] = {"mode": workflow.mode(cfg), "phase": phase,
                                  "research": {"mb": float(ol["research_workspace_mb"]), "files": int(ol["research_workspace_files"])}}
         guide = {}
-        if workflow.is_free(cfg) and k and not stage:
+        if workflow.is_free(cfg) and k:
             # what a free run gives the agent to read beside the prompt: the checker contract (guide/checker.md)
             from ..model_folder import load_model_folder
             from ..run_config import resolve
@@ -665,6 +676,10 @@ class Session:
             return None
         from . import free_prompt
 
+        if ev.get("claim") == "wrong":  # a wrongness round: scored on what the best proof of correct inputs left open
+            from . import roles
+
+            return roles.wrong_arithmetic(ev, int(count), int(length))
         return free_prompt.arithmetic(ev, int(count), int(length))
 
     @property
@@ -686,11 +701,27 @@ class Session:
         table = tool_table(bool(self.phase()), self.compiled, self.free())
         libs = self.libraries()
         names = self.state.get("neutral")
-        if not libs and not names:
+        role = self.state.get("role") or {}
+        if not libs and not names and not role:
             return table
-        key = (id(table), tuple(lib["name"] for lib in libs), bool(names))
+        key = (id(table), tuple(lib["name"] for lib in libs), bool(names), role.get("name"))
         if getattr(self, "_library_tools", (None, None))[0] != key:
             made = libraries.extend_tools(table, libs) if libs else table
+            if role.get("claim") or role.get("record"):
+                import copy
+
+                made = copy.deepcopy(made)
+                if role.get("claim") == "wrong":
+                    made["submit_candidate"]["description"] += (
+                        " In this session a scored submission is a proof of wrong inputs: the service asks for "
+                        "n ≤ numWrong graph w task, and the receipt's count is of wrong inputs.")
+                elif role.get("claim") == "either":
+                    made["submit_candidate"]["description"] += (
+                        " A scored submission is a proof of correct inputs unless its scored block says \"claim\": \"wrong\": "
+                        "then the service asks for n ≤ numWrong graph w task, and the receipt's count is of wrong inputs.")
+                if role.get("record"):
+                    made["read_file"]["description"] += (" Also the run's record, read-only: a path under Run/, as the "
+                                                         "prompt lists them.")
             named = neutral.shown_deep(made, names)  # what the tools say, in the agent's names
             self._library_tools = (key, made if named == made else named)
         return self._library_tools[1]
@@ -765,7 +796,7 @@ class Session:
             "certificate": scored.get("certificate") or [], "plan": scored.get("plan"),
             "certified_count": receipt.get("certified_count"), "bill": scoring.get("bill"), "length": scoring.get("length"),
             "description_size": scoring.get("description_size"), "plan_bits": scoring.get("plan_bits")}, indent=1)
-        data = text.encode()
+        data = self._in_agent_names(text.encode())  # the network by the name this run's agent has for it
         return {"path": self.LOCKED_PROOF, "data": data, "bytes": len(data), "sha256": _sha(data)}
 
     def _seed_stage(self) -> None:
@@ -867,6 +898,18 @@ class Session:
             total += f["bytes"]
             kept[f["path"]] = {k: f[k] for k in ("bytes", "sha256", "saved_round", "from_run") if k in f}
         self.state["py_files"] = dict(sorted(kept.items()))
+        self._save()
+
+    def put_python(self, rel: str, data: bytes) -> None:
+        """A file the pipeline gives this session's Python workspace before it begins: the covered function of
+        the run's best proof as the pipeline checked it, for a session that works on what that proof left
+        (core.open_lane.roles). It replaces a file of that name."""
+        if not self._python_enabled():
+            return
+        dst = self.path / PY_DIR / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(data)
+        self.state["py_files"][rel] = {"bytes": len(data), "sha256": _sha(data), "saved_round": round_of(self.path)}
         self._save()
 
     def _python_enabled(self) -> bool:
@@ -1600,6 +1643,12 @@ class Session:
                 p = self.path / path  # a file a free run gives the agent to read (the checker contract)
                 if p.is_symlink() or not p.is_file():
                     raise ToolError(f"no file {path}")
+            elif isinstance(path, str) and path.startswith(record.PREFIX) and (self.state.get("role") or {}).get("record"):
+                # the run's record, for a session that reviews the run (core.open_lane.record): read-only
+                p = record.served(self.run_dir(), round_of(self.path) or 0, path)
+                if p is None:
+                    raise ToolError(f"no file {path} in the run's record (the prompt lists the files there are)")
+                return self._read_lines(path, p.read_text(encoding="utf-8", errors="replace"), start, lines, args, t0)
             elif isinstance(path, str) and path.startswith(research.PREFIX + "/") and self.phase():
                 try:
                     data = research.read_bytes(self.run_dir(), path)
@@ -1784,6 +1833,8 @@ class Session:
         if not isinstance(scored, dict) or not all(isinstance(scored.get(key), str) for key in ("checker", "sound")):
             raise ToolError("a submission names your checker and its soundness theorem: scored {checker, sound, certificate, "
                             "plan} (kind auxiliary takes a lemma)")
+        claim = self._claim(scored)
+        scored = {key: value for key, value in scored.items() if key != "claim"}
         extra = sorted(set(scored) - set(self.SCORED_COMPILED) - {"run"})
         if extra:
             raise ToolError(f"scored does not take {extra} in this run: the service runs your checker itself, so there is no "
@@ -1793,7 +1844,23 @@ class Session:
         if theorem is not None and theorem != scored["sound"]:
             raise ToolError("in this run a submission's theorem is its soundness theorem (scored.sound): leave `theorem` out; "
                             "a lemma is submitted with kind auxiliary")
-        return {**scored, "run": workflow.COMPILED}, claimed_count, None
+        return {**scored, "run": workflow.COMPILED, **({"claim": "wrong"} if claim == "wrong" else {})}, claimed_count, None
+
+    def _claim(self, scored: dict) -> str:
+        """Which inputs a scored submission of this session counts: correct ones (`right`), or wrong ones (`wrong`,
+        the Lean service's policy v24) in a session of an agent that proves inputs wrong (core.open_lane.roles): every
+        scored submission of a wrongness round, and the supervisor's where its scored block says so."""
+        allowed = (self.state.get("role") or {}).get("claim")
+        asked = scored.get("claim")
+        if asked not in (None, "right", "wrong"):
+            raise ToolError("scored.claim is \"wrong\" for a proof of wrong inputs, or is left out")
+        if allowed == "wrong":
+            if asked == "right":
+                raise ToolError("this session takes proofs of wrong inputs: leave scored.claim out")
+            return "wrong"
+        if asked == "wrong" and allowed != "either":
+            raise ToolError("this session takes proofs of correct inputs: there is no scored.claim here")
+        return asked or "right"
 
     def submit_candidate(self, network: str, claimed_count: int | None = None, theorem: str | None = None,
                          modules: list | None = None, scored: dict | None = None, kind: str = "performance",
@@ -1831,7 +1898,7 @@ class Session:
                 for key in ("checker", "sound"):
                     if scored.get(key) != lock[key]:
                         raise ToolError(f"scored.{key} must be {lock[key]}: the seed check runs the locked checker")
-            elif stage.get("name") == "scaling" and kind != "auxiliary":
+            elif stage.get("name") in ("scaling", "cost") and kind != "auxiliary":
                 raise ToolError("this session takes lemmas only (kind auxiliary): the proof rounds are over")
             elif stage.get("name") == "code_review":
                 raise ToolError("this session reads the checker and answers: it takes no submission")
@@ -1922,6 +1989,8 @@ class Session:
                         tmp.replace(cdir / "lock.json")
             out = {k: receipt.get(k) for k in ("status", "reason", "claim_kind", "certified_count", "domain_size", "claimed_count",
                                                 "network", "statement", "axioms", "score_eligible", "execution_assurance", "scoring", "seconds")}
+            if receipt.get("claim") == "wrong":  # the count is of inputs the network answers wrongly
+                out["claim"] = "wrong"
             if self.compiled and "claimed_count" in out and out["claimed_count"] is None:
                 del out["claimed_count"]  # nothing was claimed: the count is the run's (certified_count)
             if receipt.get("run"):  # who ran the checker on the network: the kernel, or the service with compiled code
@@ -1931,13 +2000,17 @@ class Session:
             out["modules"] = modules
             scoring_ = receipt.get("scoring") if isinstance(receipt.get("scoring"), dict) else {}
             if receipt.get("status") == "accepted" and scoring_.get("status") == "scored":
-                sums = self._arithmetic(receipt.get("certified_count"), scoring_.get("length"))
+                wrong = receipt.get("claim") == "wrong"
+                ev_ = self.state.get("evaluator") if isinstance(self.state.get("evaluator"), dict) else {}
+                # the arithmetic is the session's own claim's: a supervisor's proof of the other kind gets none
+                sums = self._arithmetic(receipt.get("certified_count"), scoring_.get("length")) \
+                    if wrong == (ev_.get("claim") == "wrong") else None
                 if sums is not None:  # a free round: what the receipt comes to under the run's score
                     out["arithmetic"] = sums
                     if sums.get("improves"):  # the finishing cost a later submission of this session has to beat
                         self.state["evaluator"]["best_F"] = sums["finishing_cost"]
                         self._save()
-                if self.free() and kind == "performance" and not (self.state.get("stage") or {}).get("claim") == "wrong":
+                if self.free() and kind == "performance" and not wrong:
                     # which inputs this proof certifies, as the agent's code says it (core.open_lane.covered): kept
                     # with the proof as it stands now, checked after the proof rounds, never part of a score
                     from . import covered

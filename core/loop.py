@@ -460,6 +460,10 @@ def check_surface(cfg: dict, folder, entries: list[dict], log=print) -> str:
                 shown[f"the {phase} prompt's second part (its template)"] = p2
         for name in planned(cfg):
             shown[f"the {name} session's text"] = stage_text(cfg, name).read_text()
+        if workflow.is_free(cfg):  # the agents after a free run's proof agent, as far as their texts are known now
+            from .open_lane import roles
+
+            shown.update(roles.shown_texts(cfg, folder, entries))
         for d in start_drafts(cfg):  # modules the run is given to start from: shown to the agent like any file
             shown[f"the start draft {d['path']}"] = d["text"].decode("utf-8", "replace")
             if d.get("note"):

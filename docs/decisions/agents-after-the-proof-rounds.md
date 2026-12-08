@@ -1,0 +1,87 @@
+# The agents after the proof agent (8 December 2026)
+
+## The decision
+
+A free run is no longer one agent. After the proof agent's rounds come, in this order:
+
+| Agent | Rounds | Setting | What it does | Scored |
+|---|---|---|---|---|
+| Wrongness agent | 2 | `open_lane.wrongness: 2` | proves inputs wrong, on what the best proof left open | by F_w, apart from the run's score |
+| Supervisor | 1 | `open_lane.supervisor: true` | reads the run's whole record, reviews it, tries one better idea | like any proof, reported as its own |
+| (the lock) | | | the best proof of correct inputs is locked, the supervisor's included | |
+| Cost agent | 1 | `open_lane.cost: true` | counts in Python and proves in Lean how the locked checker's cost grows with the sizes | never |
+| Code reviewer | 1 | `open_lane.code_review: true` | reads the locked checker for numbers of the network written into it | never |
+
+The proof rounds are as they were (5 in the prepared runs). Code: `core/open_lane/roles.py` (the agents, their
+prompts and scores), `core/open_lane/stages.py` (the order, the lock, the results, the report),
+`core/open_lane/record.py` (the run's record as the supervisor reads it), `core/open_lane/covered.py` (which
+inputs a proof certifies).
+
+## One way of building a prompt
+
+Every agent's session is a free session: the seven tools, the rules file, the run's libraries, neutral names.
+Each has a system message of its own and a message built from a template with slots. The blocks that describe
+the model and the tools are the proof agent's own, word for word, taken from its template when a prompt is built
+(`roles.free_blocks`): a change to the proof agent's template changes every prompt.
+
+The sessions after the proof rounds used to get the older general template (72,000 characters, the five tools)
+and the older system message. In a free run they no longer do.
+
+## Wrong inputs: the claim is about the network alone
+
+The Lean service has a claim for wrong inputs (its policy v24, `CompactCheck/SpecWrong.lean`): an input is
+answered wrongly when another logit equals or exceeds the label's, and a proof gives W with
+`W ≤ numWrong graph w task`. No input is both right and wrong, so with a proof of correct inputs C,
+
+    C / T ≤ accuracy ≤ 1 − W / T
+
+The wrongness agent works on what the best proof of correct inputs left open, and that subspace is modular. An
+input a sound proof certified is correct, so every wrong input lies in the rest: a proof of wrong inputs needs
+no word about which inputs were covered, and stays valid when a better proof of correct inputs comes. The
+subspace enters in two replaceable places only:
+
+- the score, through R = T − C: `F_w = L_w + γ × c × max(0, R − W)`, `score = c × R / F_w`;
+- one block of the prompt (REMAINING SPACE), which says C, T, R and how to reach the rest.
+
+How the rest is reached: the proof agent keeps `py/covered.py` in line with its best scored proof
+(`covered(inputs)` marks what the proof certifies), `submit_candidate` saves it with the proof, and the pipeline
+checks it deterministically: as many inputs marked as the proof certifies, and every marked input one the
+network answers correctly (every input up to 2^25, drawn ones beyond; on real inputs, points drawn inside each
+marked cell). The verdict is recorded and shown to the next agents. It is never part of a score.
+
+## The supervisor and the lock
+
+The supervisor is a fresh agent with the run's record under `Run/`, read-only: per round the message it was
+sent, the session in order with the reasoning, the final answer, every submission with its receipt and modules,
+and the Lean modules each session left. Its message has no score formula. It cannot be kept from seeing scores,
+since the record is full of them, so its own receipts are the ordinary ones. Its proofs are recorded with
+`stage: supervisor`: they are no part of the run's own frontier and are reported apart.
+
+The lock is taken after the supervisor, so that a proof of its own can be the one locked. The cost agent and
+the code reviewer then work on whichever proof of correct inputs finishes cheapest, and the report says whose
+it is.
+
+## The cost round
+
+One session, one upper bound, for all sizes together, in the manner of Gross et al.'s count: the checker's steps
+with the sizes as symbols, a cost beside each, added up. First in Python (`py/cost_formula.py`, whose
+`cost(sizes, plan)` must return the locked proof's bill at this network's sizes; the pipeline runs it and
+compares), then as one Lean theorem about the locked checker, submitted as a lemma (Lean is asked whether the
+lemma's checker is the locked one, as for the older scaling question). Brute force's cost is stated by the
+pipeline: T × p + E, with the forward pass's bill p measured on the shapes at this network's sizes and at each
+size doubled. The rules file of the proof rounds now says: write no size of this network as a number in the
+checker.
+
+The older scaling question (`open_lane.scaling`, four theorems per size, a session per size) stays in the code
+and is off in the prepared runs.
+
+## What is not built
+
+- Wrong inputs on networks that read real numbers: the service refuses the claim there, and a run on such a
+  network has no wrongness rounds.
+- A ready-made rule for a wrong input. The library gives the statement and two lemmas where such a proof ends
+  (`wrong_of_output`, `wrong_of_singleOk_false`); what leads there is the proof's own work. Brute force on the
+  rest is a price in the score, not a proof the agent is handed.
+- The cost formula at a second size. The count is checked at this network's sizes only; running the locked
+  checker on a network of another size needs a plan for that network.
+- A transfer test of the locked checker on the model's other seeds without an agent (proposed, not decided).

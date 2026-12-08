@@ -102,6 +102,15 @@ def definition(knowledge: str, _seen: tuple = ()) -> dict:
     return out
 
 
+WRONG_SPEC = "CompactCheck/SpecWrong.lean"
+
+
+def wrong_inputs(ol: dict) -> bool:
+    """Whether a run has sessions that may prove inputs wrong (the wrongness rounds, the supervisor): such a run
+    shows the specification of a wrong answer beside that of a correct one."""
+    return bool(ol.get("wrongness") or ol.get("supervisor")) and ol.get("inputs") != "real"  # tokens only so far
+
+
 def examples(ol: dict) -> list[str]:
     """The run's worked examples, as files of the Lean project under examples/."""
     out = []
@@ -143,6 +152,8 @@ def of_run(cfg: dict) -> dict:
         prefixes += [f for f in example_folders(ol) if not f.startswith(tuple(prefixes))]
     files = {rel: str(project / rel) for rel in d["whole"] + ([] if prefixes else examples(ol))}
     files.update({rel: str(Path(d["excerpt_dirs"][rel]) / rel) for rel in d["excerpts"]})
+    if wrong_inputs(ol):  # a run with sessions that may prove inputs wrong: what a wrong answer is (the service's v24)
+        files[WRONG_SPEC] = str(project / WRONG_SPEC)
     return {"knowledge": d["knowledge"], "files": dict(sorted(files.items())), "excerpts": d["excerpts"],
             "prefixes": prefixes, "forbidden": d["forbidden"], "library": d["library"], "probes": d["probes"],
             "pasted": d["pasted"], "pasted_note": d["pasted_note"]}

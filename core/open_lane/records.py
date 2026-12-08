@@ -74,8 +74,9 @@ def open_lane_records(ctx, k: int, j: int, source: str) -> list[dict]:
     session = Session(path)
     base = {"run_id": ctx.run.run_id, "round": k, "attempt": j, "source": source, "model": ctx.folder.name, "lane": "open"}
     stage = session.state.get("stage") or {}
-    if stage:
-        base["stage"] = stage["name"]
+    role = session.state.get("role") or {}  # an agent after a free run's proof agent (core.open_lane.roles)
+    if stage or role:
+        base["stage"] = (stage or role)["name"]
     elif session.phase():  # a python_then_lean proof round: its phase (core.open_lane.workflow); never a stage
         base["phase"] = session.phase()
     by_id = {e["id"]: e for e in ctx.entries}
@@ -186,6 +187,12 @@ def open_lane_records(ctx, k: int, j: int, source: str) -> list[dict]:
             raise RuntimeError(f"{nid}: the Lean service certified {certified} inputs of {entry['n_inputs']} ({receipt.get('receipt_path')}); the run halts")
         checked, semantics = entry.get("checked_correct"), entry.get("checked_semantics")
         real = entry.get("real_correct")
+        if receipt.get("claim") == "wrong":
+            # a proof of wrong inputs (the service's policy v24): its count is of inputs the network answers wrongly,
+            # and the reference counts are those of the inputs that are not correct
+            rec["claim"] = "wrong"
+            checked = None if checked is None else entry["n_inputs"] - checked
+            real = None if real is None else entry["n_inputs"] - real
         if checked is not None and semantics == "exact" and certified > checked:
             # both counts are exact over the rationals, so this is unsoundness somewhere: the run halts
             raise RuntimeError(
@@ -198,6 +205,9 @@ def open_lane_records(ctx, k: int, j: int, source: str) -> list[dict]:
             rec["reference_warning"] = f"certified {certified} is above the float count {real}; the reference count is inexact"
         rec.update(certified=certified, certified_accuracy=f"{certified}/{entry['n_inputs']}",
                    certified_accuracy_float=certified / entry["n_inputs"], checked_by="lean", check_s=receipt.get("seconds"))
+        if rec.get("claim") == "wrong":  # the count is of wrong inputs: it bounds the accuracy from above
+            rec.update(certified_accuracy=None, certified_accuracy_float=None,
+                       accuracy_at_most=1 - certified / entry["n_inputs"])
         scoring = receipt.get("scoring") or {}
         if unverified:
             # the service's verdict stands (rec["receipt"]); the run does not count work done in a context it cannot vouch for

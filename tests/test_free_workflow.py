@@ -101,7 +101,8 @@ def test_the_runs_prepared_for_the_free_workflow_are_their_bases_but_for_the_mod
         base = load_run_config(REPO_ROOT / "config" / "pilot" / raw.split("extends: ", 1)[1].split()[0])
         assert workflow.mode(cfg) == "free" and workflow.mode(base) == "python_then_lean"
         differ = {k for k in set(cfg["open_lane"]) | set(base["open_lane"]) if cfg["open_lane"].get(k) != base["open_lane"].get(k)}
-        assert differ == {"workflow_mode", "neutral_names"}, (name, differ)  # and the agent's names for the network
+        # and the agent's names for the network, and the agents after the proof agent (tests/test_roles.py)
+        assert differ - {"wrongness"} == {"workflow_mode", "neutral_names", "supervisor", "cost"}, (name, differ)
         assert {k for k in cfg if k != "open_lane" and cfg[k] != base[k]} == {"run_id"}
         assert cfg["rounds_max"] == base["rounds_max"] and cfg["open_lane"]["libraries"] == ["mathlib", "mechlib-plus"]
         assert len(cfg["networks"]) == 1 and cfg["metric"] == "cost_of_finishing"

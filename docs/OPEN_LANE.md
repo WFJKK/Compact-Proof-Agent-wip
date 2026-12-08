@@ -521,6 +521,15 @@ the module's origin, never what a proof of the network looks like.
 
 ## After the proof rounds
 
+A free run has four more agents after its proof agent (8 December 2026): the wrongness agent
+(`open_lane.wrongness: 2`), the supervisor (`open_lane.supervisor`), the cost agent (`open_lane.cost`) and the code
+reviewer (`open_lane.code_review`), in that order, with the best proof locked between the supervisor and the cost
+agent. Each is a free session with a system message and a prompt of its own, built from the proof agent's blocks.
+What each does, how a proof of wrong inputs is scored, what the supervisor reads and what is not built:
+[decisions/agents-after-the-proof-rounds.md](decisions/agents-after-the-proof-rounds.md). The rest of this section
+is about the two older sessions, the seed check and the scaling question, and about the code review, which a
+python_then_lean run has as before.
+
 A pilot run is about one network and has two more sessions after its proof rounds
 (`core/open_lane/stages.py`), each a round of the run, resumable like any round:
 

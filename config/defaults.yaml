@@ -227,6 +227,18 @@ open_lane:
   # do (max4-v64-s0). The run's records keep the real names. A free run must set it; needs the Lean service's
   # policy v23.
   neutral_names: false
+  # After the proof rounds of a free run, in this order (core/open_lane/stages.py, core/open_lane/roles.py):
+  #   wrongness   rounds of an agent that proves inputs wrong in what the best proof left open, which bounds the
+  #               accuracy from above (the Lean service's policy v24; networks on tokens so far). 0: none.
+  #   supervisor  one session of a fresh agent that reads the run's whole record, reviews it and tries one better
+  #               idea; its proofs are scored like any other and reported as the supervisor's.
+  #   (the best proof is locked here: after the supervisor, so that a proof of its own can be the one locked)
+  #   cost        one session on the locked proof: how its checker's cost grows with the sizes of the network,
+  #               counted in Python (py/cost_formula.py) and proved in Lean as one theorem. Never scored.
+  #   code_review one session that reads the locked checker (above).
+  wrongness: 0
+  supervisor: false
+  cost: false
   # What the network reads: tokens, or real numbers (a proof then counts cells and bounds a probability: the Lean
   # service's docs/REAL_INPUTS.md). The model folder's config.yaml says which (open_lane.inputs), not a run.
   inputs: tokens

@@ -777,9 +777,10 @@ def workspace_text(carried, drafts=None, python=None, real: bool = False) -> str
             elif m.get("kind") == "auxiliary":
                 what = f"accepted lemma {m.get('theorem')}"
             elif m.get("scored"):
-                what = f"scored proof ({m.get('certified')} {units}, length {m.get('length'):,})" if m.get("length") else "scored proof"
+                of = f"wrong {units}" if m.get("claim") == "wrong" else units  # which inputs the proof counts
+                what = f"scored proof ({m.get('certified')} {of}, length {m.get('length'):,})" if m.get("length") else "scored proof"
             else:
-                what = f"verified proof ({m.get('certified')} {units})"
+                what = f"verified proof ({m.get('certified')} {'wrong ' + units if m.get('claim') == 'wrong' else units})"
             state = "compiled" if m.get("compiled") else "did not compile here: " + " | ".join(m.get("errors") or [])[:MAX_REASON]
             where = f"round {m['round']}" + (f" of the earlier run {m['from_run']}" if m.get("from_run") else "")
             lines.append(f"- {m['path']} ({m.get('lines')} lines; {where}, submission {m['submission']}, {what}): {state}")

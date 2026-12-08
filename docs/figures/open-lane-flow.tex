@@ -40,7 +40,8 @@
   tools and the workspace; then the round, the best proof so far, earlier receipts and the last answer};
 \node[agent, text width=100mm, below=7mm of p1] (p2) {\tit{2.\ An agent receives the prompt}
   one fresh Claude Code session per round, with a clock and budgets. First the proof agent, in rounds: it
-  chooses the order of Python and Lean itself, and learns which outputs are correct from labelled data};
+  chooses the order of Python and Lean itself, and learns which outputs are correct from labelled data. It sees
+  the network as \texttt{model}};
 
 % a session, on the right: steps 3 to 5
 \coordinate (R) at (34mm,0);
@@ -71,15 +72,15 @@
 \node[fixed, text width=100mm, anchor=north] (p6) at ($(0,0 |- p5.south)+(0,-12mm)$) {\tit{6.\ End of round: save results}
   the receipts, every tool call, the session's transcript and its answer (its claim, why it helps, its notes)
   go into the archive};
-\node[agent, opt, text width=100mm, below=9mm of p6] (p7) {\tit{7.\ Wrongness agent, 2 rounds}
+\node[agent, text width=100mm, below=9mm of p6] (p7) {\tit{7.\ Wrongness agent, 2 rounds}
   proves inputs wrong in what the best proof left open; with the proof of right inputs this gives a range for
   the accuracy};
-\node[agent, opt, text width=100mm, below=7mm of p7] (p8) {\tit{8.\ Supervisor, 1 round}
+\node[agent, text width=100mm, below=7mm of p7] (p8) {\tit{8.\ Supervisor, 1 round}
   a fresh agent reads the whole record of the run (reasoning, notes, proofs, receipts), reviews it as a senior
   researcher would and tries one better idea};
 \node[fixed, text width=100mm, below=7mm of p8] (p9) {\tit{9.\ Lock}
-  the modules of the best scored proof are locked, byte for byte};
-\node[agent, opt, text width=100mm, below=7mm of p9] (p10) {\tit{10.\ Cost agent, 1 round}
+  the modules of the best scored proof are locked, byte for byte: the proof agent's, or the supervisor's};
+\node[agent, text width=100mm, below=7mm of p9] (p10) {\tit{10.\ Cost agent, 1 round}
   counts in Python and proves in Lean how the locked checker's cost grows with the network's sizes, against
   brute force's};
 \node[agent, text width=100mm, below=7mm of p10] (p11) {\tit{11.\ Code reviewer, 1 round}
@@ -115,11 +116,9 @@
 \draw[arr] (p11) -- (p12);
 
 % legend and caption
-\node[agent, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt] (l1) at ($(p12.south)+(-74mm,-9mm)$) {};
+\node[agent, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt] (l1) at ($(p12.south)+(-52mm,-9mm)$) {};
 \node[lab, right=1.5mm of l1] (t1) {an agent (LLM)};
-\node[agent, opt, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=6mm of t1] (l4) {};
-\node[lab, right=1.5mm of l4] (t4) {designed, not built yet};
-\node[meas, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=6mm of t4] (l2) {};
+\node[meas, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=6mm of t1] (l2) {};
 \node[lab, right=1.5mm of l2] (t2) {checked by the Lean service};
 \node[fixed, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=6mm of t2] (l3) {};
 \node[lab, right=1.5mm of l3] (t3) {fixed code and data};

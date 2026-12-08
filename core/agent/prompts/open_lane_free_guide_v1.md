@@ -41,6 +41,7 @@ The service checks this mechanically and lists what it refused.
 - D's own code may use the interpreter's fields, Lean's structural functions on Nat, Bool, List, Array, Option, Prod, Fin and String, your own definitions built from these, and the protected graph and task.
 - Never Interp.counting, CostM or Q (the counting interpreter is the service's to run), the protected weights, the certificate as data, or Classical.
 - `I.weightShape` and `I.weightSize` (a tensor's shape and data length) are free structural reads. A tensor is well formed when its size is the product of its shape, and a checker may branch on that concrete comparison. Weight shapes and the certificate's size are concrete and may be branched on: this is how one checker reads the sizes of the network it is run on.
+- Write no size of this network as a number in the checker: read every size from the weights' shapes, or from the protected graph and task. A session after the proof rounds counts how your checker's cost grows with the sizes and proves that as a theorem about the checker you submitted.
 - There is no branching on a truth value `I.B`. It can only become a count (`I.countB`: 1 if true; `I.nscale k`: a concrete k if true), choose between two numbers (`I.selectV`, charged) or pass through a charged gate (`I.band`, `I.bor`, `I.bnot`).
 - A count `I.N` is only ever a sum of such terms and concrete numbers (`I.nadd`, `I.nofNat`, `I.nsucc`, `I.nzero`). No operation takes a count together with a truth value, so a product of two truth values costs a gate.
 

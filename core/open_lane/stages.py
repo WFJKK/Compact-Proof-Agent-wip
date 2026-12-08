@@ -28,6 +28,18 @@ prompts is the compiled run's (workflow.general_template).
 
 Lean not answering (no Lean, no compiled modules) decides nothing: the run halts and a resume asks again.
 
+A free run has other agents after its proof agent (core.open_lane.roles), and they take their place here:
+
+- wrongness (`open_lane.wrongness: n`): n rounds of an agent that proves inputs wrong, on what the best proof
+  of correct inputs left open. Before the lock: its sessions go on from the run's workspace.
+- supervisor (`open_lane.supervisor: true`): one session of a fresh agent that reads the run's record, reviews
+  it and tries one better idea. Before the lock, so that a proof of its own can be the one locked.
+- cost (`open_lane.cost: true`): one session on the locked proof: how the checker's cost grows with the sizes,
+  counted in Python and proved in Lean as one theorem.
+
+The order is wrongness, supervisor, the lock, then seed_check, scaling, cost, code_review. In a run with a
+session before the lock, the lock is taken when those sessions are done; otherwise when the proof rounds end.
+
 `stages.json` in the run folder records that the proof rounds are over, which proof was locked (or why none
 could be), the round of each stage and what it found. Once it exists the run makes no more proof rounds.
 A stage's records carry `stage` and never enter the run's frontier or score.
@@ -45,10 +57,12 @@ from ..scoring import charge_per_input, gamma_of, with_gamma
 from .lock import LockError, LockUnread, read_lock
 from .prompt import static_values
 from .records import proof_records
-from . import answer, neutral, workflow
+from . import answer, covered, neutral, roles, workflow
 from .session import Session
 
-STAGES = ("seed_check", "scaling", "code_review")
+PRE = roles.PRE  # the agents before the lock: wrongness, supervisor
+LOCKED = ("seed_check", "scaling", "cost", "code_review")  # the sessions on the locked proof
+STAGES = PRE + LOCKED
 # the stages' texts in a run whose checker the service runs compiled, where they differ (open_lane.instance)
 STAGE_TEXTS_COMPILED = {"seed_check": "open_lane_seed_check_v2", "scaling": "open_lane_scaling_v2"}
 VERDICTS = ("clean", "suspect", "unclear")
@@ -65,6 +79,15 @@ def planned(cfg: dict) -> list[str]:
     if not ol.get("enabled"):
         return []
     return [s for s in STAGES if ol.get(s)]
+
+
+def rounds_planned(cfg: dict, name: str) -> int:
+    """How many rounds a stage takes: the wrongness rounds as many as the run says, every other one."""
+    return int((cfg.get("open_lane") or {}).get("wrongness") or 0) if name == roles.WRONGNESS else 1
+
+
+def rounds_of(st: dict) -> list[int]:
+    return list(st.get("rounds") or [st["round"]])
 
 
 def check_network(cfg: dict, folder, entries: list[dict], dev: list[dict]) -> dict | None:
@@ -132,12 +155,14 @@ def lean_project_of(cfg: dict) -> Path:
     return Path(cfg["open_lane"]["lean_project"]).expanduser().resolve()
 
 
-def choose_lock(run: RunDir, records: list[dict], entry: dict, lean_project: Path) -> tuple[dict | None, dict | None, list[dict]]:
-    """The proof to lock: the best scored proof that can be locked. Returns its lock, its record, and the
-    better proofs passed over with the reason each could not be locked. A proof Lean could not be asked about
-    is not passed over: the run halts there, with nothing decided, and can be resumed."""
+def choose_lock(run: RunDir, records: list[dict], entry: dict, lean_project: Path,
+                with_supervisor: bool = False) -> tuple[dict | None, dict | None, list[dict]]:
+    """The proof to lock: the best scored proof that can be locked (with_supervisor: the supervisor's proofs of
+    correct inputs among them). Returns its lock, its record, and the better proofs passed over with the reason
+    each could not be locked. A proof Lean could not be asked about is not passed over: the run halts there,
+    with nothing decided, and can be resumed."""
     passed = []
-    for r in scored_proofs(records, entry):
+    for r in (roles.right_proofs(records, entry) if with_supervisor else scored_proofs(records, entry)):
         d = submission_dir(run, r)
         try:
             return read_lock(d, lean_project), r, passed
@@ -154,32 +179,46 @@ def begin(run: RunDir, cfg: dict, entries: list[dict], check_entry: dict | None,
     records = run.read_archive()
     state = {"proof_rounds_ended": {"after_round": max([k for k in run.done_rounds()] or [0]), "why": why},
              "locked": None, "passed_over": [], "stages": {}}
-    if len(entries) == 1:
-        lock, record, passed = choose_lock(run, records, entries[0], lean_project_of(cfg))
-        state["passed_over"] = passed
-        if lock is not None:
-            entry = entries[0]
-            total = finishing_total(record, entry, records)
-            state["locked"] = {
-                "record_id": record["record_id"], "round": record["round"], "attempt": record["attempt"],
-                "submission": int(record.get("submission") or 0), "submission_dir": str(submission_dir(run, record)),
-                "network": entry["id"], "certified": record["certified"], "real_correct": entry.get("real_correct"),
-                "length": record["length"], "B": entry["B"], "finishing_total": total, "ratio": entry["B"] / total,
-                "gamma": gamma_of(entry), "digest": lock["digest"], "fingerprints": lock["fingerprints"], "modules": sorted(lock["modules"]),
-                "free": lock["free"],
-                "checker": lock["checker"], "sound": lock["sound"], "protected": lock["protected"],
-                "protected_modules": lock["protected_modules"],
-            }
+    names = [name for name in planned(cfg) if not (name == "seed_check" and check_entry is None)]
+    if len(entries) == 1 and any(name in PRE for name in names):
+        state["lock"] = "pending"  # taken when the agents before it are done (take_lock)
+    elif len(entries) == 1:
+        take_lock(run, cfg, entries[0], state, records)
     k = state["proof_rounds_ended"]["after_round"]
-    for name in planned(cfg):
-        if name == "seed_check" and check_entry is None:
-            continue
-        k += 1
-        state["stages"][name] = {"round": k, "result": None}
+    for name in names:
+        n = rounds_planned(cfg, name)
+        state["stages"][name] = {"round": k + 1, "result": None}
+        if name == roles.WRONGNESS:
+            state["stages"][name]["rounds"] = list(range(k + 1, k + 1 + n))
+        k += n
         if name == "seed_check":
             state["stages"][name]["network"] = check_entry["id"]
     write_state(run, state)
     return state
+
+
+def take_lock(run: RunDir, cfg: dict, entry: dict, state: dict, records: list[dict]) -> None:
+    """Fix which proof is locked: the best scored proof of correct inputs that can be locked. In a run with
+    agents before the lock, the supervisor's proofs are among those it is chosen from."""
+    pre = state.get("lock") == "pending"
+    lock, record, passed = choose_lock(run, records, entry, lean_project_of(cfg), with_supervisor=pre)
+    state["passed_over"] = passed
+    if pre:
+        state["lock"] = "taken"
+    if lock is None:
+        return
+    total = finishing_total(record, entry, records)
+    state["locked"] = {
+        "record_id": record["record_id"], "round": record["round"], "attempt": record["attempt"],
+        "submission": int(record.get("submission") or 0), "submission_dir": str(submission_dir(run, record)),
+        "network": entry["id"], "certified": record["certified"], "real_correct": entry.get("real_correct"),
+        "length": record["length"], "B": entry["B"], "finishing_total": total, "ratio": entry["B"] / total,
+        "gamma": gamma_of(entry), "digest": lock["digest"], "fingerprints": lock["fingerprints"], "modules": sorted(lock["modules"]),
+        "free": lock["free"],
+        "checker": lock["checker"], "sound": lock["sound"], "protected": lock["protected"],
+        "protected_modules": lock["protected_modules"],
+        **({"by": record["stage"]} if record.get("stage") else {}),
+    }
 
 
 # the prompts ---------------------------------------------------------------------------------
@@ -217,6 +256,8 @@ def rename_text(lock: dict) -> str:
 
 def stage_text(cfg: dict, name: str) -> Path:
     """The file with a stage's own text: the run's kind's, where the two kinds of run differ."""
+    if name in roles.PRE or name == roles.COST:  # an agent of a free run with a template of its own (core.open_lane.roles)
+        return TEMPLATES / f"{roles.TEMPLATE[name]}.md"
     stem = STAGE_TEXTS_COMPILED.get(name) if workflow.is_compiled(cfg) else None
     return TEMPLATES / f"{stem or 'open_lane_' + name}.md"
 
@@ -257,11 +298,15 @@ def seed_check_line(state: dict) -> str:
 def build_stage_prompt(cfg: dict, folder, run: RunDir, k: int, name: str, state: dict, entry: dict) -> Prompt:
     """The prompt of a stage's session: the run's part 1 (for the network of this session) and the stage's
     own second part. Opens the stage's session, which starts from the locked proof."""
-    part1_t, _ = load_template(workflow.general_template(cfg))
-    part1 = fill(part1_t, static_values(cfg, folder, [entry]))
-    leaked = [t for t in forbidden(folder) if t in part1]
-    if leaked:
-        raise PromptError(f"the model folder puts forbidden strings into the prompt: {leaked}")
+    later = workflow.is_free(cfg) and name in (roles.COST, roles.CODE_REVIEW)
+    if later:  # a free run: the model, what a proof is and the tools, in the proof agent's own words
+        part1 = roles.later_part1(cfg, folder, entry, [r for r in run.read_archive() if r["round"] < k], name)
+    else:
+        part1_t, _ = load_template(workflow.general_template(cfg))
+        part1 = fill(part1_t, static_values(cfg, folder, [entry]))
+        leaked = [t for t in forbidden(folder) if t in part1]
+        if leaked:
+            raise PromptError(f"the model folder puts forbidden strings into the prompt: {leaked}")
     locked = state["locked"]
     try:
         lock = read_lock(Path(locked["submission_dir"]), lean_project_of(cfg))
@@ -282,10 +327,100 @@ def build_stage_prompt(cfg: dict, folder, run: RunDir, k: int, name: str, state:
         "SEED_CHECK_RESULT": seed_check_line(state), "GUARDS": guards_text(Path(locked["submission_dir"])),
         "N": f"{n:,}", "B": f"{entry['B']:,}", "PER_INPUT": _num((entry["B"] - entry["E"]) / n),
     }
-    part2 = fill(path.read_text(), values)
+    text = path.read_text()
+    if later:
+        from . import free_prompt
+
+        if name == roles.COST:
+            try:
+                receipt = json.loads((Path(locked["submission_dir"]) / "receipt.json").read_text())
+            except (OSError, ValueError):
+                receipt = {}
+            values.update(roles.cost_values(cfg, folder, entry, locked, lock, receipt))
+        else:
+            text = roles.review_text(text)
+        _, part2_t = roles.template(roles.LATER)
+        part2 = fill(part2_t, {"STAGE_TEXT": fill(text, values).rstrip(), "BUDGETS": free_prompt.budgets(cfg)})
+    else:
+        part2 = fill(text, values)
     stats = {"chars": len(part1) + len(part2), "tokens_estimate": (len(part1) + len(part2)) // CHARS_PER_TOKEN, "trimmed": [],
-             "template": workflow.general_template(cfg), "lane": "open", "stage": name}
+             "template": roles.LATER if later else workflow.general_template(cfg), "lane": "open", "stage": name}
     return Prompt(part1, part2, stats)
+
+
+def build_role_prompt(cfg: dict, folder, run: RunDir, k: int, name: str, state: dict, entry: dict) -> Prompt:
+    """The prompt of a session before the lock (a wrongness round, the supervisor), which opens its session."""
+    verdict = (state.get("covered") or {}).get("verdict")
+    try:
+        if name == roles.WRONGNESS:
+            return roles.build_wrongness(cfg, folder, [entry], run, k, rounds_of(state["stages"][name]), verdict)
+        return roles.build_supervisor(cfg, folder, [entry], run, k, state, verdict)
+    except roles.RoleError as exc:
+        raise StageError(str(exc))
+
+
+# what the agents before the lock found -----------------------------------------------------------
+def covered_verdict(cfg: dict, folder, run: RunDir, entry: dict, records: list[dict], state: dict, log=None) -> None:
+    """The pipeline's check of the covered function saved with the best proof of correct inputs so far
+    (core.open_lane.covered), kept in the state with the proof it is of; made again when a better proof comes."""
+    best = roles.right_proofs(records, entry)
+    if not best:
+        state["covered"] = None
+        return
+    if (state.get("covered") or {}).get("record_id") == best[0]["record_id"]:
+        return
+    sub = submission_dir(run, best[0])
+    verdict = covered.checked(cfg, folder, entry, sub, best[0]["certified"], sub.parent.parent / "py")
+    state["covered"] = {"record_id": best[0]["record_id"], "verdict": verdict}
+    if log:
+        log(f"  {best[0]['record_id']}: " + covered.line(verdict, "cell" if folder.task.ENCODING == "real" else "input"))
+
+
+def wrongness_result(cfg: dict, entry: dict, records: list[dict], rounds: list[int]) -> dict:
+    mine = [r for r in records if r.get("round") in rounds and r.get("stage") == roles.WRONGNESS]
+    ev = roles.wrong_evaluator(cfg, entry, [r for r in records if r["round"] < min(rounds)])
+    best = None
+    for r in roles.wrong_proofs(mine, entry):
+        a = roles.wrong_arithmetic(ev, r["certified"], r["length"])
+        if best is None or a["finishing_cost"] < best["finishing_cost"]:
+            best = {"record_id": r["record_id"], "wrong": r["certified"], "length": r["length"],
+                    "finishing_cost": a["finishing_cost"], "score": a["score"]}
+    most = roles.wrong_proofs(mine, entry)
+    return {"rounds": rounds, "submissions": len([r for r in mine if r.get("status") != "no_submission"]),
+            "scored": len(most), "T": ev["T"], "C": ev["C"], "R": ev["R"], "K_w": ev["K_w"], "best": best,
+            "most_wrong": most[0]["certified"] if most else 0}
+
+
+def supervisor_result(cfg: dict, run: RunDir, entry: dict, records: list[dict], k: int) -> dict:
+    """What the supervisor's session left: its scored proofs, and the four sections of its answer."""
+    mine = [r for r in records if r.get("round") == k and r.get("stage") == roles.SUPERVISOR]
+    said = answer.sections(run.read(k, "attempt_0/response.md") or "", ("REVIEW", "IDEA", "RESULT", "OPEN"))
+    scored = [{"record_id": r["record_id"], "claim": r.get("claim") or "right", "count": r["certified"], "length": r["length"]}
+              for r in mine if r.get("status") == "ok"]
+    before = [r for r in records if r["round"] < k]
+    own = roles.right_proofs(mine, entry)
+    was = roles.right_proofs(before, entry)
+    better = bool(own) and (not was or finishing_total(own[0], entry, records) < finishing_total(was[0], entry, records))
+    return {"submissions": len([r for r in mine if r.get("status") != "no_submission"]), "scored": scored,
+            "better_than_the_run": better,
+            **{key.lower(): said.get(key, "")[:4000] for key in ("REVIEW", "IDEA", "RESULT", "OPEN")}}
+
+
+def cost_result(cfg: dict, folder, run: RunDir, entry: dict, records: list[dict], k: int, locked: dict) -> dict:
+    """What the cost round left: its lemmas (as the scaling question's), whether py/cost_formula.py returns the
+    locked proof's bill at this network's sizes, and the sections of its answer."""
+    out = scaling_result([{**r, "stage": "scaling"} if r.get("stage") == roles.COST else r for r in records], k)
+    try:
+        sub = Path(locked["submission_dir"])
+        scored = (json.loads((sub / "manifest.json").read_text()).get("scored") or {})
+        bill = int((json.loads((sub / "receipt.json").read_text()).get("scoring") or {}).get("bill"))
+        out["formula"] = roles.cost_formula_check(cfg, folder, entry, run.round_path(k) / "attempt_0" / "open_lane" / "py",
+                                                  bill, scored.get("plan"))
+    except (OSError, ValueError, TypeError) as exc:
+        out["formula"] = {"status": "failed", "agrees": False, "why": f"the locked proof's bill could not be read ({exc})"}
+    said = answer.sections(run.read(k, "attempt_0/response.md") or "", ("STEPS", "THEOREM", "VERDICT", "ASSUMPTIONS"))
+    out.update({key.lower(): said.get(key, "")[:3000] for key in ("STEPS", "THEOREM", "VERDICT", "ASSUMPTIONS")})
+    return out
 
 
 # what a stage found ----------------------------------------------------------------------------
@@ -402,15 +537,69 @@ def code_review_line(state: dict) -> str:
     return f"the reading of the checker (round {st['round']}, a language model's, an alarm and not a check): {word}"
 
 
+def wrongness_line(state: dict) -> str:
+    st = (state.get("stages") or {}).get(roles.WRONGNESS)
+    if not st:
+        return ""
+    res, rounds = st.get("result"), rounds_of(st)
+    where = f"rounds {rounds[0]} to {rounds[-1]}" if len(rounds) > 1 else f"round {rounds[0]}"
+    if res is None:
+        return f"proofs of wrong inputs ({where}): not done yet"
+    if not res["best"]:
+        return (f"proofs of wrong inputs ({where}): none scored ({res['submissions']} submission(s)); the accuracy has no "
+                "certified upper bound")
+    T, W = res["T"], res["most_wrong"]
+    return (f"proofs of wrong inputs ({where}): {res['scored']} scored; the most wrong inputs certified {W:,} of the "
+            f"{res['K_w']:,} there are by the reference count, so the accuracy is at most {100 * (1 - W / T):.4f}%; "
+            f"the best score on the rest {res['best']['score']:.3f}")
+
+
+def supervisor_line(state: dict) -> str:
+    st = (state.get("stages") or {}).get(roles.SUPERVISOR)
+    if not st:
+        return ""
+    res = st.get("result")
+    if res is None:
+        return f"the supervisor (round {st['round']}): not done yet"
+    scored = res["scored"]
+    said = (f"{len(scored)} scored proof(s) of its own" + (", one of them better than the run's best" if res["better_than_the_run"] else "")
+            if scored else "no scored proof of its own")
+    return f"the supervisor (round {st['round']}): {said}; its review is the round's response"
+
+
+def cost_line(state: dict) -> str:
+    st = (state.get("stages") or {}).get(roles.COST)
+    if not st:
+        return ""
+    res = st.get("result")
+    if res is None:
+        return f"the cost at every size (round {st['round']}): not done yet"
+    f = res.get("formula") or {}
+    formula = ("its Python count returns the proof's bill at this network's sizes" if f.get("agrees") else
+               "its Python count is not confirmed: " + (f.get("why") or "not checked"))
+    proved = [l for l in res["lemmas"] if l.get("locked_checker")]
+    return (f"the cost at every size (round {st['round']}): {len(res['lemmas'])} lemma(s) accepted, {len(proved)} of them about "
+            f"the locked checker; {formula}")
+
+
 def status_lines(run: RunDir) -> list[str]:
     """For the run's status: what followed the proof rounds, in a few lines; empty for a run without stages."""
     state = read_state(run)
     if state is None:
         return []
     locked = state.get("locked")
+    before = [line for line in (wrongness_line(state), supervisor_line(state)) if line]
+    if state.get("lock") == "pending":
+        return ["after the proof rounds, before the lock:"] + ["  " + line for line in before]
     if locked is None:
-        return ["after the proof rounds: no proof could be locked; nothing followed"]
-    lines = [f"after the proof rounds: locked {locked['record_id']} (cost of finishing {locked['ratio']:.3f} on {locked['network']})"]
+        return ["after the proof rounds: no proof could be locked" + ("" if before else "; nothing followed")] + ["  " + line for line in before]
+    lines = [f"after the proof rounds: locked {locked['record_id']} (cost of finishing {locked['ratio']:.3f} on {locked['network']})"
+             + (f", the {locked['by']}'s" if locked.get("by") else "")]
+    lines += ["  " + line for line in before]
+    if state.get("covered") and (state["covered"].get("record_id") == locked["record_id"]):
+        lines.append("  " + covered.line(state["covered"].get("verdict")))
+    if roles.COST in state["stages"]:
+        lines.append("  " + cost_line(state))
     if "seed_check" in state["stages"]:
         lines.append("  " + seed_check_line(state))
     scaling = state["stages"].get("scaling")
@@ -423,6 +612,49 @@ def status_lines(run: RunDir) -> list[str]:
     return lines
 
 
+def before_lock_report(state: dict) -> list[str]:
+    """The report on the agents before the lock: the proofs of wrong inputs with the range of accuracy they
+    leave, and the supervisor's review and proofs."""
+    lines: list[str] = []
+    wrong = state["stages"].get(roles.WRONGNESS)
+    if wrong:
+        res, rounds = wrong.get("result"), rounds_of(wrong)
+        lines += ["### Proofs of wrong inputs", ""]
+        if res is None:
+            lines += [f"Not done yet (rounds {rounds[0]} to {rounds[-1]}).", ""]
+        else:
+            T, C, W = res["T"], res["C"], res["most_wrong"]
+            lines += [f"An agent had {len(rounds)} round(s) to prove inputs wrong, on the {res['R']:,} inputs the best proof of "
+                      f"correct inputs (C = {C:,} of T = {T:,}) left open. By the reference count {res['K_w']:,} inputs are wrong.", ""]
+            if res["best"]:
+                lines += [f"- Wrong inputs certified: {W:,} ({100 * W / max(1, res['K_w']):.2f}% of the wrong ones).",
+                          f"- Accuracy certified: between {100 * C / T:.4f}% and {100 * (1 - W / T):.4f}% (C / T and 1 - W / T).",
+                          f"- Best proof on the rest: `{res['best']['record_id']}`, {res['best']['wrong']:,} wrong at length "
+                          f"{res['best']['length']:,}, a score of {res['best']['score']:.3f} against brute force on the rest.", ""]
+            else:
+                lines += [f"No proof of wrong inputs was scored ({res['submissions']} submission(s)): the accuracy is certified from "
+                          f"below only, at {100 * C / T:.4f}%.", ""]
+    sup = state["stages"].get(roles.SUPERVISOR)
+    if sup:
+        res = sup.get("result")
+        lines += ["### The supervisor", ""]
+        if res is None:
+            lines += [f"Not done yet (round {sup['round']}).", ""]
+        else:
+            lines += [f"A fresh agent read the run's record, reviewed it and tried one idea of its own. Its proofs are scored like "
+                      f"any other and listed here, apart from the run's. The whole answer is "
+                      f"`round_{sup['round']:03d}/attempt_0/response.md`.", ""]
+            lines += [f"- Its proof `{p['record_id']}`: {p['count']:,} {'wrong' if p['claim'] == 'wrong' else 'correct'} inputs at length "
+                      f"{p['length']:,}" for p in res["scored"]] or ["- It submitted no scored proof."]
+            if res["better_than_the_run"]:
+                lines.append("- Its best proof of correct inputs finishes cheaper than the run's own best.")
+            lines.append("")
+            for key, title in (("review", "Its review"), ("idea", "Its idea"), ("result", "Its result"), ("open", "What it leaves open")):
+                if res.get(key):
+                    lines += [f"{title}:", "", res[key], ""]
+    return lines
+
+
 def report_lines(run: RunDir) -> list[str]:
     """The report's section on what followed the proof rounds; empty for a run without stages."""
     state = read_state(run)
@@ -431,16 +663,23 @@ def report_lines(run: RunDir) -> list[str]:
     ended = state["proof_rounds_ended"]
     lines = ["## After the proof rounds", "", f"The proof rounds ended after round {ended['after_round']}: {ended['why']}.", ""]
     locked = state.get("locked")
+    lines += before_lock_report(state)
+    if state.get("lock") == "pending":
+        return lines + ["The best proof is locked when the sessions above are done.", ""]
     if locked is None:
         why = "; ".join(f"`{p['record_id']}`: {p['reason']}" for p in state["passed_over"]) or "the run has no scored proof"
-        return lines + [f"No proof could be locked ({why}), so nothing followed.", ""]
+        return lines + [f"No proof could be locked ({why}), so no session on a locked proof followed.", ""]
     # what a proof counts: inputs, or cells on real inputs, where the number of right ones is an estimate
     config = getattr(run, "config", None)  # a run folder says which; anything else is read as a run on tokens
     real = config is not None and (config().get("open_lane") or {}).get("inputs") == "real"
     right = "right cells (estimated)" if real else "correct inputs"
-    lines += [f"Locked: `{locked['record_id']}` on {locked['network']}, {locked['certified']:,} of {locked['real_correct']:,} {right} "
+    lines += [f"Locked: `{locked['record_id']}` on {locked['network']}" + (f" (the {locked['by']}'s proof)" if locked.get("by") else "")
+              + f", {locked['certified']:,} of {locked['real_correct']:,} {right} "
               f"certified at length {locked['length']:,} (B {locked['B']:,}; cost of finishing {locked['ratio']:.3f}). "
               f"Checker modules: {', '.join(locked['modules'])}.", ""]
+    if state.get("covered") and state["covered"].get("record_id") == locked["record_id"]:
+        lines += ["Which inputs it certifies, by the function saved with it (never part of a score): "
+                  + covered.line(state["covered"].get("verdict"), "cell" if real else "input") + ".", ""]
     for p in state["passed_over"]:
         lines.append(f"- Passed over, though it finishes cheaper: `{p['record_id']}` (length {p['length']:,}): {p['reason']}")
     if state["passed_over"]:
@@ -490,6 +729,27 @@ def report_lines(run: RunDir) -> list[str]:
                       for l in res["lemmas"]]
             if res["lemmas"]:
                 lines.append("")
+    cost = state["stages"].get(roles.COST)
+    if cost:
+        res = cost.get("result")
+        lines += ["### The cost at every size", ""]
+        if res is None:
+            lines += [f"Not done yet (round {cost['round']}).", ""]
+        else:
+            f = res.get("formula") or {}
+            lines += [f"A session counted the locked checker's operations in the sizes of the network and was asked for one theorem: "
+                      f"its bill is at most a constant times the leading term. Never scored. The whole answer is "
+                      f"`round_{cost['round']:03d}/attempt_0/response.md`.", "",
+                      "- The count in Python (`py/cost_formula.py`): " + (
+                          f"returns the proof's bill, {f.get('bill'):,}, at this network's sizes." if f.get("agrees") else
+                          "NOT confirmed: " + (f.get("why") or "not checked") + ".")]
+            lines += [f"- Lemma `{l['theorem']}`: {l['statement']} (" + ("about the locked checker" if l.get("locked_checker") else
+                      "NOT shown to be about the locked checker" + (f": {l['why']}" if l.get("why") else "")) + ")"
+                      for l in res["lemmas"]] or ["- No lemma was accepted: the growth is the session's count, not a theorem."]
+            lines.append("")
+            for key, title in (("verdict", "Its verdict against brute force"), ("steps", "Its steps"), ("assumptions", "Its assumptions")):
+                if res.get(key):
+                    lines += [f"{title}:", "", res[key], ""]
     review = state["stages"].get("code_review")
     if review:
         res = review.get("result")
@@ -516,18 +776,59 @@ def run_stages(ctx, backend, check_entry: dict | None, why: str, run_round) -> N
     if not planned(cfg):
         return
     state = read_state(run) or begin(run, cfg, ctx.entries, check_entry, why)
+    per_round = cfg["recipes_per_round"]
+    # the agents before the lock (a free run's wrongness rounds and its supervisor): each round a session that goes
+    # on from the run's workspace, on the run's own network
+    for name in PRE:
+        st = state["stages"].get(name)
+        if st is None or st.get("result") is not None:
+            continue
+        entry = ctx.entries[0]
+        for k in rounds_of(st):
+            if run.round_done(k):
+                continue
+            saved = run.read(k, "prompt.json")
+            spent = backend.exhausted(run.path) if hasattr(backend, "exhausted") else None
+            if spent:
+                ctx.log(f"{spent}; {name} (round {k}) is left for a resume with a higher budget")
+                return
+            if saved is None and not backend.available((k - 1) * per_round):
+                ctx.log(f"the {backend.name} backend has no more responses; {name} (round {k}) is left for a resume")
+                return
+            if saved is None:
+                # which inputs the best proof certifies, as its own function says and the pipeline checks
+                covered_verdict(cfg, ctx.folder, run, entry, run.read_archive(), state, ctx.log)
+                write_state(run, state)
+                prompt = neutral.shown_prompt(build_role_prompt(cfg, ctx.folder, run, k, name, state, entry),
+                                              neutral.of_run(cfg, [entry["id"]]))
+                ctx.log(f"  {name}: prompt of about {prompt.stats['tokens_estimate']:,} tokens")
+            else:
+                prompt = Prompt.from_json(saved)
+            run_round(ctx, k, backend, (k - 1) * per_round, 1, "agent", prompt=prompt)
+        records = run.read_archive()
+        if name == roles.WRONGNESS:
+            st["result"] = wrongness_result(cfg, entry, records, rounds_of(st))
+            ctx.log("  " + wrongness_line(state))
+        else:
+            st["result"] = supervisor_result(cfg, run, entry, records, st["round"])
+            ctx.log("  " + supervisor_line(state))
+        write_state(run, state)
+    if state.get("lock") == "pending":  # the agents before the lock are done: the best proof, theirs included
+        records = run.read_archive()
+        take_lock(run, cfg, ctx.entries[0], state, records)
+        covered_verdict(cfg, ctx.folder, run, ctx.entries[0], records, state, ctx.log)
+        write_state(run, state)
     if state["locked"] is None:
-        if not any(st.get("result") for st in state["stages"].values()):
+        if not any(st.get("result") for name, st in state["stages"].items() if name in LOCKED):
             reasons = "; ".join(f"{p['record_id']}: {p['reason']}" for p in state["passed_over"]) or "the run has no scored proof"
-            ctx.log(f"after the proof rounds: no proof to lock ({reasons}); the seed check and the scaling question are skipped")
+            ctx.log(f"after the proof rounds: no proof to lock ({reasons}); the sessions on a locked proof are skipped")
         return
     locked = state["locked"]
     ctx.log(f"after the proof rounds: locked {locked['record_id']} ({locked['certified']:,} certified at length "
             f"{locked['length']:,}, a ratio of {locked['ratio']:.3f}); checker modules {', '.join(locked['modules'])}")
     for p in state["passed_over"]:
         ctx.log(f"  passed over {p['record_id']} (length {p['length']:,}): {p['reason']}")
-    per_round = cfg["recipes_per_round"]
-    for name in STAGES:
+    for name in LOCKED:
         st = state["stages"].get(name)
         if st is None or st.get("result") is not None:
             continue
@@ -563,6 +864,9 @@ def run_stages(ctx, backend, check_entry: dict | None, why: str, run_round) -> N
         elif name == "scaling":
             st["result"] = scaling_result(records, k)
             ctx.log(f"  scaling: {len(st['result']['lemmas'])} lemma(s) accepted")
+        elif name == roles.COST:
+            st["result"] = cost_result(cfg, ctx.folder, run, entry, records, k, locked)
+            ctx.log("  " + cost_line(state))
         else:
             st["result"] = code_review_result(run, k)
             ctx.log("  " + code_review_line(state))
