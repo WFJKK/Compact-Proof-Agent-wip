@@ -34,7 +34,8 @@ kind), is kept in the run folder (claude_code_checks.jsonl). The context note of
 login in the cloud). Its e-mail part, as the owner's laptop showed it the same day and as the CLI's program
 holds it (2.1.332 to 2.1.339): "The user's email address is ...", then three fixed sentences on how the address
 may be used (EMAIL_USE). That form, the sentence alone and the address alone are accepted; a form that differs
-stops the run, and is shown in full without the address.
+stops the run, and is shown in full without the address. The note ends with one fixed line (CONTEXT_TAIL_LINE; an
+older CLI's began with CONTEXT_TAIL), which belongs to no part.
 """
 
 from __future__ import annotations
@@ -66,7 +67,10 @@ EMAIL_USE = ("Use this email address only to identify the user, such as for auth
 CONTEXT_PARTS = {"currentDate": re.compile(r"^Today's date is [^\n]{1,40}$"),
                  "userEmail": re.compile(rf"^(?:The user's email address is )?{ADDRESS}(?: {re.escape(EMAIL_USE)})?$")}
 CONTEXT_JOINED = frozenset({"userEmail"})  # parts whose text may run over several lines: read as one, a space between
-CONTEXT_TAIL = "IMPORTANT: this context may or may not be relevant to your tasks."
+CONTEXT_TAIL = "IMPORTANT: this context may or may not be relevant to your tasks."  # how an older CLI's note ends
+# How the note ends in Claude Code 2.1.339's program, and on the owner's laptop on 8 December 2026: one line
+CONTEXT_TAIL_LINE = ("Claude Code attached this context automatically; it isn't part of the user's message. It describes the "
+                     "user's own account and workspace, so they don't need it reported back.")
 # The note on the environment as a message of its own (no --bare; Claude Code 2.1.332 to 2.1.339), line by line.
 # The home folder and further working folders are lines the CLI has for other setups; they say no more than these.
 ENV_MESSAGE_HEAD = "# Environment"
@@ -133,7 +137,8 @@ def context_parts(text: str, forms: dict | None = None) -> list[str] | None:
     def close():
         if name is not None:
             form = CONTEXT_PARTS.get(name)
-            lines = [line.strip() for line in body if line.strip() and not line.strip().startswith(CONTEXT_TAIL)]
+            lines = [line.strip() for line in body if line.strip() and not line.strip().startswith(CONTEXT_TAIL)
+                     and line.strip() != CONTEXT_TAIL_LINE]  # the note's own last line is no part of its last part
             if name in CONTEXT_JOINED and lines:
                 lines = [" ".join(lines)]
             ok = form is not None and len(lines) == 1 and form.match(lines[0])

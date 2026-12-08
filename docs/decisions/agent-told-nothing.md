@@ -188,7 +188,9 @@ try showed its beginning and as the program of all three versions holds it: "The
 ...", then three fixed sentences on how the address may be used (only to identify the user; it is private;
 never sent to an outside service without the user's approval). The check takes that form (`EMAIL_USE`), the
 first sentence alone, or the address alone. Another form stops the run and is shown in full, without the
-address.
+address. The note's last line has a new wording too ("Claude Code attached this context automatically; ..."
+where an older CLI wrote "IMPORTANT: this context may or may not be relevant ..."): the Mac's third try
+showed it whole, and the check takes exactly that line (`CONTEXT_TAIL_LINE`).
 
 So a session under a login is told the model's name, the date and the account's e-mail address, and a session
 under an API key is told none of them. Neither is told anything of the network.

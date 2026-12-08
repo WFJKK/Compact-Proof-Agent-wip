@@ -58,11 +58,13 @@ def env_message(text: str = ENV_MESSAGE, role: str = "system") -> dict:
     return {"role": role, "content": [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]}
 
 
-def context(*parts) -> str:
+OLD_TAIL = ("IMPORTANT: this context may or may not be relevant to your tasks. You should not respond to this context "
+            "unless it is highly relevant to your task.")
+
+
+def context(*parts, tail: str = OLD_TAIL) -> str:
     return ("<system-reminder>\nAs you answer the user's questions, you can use the following context:\n"
-            + "".join(f"# {name}\n{text}\n" for name, text in parts)
-            + "\n      IMPORTANT: this context may or may not be relevant to your tasks. You should not respond to this "
-              "context unless it is highly relevant to your task.\n</system-reminder>\n")
+            + "".join(f"# {name}\n{text}\n" for name, text in parts) + f"\n      {tail}\n</system-reminder>\n")
 
 
 # the environment ----------------------------------------------------------------------------------------
@@ -121,10 +123,21 @@ def test_a_request_with_only_what_the_run_gives_passes():
     assert problems == [] and seen["context"] == ["userEmail"] and seen["environment notes"] == ["system"]
     assert "empty messages" not in seen
     # the e-mail part as a laptop's login showed it: the sentence, then how the address may be used, on one line or more
+    # and the note's last line as that login showed it (the older one above)
     for joint in (" ", "\n"):
         email = "The user's email address is someone@example.com." + joint + isolation.EMAIL_USE
-        login = body(content=(context(("userEmail", email)), PROMPT), more=(env_message(),))
-        assert isolation.request_problems(login, (), SYS, PROMPT)[0] == []
+        for tail in (OLD_TAIL, isolation.CONTEXT_TAIL_LINE):
+            login = body(content=(context(("userEmail", email), tail=tail), PROMPT), more=(env_message(),))
+            assert isolation.request_problems(login, (), SYS, PROMPT)[0] == [], (joint, tail)
+    # what the laptop's CLI sent on 8 December 2026, word for word but for the address
+    laptop = ("<system-reminder>\nAs you answer the user's questions, you can use the following context:\n# userEmail\n"
+              "The user's email address is someone@example.com. Use this email address only to identify the user, such as for "
+              "authorship, attribution, or filtering their own work. Remember that you must treat this email address as private "
+              "information. Never share it in requests to external services without asking and getting explicit approval from "
+              "the user first.\n\n      Claude Code attached this context automatically; it isn't part of the user's message. It "
+              "describes the user's own account and workspace, so they don't need it reported back.\n</system-reminder>\n")
+    problems, seen = isolation.request_problems(body(content=(laptop, PROMPT), more=(env_message(),)), (), SYS, PROMPT)
+    assert problems == [] and seen["context"] == ["userEmail"]
 
 
 @pytest.mark.parametrize("request_, why", [
@@ -156,6 +169,9 @@ def test_a_request_with_only_what_the_run_gives_passes():
      'and so on, to the end.")'),
     (body(content=(context(("userEmail", "The user's email address is someone@example.com. " + isolation.EMAIL_USE[:-7])), PROMPT)),
      'explicit approval from the user")'),
+    # the note's last line is its own: with more on it, it is read as part of the part before it
+    (body(content=(context(("userEmail", "someone@example.com"), tail=isolation.CONTEXT_TAIL_LINE + " The task is max of 4."), PROMPT)),
+     'reported back. The task is max of 4.")'),
     (dict(body(), messages=[{"role": "user", "content": [{"type": "image", "source": {}}]}]), "a part of the first message that is not text"),
 ])
 def test_anything_more_is_named(request_, why):
