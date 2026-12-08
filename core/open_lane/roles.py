@@ -488,13 +488,10 @@ def brute_force_text(cfg: dict, folder, entry: dict) -> str:
 
 
 def cost_values(cfg: dict, folder, entry: dict, locked: dict, lock: dict, receipt: dict) -> dict:
-    from .scaling import sizes as network_sizes
     from .stages import from_result, locked_text
 
-    ordered = network_sizes.of_network(cfg, folder, entry)
     scoring = receipt.get("scoring") or {}
     return {"LOCKED": from_result(locked), "LOCKED_MODULES": locked_text(lock), "CHECKER": lock["checker"],
-            "SYMBOLS": ", ".join(network_sizes.text(s) for s in ordered),
             "SIZES": ", ".join(f"{k}={v}" for k, v in folder.sizes(entry["setting"]).items()),
             "BILL": f"{int(scoring.get('bill') or 0):,}", "BRUTE_FORMULA": brute_force_text(cfg, folder, entry),
             "COST_FILE": f"py/{COST_FILE}"}
@@ -518,7 +515,7 @@ def make_proof(weights, info, knob):
 '''
 
 
-def cost_formula_check(cfg: dict, folder, entry: dict, py_dir: Path, bill: int, plan) -> dict:
+def cost_formula_check(cfg: dict, folder, entry: dict, py_dir: Path, bill: int, plan, run_path: Path | None = None) -> dict:
     """Whether py/cost_formula.py's cost(sizes, plan) returns the locked proof's bill at this network's sizes:
     {status: ok | missing | failed, agrees, value, bill, why}. Run in the sandbox run_python uses."""
     from ..runner import Limits, run_recipe
@@ -531,7 +528,7 @@ def cost_formula_check(cfg: dict, folder, entry: dict, py_dir: Path, bill: int, 
     limits = Limits.from_config({"time_limit_s": cfg["time_limit_s"], "memory_limit_mb": cfg["memory_limit_mb"],
                                  "max_proof_mb": cfg["max_proof_mb"], "threads_per_recipe": cfg["threads_per_recipe"]})
     sb = choose({"sandbox": cfg["sandbox"], "sandbox_image": cfg.get("sandbox_image", "auto-research-compact-proof-sandbox:1")},
-                protected_paths(None, folder, None))
+                protected_paths(None, folder, run_path))  # the agent's code sees its own files and nothing of the run
     info = {"sizes": folder.sizes(entry["setting"]), "input_space": folder.input_space(entry["setting"])}
     ex = run_recipe(COST_CHECK, folder.source(), load_weights(folder, entry["id"]), info, 0.0, limits, cfg.get("sandbox_dir"),
                     sandbox=sb, helpers=False, workspace=Path(py_dir),

@@ -1,17 +1,17 @@
 """Neutral names (8 December 2026): what an agent is shown names its network `model`.
 
-The repository names a network after what it was trained to do (`max4-v64-s0`, `rnn-2nd-argmax3-real-k1024-s0`),
-and so did everything an agent saw: the prompt ("Network: max4-v64-s0"), the Lean module it imports
-(`Protected.N_max4_v64_s0`), the tools' arguments and answers, and the worked example's path and names
-(`max2_tiny_run/Candidate/Max2TinyRun.lean`). A name of that kind tells the agent the task, which a run must not
-(docs/decisions/agent-told-nothing.md, "Neutral names"). The repository keeps its names. A run with
-`open_lane.neutral_names` (every free run) gives the agent other ones:
+The repository names a network after what it was trained to do (the task, then the sizes and the seed), and so
+did everything an agent saw: the prompt ("Network: <that id>"), the Lean module it imports (`Protected.N_<that
+id>`), the tools' arguments and answers, and the worked example's path and names (a folder and a module named
+after the example's own network). A name of that kind tells the agent the task, which a run must not
+(docs/decisions/agent-told-nothing.md, "Neutral names", where the names are spelled out). The repository keeps
+its names. A run with `open_lane.neutral_names` (every free run) gives the agent other ones:
 
 - the run's network is `model` (a second one `model-2`, ...): in the prompt, in the tools, and in Lean, where the
   service names the protected modules for the alias (`Protected.N_model`; `--as`, `network_as`, its policy v23).
   The receipt keeps the network's own id beside the alias, so the run's records are of the real network;
 - the worked example is `example_run/Candidate/ExampleRun.lean` on `Protected.N_example`;
-- the run's id, where it is a folder of a path, reads `run`, and the model folder (`models/max4`) `models/model`.
+- the run's id, where it is a folder of a path, reads `run`, and the model folder in a path `models/model`.
 
 How: one table per session (table): the networks' neutral names, a list of (hidden, shown) pairs, longest
 first, and the worked examples' paths. Everything that goes to the agent passes `shown`: the prompt, the
@@ -38,13 +38,14 @@ RUN = "run"
 EXAMPLE = "example"
 # a hidden name this long is replaced wherever it stands; a shorter one only where it is not part of a longer word
 PLAIN = 6
-# names the pipeline's own texts use as illustrations (core/open_lane/prompt.py: "for example Protected.N_max2_v64_s0")
-ILLUSTRATIONS = (("N_max2_v64_s0", "N_model"), ("max2-v64-s0", ALIAS))
+# a name the pipeline's own texts use as an illustration (core/open_lane/prompt.py: "for example Protected.N_..."),
+# found there when a table is made, so that no network is named here
+ILLUSTRATION = re.compile(r"for example Protected\.(N_[A-Za-z0-9]+_v\d+_s\d+)")
 PROTECTED_NAME = re.compile(r"\bProtected\.(N_[A-Za-z0-9_]+?)(?:_c\d+|_h[0-9a-f]{16}|_p[0-9a-f]{16})?\b")
 
 
 def under(name: str) -> str:
-    """A name as Lean identifiers and module names spell it: `max4-v64-s0` is `max4_v64_s0`."""
+    """A name as Lean identifiers and module names spell it: every character that is no letter or digit is `_`."""
     return re.sub(r"[^A-Za-z0-9]", "_", name)
 
 
@@ -66,7 +67,7 @@ def _example_pairs(path: str | None, lean_project: Path | None, shown_as: str) -
     out: list[tuple[str, str]] = []
     if len(parts) >= 2 and parts[-2] == "Candidate" and len(parts) >= 3:
         folder, stem = parts[-3], Path(parts[-1]).stem
-        base = folder.rsplit("_", 1)[0] if "_" in folder else folder  # max2_tiny_run and max2_tiny_scored share max2_tiny
+        base = folder.rsplit("_", 1)[0] if "_" in folder else folder  # <network>_run and <network>_scored share <network>
         out.append((base, shown_as))
         out.append((stem, "".join(w.capitalize() for w in shown_as.split("_")) + "Run"))
     f = Path(lean_project) / path if lean_project else None
@@ -74,6 +75,12 @@ def _example_pairs(path: str | None, lean_project: Path | None, shown_as: str) -
         for name in sorted(set(PROTECTED_NAME.findall(f.read_text(errors="replace"))), key=len, reverse=True):
             out.append((name, "N_" + shown_as))
     return out
+
+
+def illustrations() -> list[str]:
+    """The protected-module names the pipeline's own prompt texts give as examples."""
+    text = (Path(__file__).parent / "prompt.py").read_text()
+    return sorted(set(ILLUSTRATION.findall(text)))
 
 
 def table(cfg: dict, network_ids: list[str], lean_project: Path | None = None) -> dict:
@@ -95,10 +102,10 @@ def table(cfg: dict, network_ids: list[str], lean_project: Path | None = None) -
         for hidden, shown_name in _example_pairs(path, lean_project, shown_as):
             names.setdefault(hidden, shown_name)
             of_examples.setdefault(shown_name, hidden)
-    for hidden, shown_name in ILLUSTRATIONS:
-        names.setdefault(hidden, shown_name)
+    for hidden in illustrations():
+        names.setdefault(hidden, "N_" + ALIAS)
     model = str(cfg.get("model") or "")
-    if "/" in model:  # `models/max4` in a path or a message; the folder's bare name is too short a word to replace
+    if "/" in model:  # the model folder in a path or a message; the folder's bare name is too short a word to replace
         names.setdefault(model, "models/" + ALIAS)
     out = {"aliases": alias,
            "pairs": [[h, s] for h, s in sorted(names.items(), key=lambda kv: (-len(kv[0]), kv[0])) if h and h != s],
@@ -183,7 +190,7 @@ def model_folder_names(repo: Path) -> list[str]:
 
 def leaks(text: str, t: dict, repo: Path | None = None) -> list[str]:
     """The names a shown text still holds: a hidden name of the run, or a model folder's name where it stands
-    alone or as a part of an identifier or a path (`max4`, `N_max4_v64_s0`, `models/max4`, `Max4Run`)."""
+    alone or as a part of an identifier or a path (in a network's id, a module's name, a folder, a camel-case name)."""
     found = [hidden for hidden, _ in (t.get("pairs") or [])
              if hidden in text and (_pattern(hidden) is None or _pattern(hidden).search(text))]
     found += [hidden for hidden, _ in (t.get("folders") or []) if hidden in text and _folder(hidden).search(text)]

@@ -169,7 +169,8 @@ def right_on(folder, entry: dict, x: np.ndarray, batch: int = 8192) -> np.ndarra
     return out
 
 
-def run(cfg: dict, folder, entry: dict, source: str, py_dir: Path | None, rows: np.ndarray | None, sandbox_dir=None) -> tuple[np.ndarray | None, str]:
+def run(cfg: dict, folder, entry: dict, source: str, py_dir: Path | None, rows: np.ndarray | None, sandbox_dir=None,
+        run_path: Path | None = None) -> tuple[np.ndarray | None, str]:
     """The marks of covered() on every input (rows None) or on `rows`, from the sandbox: (marks, error)."""
     from ..runner import Limits, run_recipe
     from ..sandbox import choose, protected_paths
@@ -188,7 +189,7 @@ def run(cfg: dict, folder, entry: dict, source: str, py_dir: Path | None, rows: 
     limits = Limits.from_config({"time_limit_s": cfg["time_limit_s"], "memory_limit_mb": cfg["memory_limit_mb"],
                                  "max_proof_mb": cfg["max_proof_mb"], "threads_per_recipe": cfg["threads_per_recipe"]})
     sb = choose({"sandbox": cfg["sandbox"], "sandbox_image": cfg.get("sandbox_image", "auto-research-compact-proof-sandbox:1")},
-                protected_paths(None, folder, None))
+                protected_paths(None, folder, run_path))  # the agent's code sees its own files and nothing of the run
     found: dict[str, bytes] = {}
 
     def collect(root):  # the marks alone, a plain file, read with no help from the program
@@ -215,7 +216,7 @@ def run(cfg: dict, folder, entry: dict, source: str, py_dir: Path | None, rows: 
 
 
 def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_dir: Path | None = None, seed: int = 0,
-          sandbox_dir=None, full: int = FULL, drawn: int = DRAWN) -> dict:
+          sandbox_dir=None, full: int = FULL, drawn: int = DRAWN, run_path: Path | None = None) -> dict:
     """The verdict on the covered function saved with a scored proof that certifies `certified` inputs (cells):
 
       {status: ok | missing | failed, describes: bool, why, how: every input | drawn, rows, marked, certified,
@@ -234,7 +235,7 @@ def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_d
     real = folder.task.ENCODING == "real"
     exact = total <= full and not real
     rows = None if exact else drawn_rows(space, drawn, seed)
-    marks, error = run(cfg, folder, entry, source, py_dir, rows, sandbox_dir)
+    marks, error = run(cfg, folder, entry, source, py_dir, rows, sandbox_dir, run_path)
     if marks is None:
         return {**out, "status": "failed", "why": f"{NAME} did not run to the end: {error}"}
     marked = int(marks.sum())
@@ -299,11 +300,12 @@ def read(submission: Path) -> dict | None:
         return None
 
 
-def checked(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_dir: Path | None = None) -> dict:
+def checked(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_dir: Path | None = None,
+            run_path: Path | None = None) -> dict:
     """The verdict for a submission, made once and kept beside it (covered_check.json)."""
     kept = read(submission)
     if kept is not None and kept.get("certified") == int(certified):
         return kept
-    verdict = check(cfg, folder, entry, submission, certified, py_dir)
+    verdict = check(cfg, folder, entry, submission, certified, py_dir, run_path=run_path)
     (Path(submission) / "covered_check.json").write_text(json.dumps(verdict, indent=1))
     return verdict

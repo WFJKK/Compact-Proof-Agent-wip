@@ -370,7 +370,7 @@ def covered_verdict(cfg: dict, folder, run: RunDir, entry: dict, records: list[d
     if (state.get("covered") or {}).get("record_id") == best[0]["record_id"]:
         return
     sub = submission_dir(run, best[0])
-    verdict = covered.checked(cfg, folder, entry, sub, best[0]["certified"], sub.parent.parent / "py")
+    verdict = covered.checked(cfg, folder, entry, sub, best[0]["certified"], sub.parent.parent / "py", run_path=run.path)
     state["covered"] = {"record_id": best[0]["record_id"], "verdict": verdict}
     if log:
         log(f"  {best[0]['record_id']}: " + covered.line(verdict, "cell" if folder.task.ENCODING == "real" else "input"))
@@ -415,7 +415,7 @@ def cost_result(cfg: dict, folder, run: RunDir, entry: dict, records: list[dict]
         scored = (json.loads((sub / "manifest.json").read_text()).get("scored") or {})
         bill = int((json.loads((sub / "receipt.json").read_text()).get("scoring") or {}).get("bill"))
         out["formula"] = roles.cost_formula_check(cfg, folder, entry, run.round_path(k) / "attempt_0" / "open_lane" / "py",
-                                                  bill, scored.get("plan"))
+                                                  bill, scored.get("plan"), run_path=run.path)
     except (OSError, ValueError, TypeError) as exc:
         out["formula"] = {"status": "failed", "agrees": False, "why": f"the locked proof's bill could not be read ({exc})"}
     said = answer.sections(run.read(k, "attempt_0/response.md") or "", ("STEPS", "THEOREM", "VERDICT", "ASSUMPTIONS"))
@@ -779,7 +779,7 @@ def run_stages(ctx, backend, check_entry: dict | None, why: str, run_round) -> N
     per_round = cfg["recipes_per_round"]
     # the agents before the lock (a free run's wrongness rounds and its supervisor): each round a session that goes
     # on from the run's workspace, on the run's own network
-    for name in PRE:
+    for name in PRE if len(ctx.entries) == 1 else ():  # as the lock: for a run on one network
         st = state["stages"].get(name)
         if st is None or st.get("result") is not None:
             continue
