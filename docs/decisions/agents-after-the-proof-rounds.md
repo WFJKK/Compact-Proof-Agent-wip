@@ -57,6 +57,11 @@ and the Lean modules each session left. Its message has no score formula. It can
 since the record is full of them, so its own receipts are the ordinary ones. Its proofs are recorded with
 `stage: supervisor`: they are no part of the run's own frontier and are reported apart.
 
+What it tries, in this order (the owner's, 8 December 2026): first a better compact proof of correct inputs.
+With one, it goes on to prove more of the now smaller rest wrong; no proof of wrong inputs has to be redone,
+since such a proof is about the network alone and stays valid under any coverage. Without one, it uses its idea
+on the wrong inputs and improves the proof of wrong inputs.
+
 The lock is taken after the supervisor, so that a proof of its own can be the one locked. The cost agent and
 the code reviewer then work on whichever proof of correct inputs finishes cheapest, and the report says whose
 it is.

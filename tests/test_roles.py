@@ -242,7 +242,10 @@ def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path
                  f"Best proof of wrong inputs: round 2, submission 0: W = {WRONG} wrong inputs",
                  f"R = T − C = {T - RIGHT} inputs are not certified correct; of them {WRONG} are certified wrong and {T - RIGHT - WRONG} are open",
                  f"Accuracy certified: at least {100 * RIGHT / T:.4f}% (C / T = {RIGHT} / {T}) and at most {100 * (1 - WRONG / T):.4f}%",
-                 "submit it (of correct or of wrong inputs)", "\"claim\": \"wrong\" in its scored block"):
+                 "Aim first at a better compact proof of correct inputs: one that certifies more of them, or the same more cheaply. "
+                 "If you get one, the proof of wrong inputs still stands, since a certified input cannot be wrong, and the rest left "
+                 "open is smaller: go on and prove more of that rest wrong. If you get none, use your idea on the wrong inputs "
+                 "instead and improve the proof of wrong inputs.", "\"claim\": \"wrong\" in its scored block"):
         assert said in p4, said
     assert "Score = " not in p4 and "max2_ladder" not in p4 and NET not in p4 and "rnn2nd" not in p4
     answers4 = run.read(4, "attempt_0/response_meta.json")["tool_calls"]
@@ -325,6 +328,7 @@ def test_the_supervisors_better_proof_is_the_one_locked(tmp_path, monkeypatch):
     assert state["locked"]["record_id"] == theirs["record_id"] and state["locked"]["by"] == "supervisor"
     assert state["stages"]["supervisor"]["result"]["better_than_the_run"] is True
     assert "Candidate.Better.D" in run.read(3, "prompt.md")  # the code review reads the proof that was locked
+    assert "Aim first at a better compact proof of correct inputs" in run.read(2, "prompt.md")
     report = "\n".join(stages.report_lines(run))
     assert "(the supervisor's proof)" in report and "Its best proof of correct inputs finishes cheaper than the run's own best." in report
     assert "no usable covered function" in report  # neither proof came with one: said, and nothing depends on it

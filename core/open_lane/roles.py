@@ -407,6 +407,20 @@ def remaining_space(cfg: dict, entry: dict, records: list[dict], verdict: dict |
     return said + ". " + rest_access(verdict, cfg)
 
 
+def try_order(cfg: dict, wrong: bool) -> str:
+    """What the supervisor tries, in which order (the owner's, 8 December 2026): first a better compact proof of
+    correct inputs; with one, more of the smaller rest proved wrong; without one, a better proof of wrong inputs.
+    A proof of wrong inputs needs no redoing when the coverage changes: it is about the network alone."""
+    unit, many = units(cfg)
+    first = (f"Aim first at a better compact proof of correct {many}: one that certifies more of them, or the same more "
+             "cheaply.")
+    if not wrong:
+        return first
+    return (first + f" If you get one, the proof of wrong {many} still stands, since a certified {unit} cannot be wrong, and "
+            f"the rest left open is smaller: go on and prove more of that rest wrong. If you get none, use your idea on the "
+            f"wrong {many} instead and improve the proof of wrong {many}.")
+
+
 def build_supervisor(cfg: dict, folder, entries: list[dict], run: RunDir, k: int, state: dict, verdict: dict | None) -> Prompt:
     from . import surface as surfaces
 
@@ -425,7 +439,7 @@ def build_supervisor(cfg: dict, folder, entries: list[dict], run: RunDir, k: int
               "WHAT_TO_PROVE_WRONG": ((WHAT_TO_PROVE_WRONG + " A proof of wrong inputs is submitted with \"claim\": \"wrong\" in "
                                        "its scored block, and its module imports CompactCheck.SpecWrong.") if wrong else ""),
               "RECORD_MAP": record.map_text(run.path, k),
-              "KINDS": "of correct or of wrong " + units(cfg)[1] if wrong else "of correct " + units(cfg)[1]}
+              "TRY_ORDER": try_order(cfg, wrong)}
     part1 = _checked(fill(part1_t, values), folder)
     rng = accuracy_range(entry, records)
     planned = bool(cfg["open_lane"].get("wrongness"))
@@ -582,7 +596,7 @@ def shown_texts(cfg: dict, folder, entries: list[dict]) -> dict[str, str]:
         out["the wrongness prompt's first part"] = fill(part1_t, values)
         out["the wrongness prompt's second part (its template)"] = part2_t
     if ol.get("supervisor"):
-        out["the supervisor's template"] = "".join(template(TEMPLATE[SUPERVISOR])) + WHAT_TO_PROVE_WRONG
+        out["the supervisor's template"] = "".join(template(TEMPLATE[SUPERVISOR])) + WHAT_TO_PROVE_WRONG + try_order(cfg, True)
     if ol.get("cost"):
         out["the cost round's text"] = (TEMPLATES / f"{TEMPLATE[COST]}.md").read_text() + brute_force_text(cfg, folder, entry)
     if any(ol.get(key) for key in ("cost", "code_review")):

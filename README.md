@@ -281,6 +281,11 @@ The message. `{MODEL_BLOCK}` and `{TOOLS_BLOCK}` are the proof agent's own block
 `{RECORD_MAP}` lists the files of the run's record: per round the message it was sent, the session in order
 (reasoning, text, tool calls), its final answer, every submission with its receipt and its modules. A line of
 part 2 can say that there is nothing: a run without wrongness rounds says so there.
+`{TRY_ORDER}` is the order of what it tries: "Aim first at a better compact proof of correct inputs: one that
+certifies more of them, or the same more cheaply. If you get one, the proof of wrong inputs still stands, since
+a certified input cannot be wrong, and the rest left open is smaller: go on and prove more of that rest wrong.
+If you get none, use your idea on the wrong inputs instead and improve the proof of wrong inputs." On a network
+where no proof of wrong inputs is taken yet, only its first sentence.
 
 ```text
 PART 1: FIXED FOR THE SESSION
@@ -308,8 +313,8 @@ WHAT TO DO
 What did the agent believe and never test? What did it see and not follow up?
 2. Choose. Name the one idea the record points to that would explain more of the network’s computation than
 the run’s proofs do. Say what you expect to find and what would show you are wrong.
-3. Try it. Test it in Python first. If it holds, turn it into a checker with a Lean proof and submit it
-({KINDS}).
+3. Try it. Test it in Python first. If it holds, turn it into a checker with a Lean proof and submit it.
+{TRY_ORDER}
 
 read_file also reads Run/.
 {TOOLS_BLOCK}
