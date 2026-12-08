@@ -180,13 +180,18 @@ message is empty. The note's lines:
 - two fixed lines on handling files a session downloads (this session has none);
 - the model's name and ID with its knowledge cutoff, and the date.
 
-So a session under a login is told the model's name and the date, and a session under an API key is not.
-Neither is told anything of the network.
-
 The check now takes that message when every line has its form (`ENV_MESSAGE_LINE`, `ENV_MESSAGE_FIXED` in
-`isolation.py`), and names in full a line that has none. The context note's e-mail part is a sentence, "The
-user's email address is ...", found in the CLI's program and not seen in a request here: it is accepted in
-that form or as the address alone, and another form stops the run, shown without the address.
+`isolation.py`), and names in full a line that has none.
+
+The context note of a login cannot be made in the cloud (no login there). Its e-mail part, as the Mac's next
+try showed its beginning and as the program of all three versions holds it: "The user's email address is
+...", then three fixed sentences on how the address may be used (only to identify the user; it is private;
+never sent to an outside service without the user's approval). The check takes that form (`EMAIL_USE`), the
+first sentence alone, or the address alone. Another form stops the run and is shown in full, without the
+address.
+
+So a session under a login is told the model's name, the date and the account's e-mail address, and a session
+under an API key is told none of them. Neither is told anything of the network.
 
 ## Neutral names (8 December 2026)
 

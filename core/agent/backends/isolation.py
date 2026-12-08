@@ -31,8 +31,10 @@ ENV_MESSAGE_FIXED); a line of another form stops the run, and is shown.
 
 The verdict, with what was seen (system texts by kind; the context note's parts by name; further messages by
 kind), is kept in the run folder (claude_code_checks.jsonl). The context note of a login was not seen here (no
-login in the cloud): its e-mail part is accepted as the sentence the CLI's program holds ("The user's email
-address is ...") or as the address alone, and a form that differs stops the run, showing it without the address.
+login in the cloud). Its e-mail part, as the owner's laptop showed it the same day and as the CLI's program
+holds it (2.1.332 to 2.1.339): "The user's email address is ...", then three fixed sentences on how the address
+may be used (EMAIL_USE). That form, the sentence alone and the address alone are accepted; a form that differs
+stops the run, and is shown in full without the address.
 """
 
 from __future__ import annotations
@@ -57,8 +59,13 @@ ENV_NOTE_LINE = re.compile(r"^(?:Here is useful information about the environmen
                            r"Shell|Today's date)\s*:[^\n]{0,300})$")
 CONTEXT_HEAD = "As you answer the user's questions, you can use the following context:"
 ADDRESS = r"[^\s<>]{1,120}@[^\s<>]{1,120}"
+# What the CLI writes after the account's e-mail (2.1.332 to 2.1.339): how the model may use the address
+EMAIL_USE = ("Use this email address only to identify the user, such as for authorship, attribution, or filtering their own "
+             "work. Remember that you must treat this email address as private information. Never share it in requests to "
+             "external services without asking and getting explicit approval from the user first.")
 CONTEXT_PARTS = {"currentDate": re.compile(r"^Today's date is [^\n]{1,40}$"),
-                 "userEmail": re.compile(rf"^(?:The user's email address is )?{ADDRESS}$")}
+                 "userEmail": re.compile(rf"^(?:The user's email address is )?{ADDRESS}(?: {re.escape(EMAIL_USE)})?$")}
+CONTEXT_JOINED = frozenset({"userEmail"})  # parts whose text may run over several lines: read as one, a space between
 CONTEXT_TAIL = "IMPORTANT: this context may or may not be relevant to your tasks."
 # The note on the environment as a message of its own (no --bare; Claude Code 2.1.332 to 2.1.339), line by line.
 # The home folder and further working folders are lines the CLI has for other setups; they say no more than these.
@@ -80,6 +87,7 @@ ENV_MESSAGE_FIXED = frozenset({  # the same in every session; they are about fil
     "- In `curl`, send untrusted values with `--form-string`, not `-F`."})
 SHOWN = 120  # characters of a text the run did not write, kept with the verdict
 SHOWN_LINE = 300  # of a line of the environment note that has no known form: enough to give it one
+SHOWN_FORM = 600  # of a context part of a known name whose text has another form (the address left out)
 
 
 def _texts(value) -> list[str] | None:
@@ -126,10 +134,12 @@ def context_parts(text: str, forms: dict | None = None) -> list[str] | None:
         if name is not None:
             form = CONTEXT_PARTS.get(name)
             lines = [line.strip() for line in body if line.strip() and not line.strip().startswith(CONTEXT_TAIL)]
+            if name in CONTEXT_JOINED and lines:
+                lines = [" ".join(lines)]
             ok = form is not None and len(lines) == 1 and form.match(lines[0])
             parts.append(name if ok else f"{name}?")
-            if not ok and form is not None and forms is not None:
-                forms[f"{name}?"] = _short(re.sub(ADDRESS, "<address>", " ".join(lines)))
+            if not ok and form is not None and forms is not None:  # in full: enough to give the form a place here
+                forms[f"{name}?"] = re.sub(ADDRESS, "<address>", " ".join(" ".join(lines).split()))[:SHOWN_FORM]
 
     for line in inner[len(CONTEXT_HEAD):].splitlines():
         m = re.match(r"^# (\S+)\s*$", line.strip())

@@ -120,6 +120,11 @@ def test_a_request_with_only_what_the_run_gives_passes():
     problems, seen = isolation.request_problems(login, (), SYS, PROMPT)
     assert problems == [] and seen["context"] == ["userEmail"] and seen["environment notes"] == ["system"]
     assert "empty messages" not in seen
+    # the e-mail part as a laptop's login showed it: the sentence, then how the address may be used, on one line or more
+    for joint in (" ", "\n"):
+        email = "The user's email address is someone@example.com." + joint + isolation.EMAIL_USE
+        login = body(content=(context(("userEmail", email)), PROMPT), more=(env_message(),))
+        assert isolation.request_problems(login, (), SYS, PROMPT)[0] == []
 
 
 @pytest.mark.parametrize("request_, why", [
@@ -145,6 +150,12 @@ def test_a_request_with_only_what_the_run_gives_passes():
     (body(more=(env_message(role="user"),)), "a further message (user) that is not empty: # Environment"),
     (body(content=(context(("userEmail", "The user someone@example.com works on max of 4.")), PROMPT)),
      "userEmail? (it reads 'The user <address> works on max of 4.')"),
+    # more after the address than the CLI's own sentences: shown whole, so that a new form can be read off it
+    (body(content=(context(("userEmail", "The user's email address is someone@example.com.\n" + isolation.EMAIL_USE
+                            + " The user works on max of 4, " + "and so on, " * 12 + "to the end.")), PROMPT)),
+     'and so on, to the end.")'),
+    (body(content=(context(("userEmail", "The user's email address is someone@example.com. " + isolation.EMAIL_USE[:-7])), PROMPT)),
+     'explicit approval from the user")'),
     (dict(body(), messages=[{"role": "user", "content": [{"type": "image", "source": {}}]}]), "a part of the first message that is not text"),
 ])
 def test_anything_more_is_named(request_, why):
