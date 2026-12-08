@@ -31,7 +31,7 @@ from ..agent.build_prompt import CHARS_PER_TOKEN, TEMPLATES, Prompt, PromptError
 from ..archive import RunDir
 from ..model_folder import ModelFolder
 from ..scoring import fallback_cost_per_input, finishing_detail, frontier, gamma_of
-from . import libraries
+from . import covered, libraries
 from . import surface as surfaces
 from . import workflow
 
@@ -284,7 +284,7 @@ def library_tools(libs: list[dict]) -> str:
             "reads its files, and what a library proves you may import and need not prove again.")
 
 
-def workspace_map(cfg: dict, surface: dict, libs: list[dict]) -> str:
+def workspace_map(cfg: dict, surface: dict, libs: list[dict], covered_line: str | None = None) -> str:
     ol = cfg["open_lane"]
     lines = [
         "- Candidate/<Name>.lean: your Lean modules. lean_check saves and compiles one; read_file reads it. The modules of "
@@ -298,6 +298,8 @@ def workspace_map(cfg: dict, surface: dict, libs: list[dict]) -> str:
         f"- {GUIDE_PATH}: the checker's rules (read_file).",
         surfaces.describe(surface),
     ]
+    if covered_line:  # which inputs the best proof certifies, as code (core.open_lane.covered)
+        lines.insert(2, covered_line)
     if libs:
         lines.append(libraries.describe(libs))
     return "\n".join(lines)
@@ -400,7 +402,7 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict], records: 
         "B": _num(ev["B"]), "C_UNIT": f"{ev['c']:.10g}", "C_SOURCE": ev["c_source"], "GAMMA": f"{ev['gamma']:g}",
         "METRIC_DEFINITIONS": metric_definitions(cfg, folder, entries, spec),
         "LIBRARY_TOOLS": library_tools(libs),
-        "WORKSPACE_MAP": workspace_map(cfg, surface, libs),
+        "WORKSPACE_MAP": workspace_map(cfg, surface, libs, covered.prompt_line(real, folder.input_space(entry["setting"]))),
         "CHECKER_REFERENCES": checker_references(cfg, surface),
     }
 

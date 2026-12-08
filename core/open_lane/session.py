@@ -1937,6 +1937,15 @@ class Session:
                     if sums.get("improves"):  # the finishing cost a later submission of this session has to beat
                         self.state["evaluator"]["best_F"] = sums["finishing_cost"]
                         self._save()
+                if self.free() and kind == "performance" and not (self.state.get("stage") or {}).get("claim") == "wrong":
+                    # which inputs this proof certifies, as the agent's code says it (core.open_lane.covered): kept
+                    # with the proof as it stands now, checked after the proof rounds, never part of a score
+                    from . import covered
+
+                    kept = covered.save_with(self.path / PY_DIR, cdir)
+                    out["covered"] = (f"py/{covered.NAME} was saved with this proof, as it stands now." if kept["saved"] else
+                                      f"Nothing was saved with this proof to say which inputs it certifies ({kept['why']}): "
+                                      f"py/{covered.NAME} with covered(inputs), as the prompt describes it. Not part of the score.")
             surface = self.surface()
             if offered.applies(surface) and receipt.get("status") == "accepted":
                 # does the accepted proof use only what this run offers of the Lean project's library? Asked of
