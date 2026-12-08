@@ -52,7 +52,7 @@ gaming.
 
 The score of a run is
 
-$$R = \frac{B}{\mathrm{length} + c \cdot (\mathrm{right} - \mathrm{certified})}$$
+$$R = \frac{B}{\mathrm{length} + \gamma \cdot c \cdot (\mathrm{right} - \mathrm{certified})}$$
 
 - B: the cost of brute force, one exact forward pass on every input at the cost rule's prices, plus one per
   weight.
@@ -61,6 +61,8 @@ $$R = \frac{B}{\mathrm{length} + c \cdot (\mathrm{right} - \mathrm{certified})}$
   size is capped instead. The operations and their prices are the counted language of the Lean service
   (`Counted.lean`, `CountedOps.lean`).
 - c: the cost of brute force on one input, one forward pass.
+- γ: a setting of the run, 1 unless a run says otherwise: the weight of each right input the proof leaves
+  uncertified. Below 1, a shorter proof that certifies less can beat a longer one that certifies more.
 - right: the number of inputs the network answers correctly; certified: the number of them the proof
   certifies.
 
@@ -69,46 +71,46 @@ the Lean service accepts it.
 
 ## Agentic setup / Auto-research
 
-![The agentic flow of a run in the open lane](docs/figures/open-lane-flow.png)
+### The different agents
+
+- **Proof agent**, 5 rounds: finds how the network computes and submits a checker with a Lean proof that the
+  checker never counts more inputs than the network gets right, which bounds the accuracy from below.
+- **Wrongness agent**, 2 rounds (designed, not built yet): proves inputs wrong in what the best proof left
+open,
+  which bounds the accuracy from above.
+- **Supervisor**, 1 round (designed, not built yet): a fresh agent that reads the whole record of the run,
+  reviews it as a senior researcher would and tries one better idea.
+- **Cost agent**, 1 round (designed; an older form is built): counts in Python and proves in Lean how the best
+  checker's cost grows with the network's sizes, against brute force's.
+- **Code reviewer**, 1 round: reads the best proof's code and says whether its count comes from computing on
+the
+  weights or from numbers of this network written into the code.
+
+![The agents of a run, and the flow of one round](docs/figures/open-lane-flow.png)
 
 ## Implementation details
 
 ### What the agent is given
 
-A proof has two parts, both written by the agent. The checker is a program that, run on the network's weights,
-returns a number of inputs it certifies as answered correctly. The soundness proof shows that this number is
-never more than the network gets right, whatever the weights. To write them the agent is given the following.
+Besides what its prompt and the figure show, every agent can search, read and import two libraries of proven
+general mathematics:
 
-1. The network. Its PyTorch code, its weights in a Python sandbox, and the same network as a protected Lean
-   module that the service generates.
-2. Labels as data. Eight labelled inputs in the prompt, and the labels of any inputs it passes to `run_python`.
-   It is never told in words what the network was trained to do.
-3. The definitions, in Lean: what the network computes and what a right answer is. These are what the theorem
-   is about. Of the project's own library, CompactCheck, a run on tokens is shown 20 files (9 whole, 11 as
-   excerpts) and a run on real inputs 31 (19 whole, 12 as excerpts).
-4. Counted arithmetic. A checker can touch a number of the network only through a small set of operations on
-   exact rationals. It can read a weight, and it can add, subtract, multiply-and-add, take a minimum or a
-   maximum and compare two numbers, at a price of 1 each.
-5. Arithmetic on ranges, where a range is a lower and an upper bound of a number. It is built from the counted
-   operations, and its rules come with their proofs. It is the same for any numbers and says nothing about the
-   network.
-6. On token networks, one ready-made rule, already proven. It runs the forward pass on one input in counted
-   arithmetic and returns whether the answer is the right one, at the price of one forward pass. Calling it on
-   every input is brute force. A run on real inputs has no such rule.
-7. Two libraries of proven general mathematics, which it can search, read and import: Mathlib (about 190,000
-   theorems) and MechLib, the project's own (167 definitions and theorems on weighted sums, softmax, ReLU,
-   boxes, margins and sizes of matrix products, among them the general inequalities of Gross et al. 2024).
-8. Seven tools, shown in the figure, a Python workspace and a research folder that are kept across rounds, and
-   the checker's rules as a file it reads (`guide/checker.md`).
+- **Mathlib**: about 190,000 theorems.
+- **MechLib**, the project's own: 167 definitions and theorems on weighted sums, softmax, ReLU, boxes, margins
+  and sizes of matrix products. [The list of its theorems, in plain words](docs/MECHLIB_THEOREMS.md); their
+  [Lean statements][mechlib-index]. A run offers all of it, or all but the three files that carry the proof
+  ideas of Gross et al. 2024.
 
-Everything else the agent builds itself. No rule it is given applies bounds to its network or settles a group
-of inputs.
+[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/cc4753f6a527c7e9980a6210fc4350e8a2da6e4a/MechLib/INDEX.md
 
-### The prompt
+### The prompts
 
-Every round is one fresh session, which gets a system message and one message. Python fills the slots of the
-message's template, written `{...}`. Part 1 is the same in every round and part 2 is rebuilt from the run's
-archive. The two PART lines are not sent. Below, lines longer than 110 characters are wrapped.
+Every round of every agent is one fresh session, which gets a system message and one message. Python fills the
+slots of the message's template, written `{...}`. Below, lines longer than 110 characters are wrapped. A
+prompt marked draft is designed and not yet in the code.
+
+<details>
+<summary><b>Proof agent</b></summary>
 
 The system message:
 
@@ -120,7 +122,8 @@ them sound. You are free to choose the order. Submit a working checker when you 
 score. Only a scored receipt can establish a new best result.
 ```
 
-The message:
+The message. Part 1 is the same in every round and part 2 is rebuilt from the run's archive. The two PART
+lines are not sent.
 
 ```text
 PART 1: SENT EVERY ROUND
@@ -144,14 +147,14 @@ WHAT TO PROVE AND OPTIMIZE
 {WHAT_TO_PROVE}
 
 L = E + checker bill + number of certificate entries
-F = L + c × max(0, K − C)
+F = L + γ × c × max(0, K − C)
 Score = B / best F, starting with brute force at F = B
 
 T is the {UNIT} count, K the evaluator’s reference count of correct {UNITS}, E the weight count, B the
-brute-force cost, and c the charge per remaining correct {UNIT}. Lean checks soundness and computes the count
-and bill. Python reports the fraction, full length, finishing cost, and score. Use receipts for scored
-results; label estimates and previews as provisional.
-Evaluator values: T={T}, K={K} ({REFERENCE_KIND}), E={E}, B={B}, c={C_UNIT} ({C_SOURCE}).
+brute-force cost, c the cost of brute force on one {UNIT}, and γ the weight of each correct {UNIT} left
+uncertified. Lean checks soundness and computes the count and bill. Python reports the fraction, full length,
+finishing cost, and score. Use receipts for scored results; label estimates and previews as provisional.
+Evaluator values: T={T}, K={K} ({REFERENCE_KIND}), E={E}, B={B}, c={C_UNIT} ({C_SOURCE}), γ={GAMMA}.
 Exact Lean definitions and Python arithmetic:
 {METRIC_DEFINITIONS}
 
@@ -189,3 +192,212 @@ Recent submission outcomes, including reasons for refusals: {RECENT_RECEIPTS}
 Previous notes, research files, and carried Lean modules: {HANDOFF}
 Remaining time, Python calls, Lean checks, and submissions: {BUDGETS}
 ```
+
+</details>
+
+<details>
+<summary><b>Wrongness agent (draft)</b></summary>
+
+The proof agent's message, with the first block added and the other two in place of its own:
+
+```text
+REMAINING SPACE
+The best proof of correct {UNITS} certifies C = {C} of T = {T}. This round works on the other R = {R}: prove
+as many of them wrong as you can.
+{REST_ACCESS}
+Every wrong {UNIT} lies in this rest, because a certified {UNIT} is correct.
+
+GOAL
+Find a mechanistic property of this network’s computation that explains where its output is wrong. Submit a
+checker that counts wrong {UNITS} and a Lean proof of its soundness. Aim to beat the best cost shown for this
+round.
+
+WHAT TO PROVE AND OPTIMIZE
+An input is wrong when some competing logit equals or exceeds the logit of its target label. Prove that for
+any weights, certificate, and optional plan, if your checker returns W, then W ≤ numWrong graph w task. With
+the run’s proof of correct {UNITS} (C = {C}), this certifies an accuracy between C/T and 1 − W/T.
+
+L_w = E + checker bill + number of certificate entries
+F_w = L_w + γ × c × max(0, R − W)
+Score = c × R / best F_w, starting with brute force on the rest at F_w = c × R
+
+R = T − C is the number of {UNITS} the proof of correct {UNITS} left open, c the cost of brute force on one
+{UNIT}, and γ the weight of each {UNIT} still open.
+Evaluator values: T={T}, C={C}, R={R}, K_w={K_W} (reference count of wrong {UNITS}), E={E}, c={C_UNIT},
+γ={GAMMA}.
+```
+
+</details>
+
+<details>
+<summary><b>Supervisor (draft)</b></summary>
+
+The system message:
+
+```text
+You are a senior mathematical mechanistic interpretability researcher. You supervise a research run in which
+an agent proved theorems about how a neural network computes. Read the run’s record, judge what it established
+and what it missed, and then try one better idea yourself. Use Python to test hypotheses, and Lean to build
+checkers and prove them sound. Only a receipt can establish a result.
+```
+
+The message. Two blocks are the proof agent's own, word for word, and are named here, not repeated. Each line
+of part 2 can be empty: a run without wrongness rounds says so there.
+
+```text
+PART 1: FIXED FOR THE SESSION
+
+GOAL
+You supervise a finished research run on this network. Read what it did, judge it as a senior researcher
+would, then try one better idea yourself. The run’s agent worked for a score, which you will see in its
+receipts and notes. You are not asked to raise it: judge the run by what it established about how the network
+computes.
+
+MODEL AND LABELED INPUTS
+(the proof agent’s block)
+
+WHAT A PROOF IS
+{WHAT_TO_PROVE}
+{WHAT_TO_PROVE_WRONG}
+A receipt gives a proof’s count and its length: the weights it reads, the checker’s bill and the certificate’s
+entries.
+
+THE RUN’S RECORD
+Run/ holds everything the run produced. It can be read and not changed.
+{RECORD_MAP}
+
+WHAT TO DO
+1. Review. For each round: what was tried, what it showed about how the network computes, and why it stopped.
+What did the agent believe and never test? What did it see and not follow up?
+2. Choose. Name the one idea the record points to that would explain more of the network’s computation than
+the run’s proofs do. Say what you expect to find and what would show you are wrong.
+3. Try it. Test it in Python first. If it holds, turn it into a checker with a Lean proof and submit it (of
+correct or of wrong {UNITS}).
+
+TOOLS AND WORKSPACE
+read_file also reads Run/.
+(the proof agent’s block)
+
+End your answer with these headings:
+REVIEW: what the run did and where it went wrong or stopped short.
+IDEA: the idea you chose and why.
+RESULT: what you established and its status.
+OPEN: what the next researcher should test.
+
+PART 2: BUILT FROM THE RUN
+
+Rounds of the run: {ROUND_SUMMARY}
+Best proof of correct {UNITS}: {RIGHT_PROOF}
+Best proof of wrong {UNITS}: {WRONG_PROOF}
+Remaining space: {REMAINING_SPACE}
+Accuracy certified: {ACCURACY_RANGE}
+Remaining time, Python calls, Lean checks, and submissions: {BUDGETS}
+```
+
+</details>
+
+<details>
+<summary><b>Cost agent (draft)</b></summary>
+
+Its session gets the description of the network and the tools first, then:
+
+```text
+THIS SESSION: THE COST AT EVERY SIZE
+The proof rounds are over. The best proof is {LOCKED}. Nothing in this session is scored.
+
+Show how your checker’s cost grows with the sizes of the network ({SYMBOLS}; on this network {SIZES}): first
+count in Python, then prove the count in Lean.
+1. Count. List the checker’s steps in order: each table it builds and each loop. For each step give how often
+it runs and what one run costs, in the sizes. Where a count depends on the plan (how many pieces it makes),
+name it as a parameter of its own. Save cost(sizes, plan) in py/cost_formula.py. It must return this proof’s
+bill, {BILL}, at this network’s sizes.
+2. Prove. One theorem about the locked checker: for every size, all weights of those shapes, every certificate
+and every plan, if its run succeeds then its bill is at most a constant times the leading term of your count.
+Submit it as an auxiliary lemma.
+3. Compare. Brute force costs {BRUTE_FORMULA} in the same sizes. Give the verdict: a smaller exponent, the
+same exponent with a smaller constant, or no gain.
+
+End with: STEPS (the table), THEOREM (its name and statement), VERDICT, ASSUMPTIONS.
+```
+
+</details>
+
+<details>
+<summary><b>Code reviewer</b></summary>
+
+Its session first gets a general description of the run (the network, what a proof is, the counted operations,
+the tools), then this text:
+
+```text
+THIS SESSION: READ THE CHECKER
+The proof rounds of this run are over. The best of your scored proofs
+that could be locked was of {FROM_NETWORK}: {FROM_RESULT}
+{SEED_CHECK_RESULT}
+
+This session proves nothing and scores nothing, and nothing in it can
+undo what was accepted. What the first part of this message says about
+raising a score is background here. Read that proof's checker as someone
+who did not write it, and answer one question: does its count come from
+what it computes on the network's weights, or from numbers of this
+network that are written into its code?
+
+Why it is asked. A checker pays for every operation on the weights it is
+given. What its own code holds, and what that code computes on it, is
+free. So a checker could hold this network's weights, or numbers worked
+out from them, compare the real weights with them at a few operations
+each, and do its real work for free on what it holds. Its length would
+then say nothing about how the network computes. Two checks of the
+service stand against that, and neither sees everything:
+{GUARDS}
+What they leave is yours to read.
+
+WHAT TO LOOK FOR, in {CHECKER} and everything it uses
+- Tables, long lists and long numerals. For each: what it is, how many
+  numbers it has, and whether they are this network's weights or are
+  computed from them. Compare them with the weights in run_python, also
+  after rounding and scaling. Numbers about the task or the sizes are
+  not the network's.
+- Data that is not written as numbers but could hold them: long lists
+  of true and false, long chains of constructors or of applications,
+  many definitions that differ in little.
+- Comparisons of a weight, or of something computed from a few weights,
+  with a number from the code (`I.eq`, `I.lt`, `I.le` against `I.lit`
+  of a stored number), and what happens to the count when one fails:
+  does one input drop out, or does everything?
+- Arithmetic the code does on its own numbers without the interpreter:
+  plain `Nat`, `Int` or list arithmetic beyond indices, loop bounds and
+  sizes. Does its result decide what is counted?
+- Where numbers that do belong to this network enter. The certificate
+  and the plan are the places for them: the certificate is charged, the
+  plan is limited in bits, and neither is trusted. Look at the ones
+  this proof was accepted with (below): what they hold, and whether the
+  plan says more than where to look.
+A number that the network's weights determine is not a fault by itself.
+A threshold is one, and so is a place to look. The question is whether
+work that should be charged is done on such numbers for free.
+
+LOCKED
+{LOCKED}
+These modules are in your workspace: read them with read_file. They
+cannot be saved over, and nothing can be submitted in this session.
+lean_check and run_python work as before.{FREE}
+The certificate and the plan that proof was accepted with are in your
+Python workspace as py/locked_proof.json, with the count and the bill
+of its receipt: read_file reads it, and run_python code opens it at
+that path. lean_check takes them as `certificate` and `plan`, so that
+its preview is the locked proof's own run.
+
+HOW TO ANSWER
+End with these sections in this order, each starting on its own line:
+
+VERDICT: one word. clean (the count comes from what the checker computes
+on the weights it is given), suspect (some of it rests on numbers of
+this network in the code) or unclear.
+FOUND: every table, numeral and comparison you looked at: its name, its
+module and line, what it holds, and whether it is the network's. Say
+what you compared with the weights and how.
+NOTES: what you could not settle, and what a person should look at
+first.
+```
+
+</details>

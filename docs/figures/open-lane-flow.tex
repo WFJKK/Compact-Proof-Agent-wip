@@ -36,11 +36,11 @@
 
 % 1, 2: the prompt, across the top
 \node[fixed, text width=100mm] (p1) at (0,0) {\tit{1.\ Loop builds the prompt}
-  Python fills one template: the network and its code, labelled examples, what to prove, the score, the tools
-  and the workspace; then the round, the best proof so far, earlier receipts and the last answer};
-\node[agent, text width=100mm, below=7mm of p1] (p2) {\tit{2.\ LLM receives the prompt}
-  one fresh Claude Code session per round, with a clock and budgets; it chooses the order of Python and Lean
-  itself; never told in words what the network was trained to do, it gets labels as data};
+  Python fills the agent's template: the network and its code, labelled examples, what to prove, the score, the
+  tools and the workspace; then the round, the best proof so far, earlier receipts and the last answer};
+\node[agent, text width=100mm, below=7mm of p1] (p2) {\tit{2.\ An agent receives the prompt}
+  one fresh Claude Code session per round, with a clock and budgets. First the proof agent, in rounds: it
+  chooses the order of Python and Lean itself, and learns which outputs are correct from labelled data};
 
 % a session, on the right: steps 3 to 5
 \coordinate (R) at (34mm,0);
@@ -67,26 +67,35 @@
 \node[agent, text width=62mm, anchor=north] (p5) at ($(R |- tools.south)+(0,-10mm)$) {\tit{5.\ LLM reads the result}
   the receipt, Lean's messages, or the program's output};
 
-% 6 to 9: below, across
+% 6 to 12: below, across: the end of a round, then the agents after the proof rounds
 \node[fixed, text width=100mm, anchor=north] (p6) at ($(0,0 |- p5.south)+(0,-12mm)$) {\tit{6.\ End of round: save results}
-  the receipts, every tool call and the session's answer (its claim, why it helps, its notes) go into the archive};
-\node[fixed, text width=100mm, below=9mm of p6] (p7) {\tit{7.\ Lock}
+  the receipts, every tool call, the session's transcript and its answer (its claim, why it helps, its notes)
+  go into the archive};
+\node[agent, opt, text width=100mm, below=9mm of p6] (p7) {\tit{7.\ Wrongness agent, 2 rounds}
+  proves inputs wrong in what the best proof left open; with the proof of right inputs this gives a range for
+  the accuracy};
+\node[agent, opt, text width=100mm, below=7mm of p7] (p8) {\tit{8.\ Supervisor, 1 round}
+  a fresh agent reads the whole record of the run (reasoning, notes, proofs, receipts), reviews it as a senior
+  researcher would and tries one better idea};
+\node[fixed, text width=100mm, below=7mm of p8] (p9) {\tit{9.\ Lock}
   the modules of the best scored proof are locked, byte for byte};
-\node[agent, text width=100mm, below=7mm of p7] (p8) {\tit{8.\ The reading}
-  a fresh session reads the locked checker: does its count come from what it computes on the weights, or from
-  numbers of this network written into its code? Clean, suspect or unclear: an alarm for a person, never a score};
-\node[fixed, text width=100mm, below=7mm of p8] (p9) {\tit{9.\ Report}
-  every receipt; the score R of the best proof and the frontier of certified inputs against length; the
-  reading's verdict; the scaling theorems};
+\node[agent, opt, text width=100mm, below=7mm of p9] (p10) {\tit{10.\ Cost agent, 1 round}
+  counts in Python and proves in Lean how the locked checker's cost grows with the network's sizes, against
+  brute force's};
+\node[agent, text width=100mm, below=7mm of p10] (p11) {\tit{11.\ Code reviewer, 1 round}
+  reads the locked checker: does its count come from what it computes on the weights, or from numbers of this
+  network written into its code? Clean, suspect or unclear: an alarm for a person, never a score};
+\node[fixed, text width=100mm, below=7mm of p11] (p12) {\tit{12.\ Report}
+  every receipt; the score R of the best proof and the frontier of certified inputs against length; what each
+  later agent found};
 
-% on the left: what the next round starts from, and the scaling proofs after the run
+% on the left: what the next round starts from; on the right: how the later agents work
 \coordinate (L) at (-60mm,0);
 \node[fixed, text width=42mm, anchor=north] (keep) at ($(L |- p3.north)+(0,0)$) {\tit{Carried to the next round}
   the accepted modules, compiled before the next session starts; drafts; the Python workspace; the research
   folder; the receipts and the last answer, in the next prompt};
-\node[agent, opt, text width=42mm, anchor=north west] (sc) at ($(p7.north east)+(12mm,0)$) {\tit{Scaling proofs (optional)}
-  after the run a person starts sessions that prove in Lean how the locked proof's cost grows with V, n and d
-  against brute force's; lemmas only, never scored};
+\node[fixed, text width=40mm, anchor=north west] (same) at ($(p8.north east)+(12mm,0)$) {\tit{The later agents}
+  7, 8, 10 and 11 work as in steps 1 to 5: fresh sessions, a prompt of their own, the same tools};
 
 % arrows
 \draw[arr] (p1) -- (p2);
@@ -98,20 +107,22 @@
 \draw[arr] (p5.south) -- node[lab, right, pos=0.45] {finished, or clock or budget spent} (p5.south |- p6.north);
 \draw[arr] (p6.west) -| node[lab, pos=0.75, rotate=90, anchor=south, yshift=1mm] {next round} (keep.south);
 \draw[arr] (keep.north) |- (p1.west);
-\draw[arr] (p6) -- node[lab, right, pos=0.5] {after the last round} (p7);
+\draw[arr] (p6) -- node[lab, right, pos=0.5] {after the last proof round} (p7);
 \draw[arr] (p7) -- (p8);
 \draw[arr] (p8) -- (p9);
-\draw[arr, opt] (p7.east) -- (p7.east -| sc.west);
-\draw[arr, opt] (sc.south) |- (p9.east);
+\draw[arr] (p9) -- (p10);
+\draw[arr] (p10) -- (p11);
+\draw[arr] (p11) -- (p12);
 
 % legend and caption
-\node[agent, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt] (l1) at ($(p9.south)+(-70mm,-9mm)$) {};
-\node[lab, right=1.5mm of l1] (t1) {the agent (LLM)};
-\node[meas, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=7mm of t1] (l2) {};
+\node[agent, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt] (l1) at ($(p12.south)+(-74mm,-9mm)$) {};
+\node[lab, right=1.5mm of l1] (t1) {an agent (LLM)};
+\node[agent, opt, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=6mm of t1] (l4) {};
+\node[lab, right=1.5mm of l4] (t4) {designed, not built yet};
+\node[meas, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=6mm of t4] (l2) {};
 \node[lab, right=1.5mm of l2] (t2) {checked by the Lean service};
-\node[fixed, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=7mm of t2] (l3) {};
+\node[fixed, minimum width=3.5mm, minimum height=3.5mm, inner sep=0pt, right=6mm of t2] (l3) {};
 \node[lab, right=1.5mm of l3] (t3) {fixed code and data};
-\draw[arr, opt] ($(t3.east)+(7mm,0)$) -- ++(9mm,0) node[lab, right] {optional, after the run};
-\node[font=\normalsize, anchor=north] at ($(p9.south)+(0,-15mm)$) {Figure: The agentic flow of a run in the open lane.};
+\node[font=\normalsize, anchor=north] at ($(p12.south)+(0,-15mm)$) {Figure: The agents of a run, and the flow of one round.};
 \end{tikzpicture}
 \end{document}
