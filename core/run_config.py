@@ -406,9 +406,11 @@ def workflow_errors(cfg: dict, ol: dict) -> list[str]:
     if isinstance(wrongness, bool) or not isinstance(wrongness, int) or wrongness < 0:
         errors.append("open_lane.wrongness must be a whole number of rounds (0: none)")
         wrongness = 0
-    for key in ("supervisor", "cost"):
-        if not isinstance(ol.get(key, False), bool):
-            errors.append(f"open_lane.{key} must be true or false")
+    if not isinstance(ol.get("cost", False), bool):
+        errors.append("open_lane.cost must be true or false")
+    supervisor = ol.get("supervisor", False)
+    if not isinstance(supervisor, bool) and (not isinstance(supervisor, int) or supervisor < 0):
+        errors.append("open_lane.supervisor must be true or false, or a whole number of rounds (true: one round)")
     asked = [key for key in ("wrongness", "supervisor", "cost") if ol.get(key)]
     if asked and mode != "free":
         errors.append(f"open_lane.{asked[0]} is for a free run (open_lane.workflow_mode free): its session is given the "

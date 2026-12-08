@@ -44,8 +44,12 @@ def test_the_agents_after_the_proof_agent_are_settings_of_a_free_run(tmp_path):
     assert stages.planned(full) == ["wrongness", "supervisor", "cost", "code_review"]
     assert stages.STAGES == ("wrongness", "supervisor", "seed_check", "scaling", "cost", "code_review")
     assert [stages.rounds_planned(full, name) for name in stages.planned(full)] == [2, 1, 1, 1]
+    # the supervisor may have more rounds than one (8 December 2026): a number in place of true
+    two = _load(tmp_path, _cfg(tmp_path, wrongness=2, supervisor=2, cost=True, code_review=True, scaling=False))
+    assert [stages.rounds_planned(two, name) for name in stages.planned(two)] == [2, 2, 1, 1]
     for bad, said in (({"wrongness": -1}, "whole number of rounds"), ({"wrongness": True}, "whole number of rounds"),
                       ({"supervisor": "yes"}, "open_lane.supervisor must be true or false"),
+                      ({"supervisor": -1}, "open_lane.supervisor must be true or false, or a whole number of rounds"),
                       ({"cost": 1}, "open_lane.cost must be true or false")):
         with pytest.raises(RunConfigError, match=said):
             _load(tmp_path, _cfg(tmp_path, **bad))
@@ -56,7 +60,7 @@ def test_the_agents_after_the_proof_agent_are_settings_of_a_free_run(tmp_path):
     # the prepared free runs: wrongness on the two networks on tokens, the supervisor and the cost round on all four
     for name in FREE_RUNS:
         ol = load_run_config(REPO_ROOT / "config" / "pilot" / f"{name}.yaml")["open_lane"]
-        assert ol["wrongness"] == (0 if "real" in name else 2) and ol["supervisor"] is True and ol["cost"] is True and ol["code_review"] is True
+        assert ol["wrongness"] == (0 if "real" in name else 2) and ol["supervisor"] == 2 and ol["cost"] is True and ol["code_review"] is True
     # a run that may prove inputs wrong is shown what a wrong answer is; another is not
     assert surfaces.WRONG_SPEC in surfaces.of_run(full)["files"] and surfaces.WRONG_SPEC not in surfaces.of_run(cfg)["files"]
 
@@ -77,7 +81,7 @@ def test_every_agents_prompt_takes_the_model_and_the_tools_from_the_proof_agents
     s1, s2 = roles.template(roles.TEMPLATE[roles.SUPERVISOR])
     assert s1.startswith("GOAL\nYou supervise a finished research run on this network.") and "read_file also reads Run/." in s1
     assert "Score" not in s1 and "F = L" not in s1 and b["CLOSING"] not in s1  # no score formula in its message
-    assert s1.rstrip().endswith("OPEN: what the next researcher should test.") and s2.startswith("Rounds of the run: {ROUND_SUMMARY}")
+    assert s1.rstrip().endswith("OPEN: what the next researcher should test.") and s2.startswith("{OWN_ROUNDS}Rounds of the run: {ROUND_SUMMARY}")
     l1, l2 = roles.template(roles.LATER)
     assert l1.startswith(b["MODEL"]) and l1.rstrip().endswith(b["TOOLS"]) and "{STAGE_TEXT}" in l2
     # each agent has a system message of its own, and the supervisor's is the text that was approved
@@ -125,12 +129,14 @@ def _service(monkeypatch):
     return seen
 
 
-def _covered_code(folder, entry) -> str:
-    """A covered function that marks the first RIGHT inputs the network answers correctly."""
-    right = np.flatnonzero(correct_mask(folder, entry["id"]))[:RIGHT].tolist()
+def _covered_code(folder, entry, wrong: bool = False) -> str:
+    """A covered function that marks the first RIGHT inputs the network answers correctly; wrong: a covered_wrong
+    function that marks the first WRONG inputs it answers wrongly."""
+    mask = correct_mask(folder, entry["id"])
+    marked = (np.flatnonzero(~mask)[:WRONG] if wrong else np.flatnonzero(mask)[:RIGHT]).tolist()
     space = folder.input_space(entry["setting"])
     idx = " + ".join(f"inputs[:, {p}] * {int(np.prod(space[p + 1:]))}" for p in range(len(space)))
-    return f"MARKED = {right}\ndef covered(inputs):\n    return np.isin({idx}, MARKED)\n"
+    return f"MARKED = {marked}\ndef {'covered_wrong' if wrong else 'covered'}(inputs):\n    return np.isin({idx}, MARKED)\n"
 
 
 def _run(tmp_path, monkeypatch, scripts, config=None, **open_lane):
@@ -152,9 +158,9 @@ def _run(tmp_path, monkeypatch, scripts, config=None, **open_lane):
 
 
 def _scripts() -> list[dict]:
-    """What the six sessions of the whole run do (the proof agent, the wrongness agent twice, the supervisor, the
-    cost agent, the code reviewer), as the fake backend plays them; tests/test_openai_backend.py sends the same
-    calls through a stand-in for OpenAI's API."""
+    """What the seven sessions of the whole run do (the proof agent, the wrongness agent twice, the supervisor
+    twice, the cost agent, the code reviewer), as the fake backend plays them; tests/test_openai_backend.py sends
+    the same calls through a stand-in for OpenAI's API."""
     folder = load_model_folder(resolve("tests/rnn2nd_tiny"))
     entry = __import__("core.zoo", fromlist=["network_entry"]).network_entry(folder, NET)
     mine = COL.replace(NA, "N_model")  # what an agent of this run writes: the module its prompt names
@@ -168,6 +174,7 @@ def _scripts() -> list[dict]:
     w1 = {"calls": [
         call("run_python", network="model", code="import covered\nprint(int(covered.covered(np.zeros((1, 3), dtype=int)).sum()))"),
         call("submit_candidate", network="model", modules=["Candidate/Col.lean"], scored={**SCORED, "claim": "right"}),
+        call("run_python", network="model", code=_covered_code(folder, entry, wrong=True), save_as="py/covered_wrong.py"),
         call("lean_check", path="Candidate/Wrong.lean", source=wrong, network="model", checker="Candidate.Wrong.D", certificate=[]),
         call("submit_candidate", network="model", modules=["Candidate/Wrong.lean"],
              scored={"checker": "Candidate.Wrong.D", "sound": "Candidate.Wrong.D_sound", "certificate": []}),
@@ -180,6 +187,12 @@ def _scripts() -> list[dict]:
         call("submit_candidate", network="model", modules=["Candidate/Wrong.lean"],
              scored={"checker": "Candidate.Wrong.D", "sound": "Candidate.Wrong.D_sound", "certificate": [], "claim": "wrong"}),
     ], "response": "REVIEW: one proof, never tested on the rest.\nIDEA: the order of the tokens.\nRESULT: nothing new.\nOPEN: the ties."}
+    sup2 = {"calls": [
+        call("read_file", path="Run/round_004/answer.md"),  # its own first round is in the record now
+        call("run_python", network="model", code=(
+            "import covered, covered_wrong\nx = np.array([[a, b, c] for a in range(4) for b in range(4) for c in range(4)])\n"
+            "print('open', int((~covered.covered(x) & ~covered_wrong.covered_wrong(x)).sum()))")),
+    ], "response": "REVIEW: the open inputs are the ties.\nIDEA: the same.\nRESULT: 14 inputs stay open.\nOPEN: the ties."}
     cost = {"calls": [
         call("run_python", network="model", code="def cost(sizes, plan):\n    return 20000\n", save_as="py/cost_formula.py"),
         call("submit_candidate", network="model", modules=["Candidate/Col.lean"], scored=SCORED),
@@ -187,20 +200,20 @@ def _scripts() -> list[dict]:
         call("submit_candidate", network="model", modules=["Candidate/Cost.lean"], kind="auxiliary", theorem="Candidate.Cost.bill_le"),
     ], "response": "STEPS: one loop over the inputs.\nTHEOREM: Candidate.Cost.bill_le.\nVERDICT: no gain.\nASSUMPTIONS: none."}
     review = {"calls": [call("read_file", path="Candidate/Col.lean")], "response": "VERDICT: clean\nFOUND: nothing stored.\nNOTES: none."}
-    return [proof, w1, w2, sup, cost, review]
+    return [proof, w1, w2, sup, sup2, cost, review]
 
 
 def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path, monkeypatch):
     ctx, lines, seen = _run(tmp_path, monkeypatch, _scripts(),
-                            wrongness=2, supervisor=True, cost=True, code_review=True, scaling=False)
+                            wrongness=2, supervisor=2, cost=True, code_review=True, scaling=False)
     loop.drive(ctx)
     run = ctx.run
-    assert run.done_rounds() == [0, 1, 2, 3, 4, 5, 6], lines
+    assert run.done_rounds() == [0, 1, 2, 3, 4, 5, 6, 7], lines
     state = stages.read_state(run)
     assert {name: stages.rounds_of(st) for name, st in state["stages"].items()} == {
-        "wrongness": [2, 3], "supervisor": [4], "cost": [5], "code_review": [6]}
+        "wrongness": [2, 3], "supervisor": [4, 5], "cost": [6], "code_review": [7]}
     records = run.read_archive()
-    by_round = {k: [r for r in records if r["round"] == k] for k in range(1, 7)}
+    by_round = {k: [r for r in records if r["round"] == k] for k in range(1, 8)}
     T, K = 64, 24
 
     # round 1, the proof agent: a scored proof, with the function that says which inputs it certifies
@@ -218,6 +231,8 @@ def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path
     assert "ROUND 1 OF 2 for wrong inputs. Rounds of this kind after this one: 1." in p2 and "Network: model." in p2
     assert "brute force on the rest. No scored proof of wrong inputs yet: W = 0" in p2
     assert "py/covered.py: keep it in line" not in p2 and "Your answer of the latest round:\nCLAIM: a scored proof." in p2
+    # its own file of the same kind: which inputs its proof proves wrong, saved with a scored proof of wrong inputs
+    assert "- py/covered_wrong.py: keep it in line with your best scored proof of wrong inputs. It defines covered_wrong(inputs)" in p2
     p3 = run.read(3, "prompt.md")
     assert "ROUND 2 OF 2 for wrong inputs." in p3 and f"W = {WRONG:,} of R = {T - RIGHT}" in p3
     assert "Candidate/Wrong.lean (12 lines; round 2, submission 0, scored proof (30 wrong inputs, length" in p3
@@ -233,15 +248,17 @@ def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path
     assert [m["scored"].get("claim") for m in seen if m.get("scored")][:2] == [None, "wrong"]  # what the service was told
     sub = stages.submission_dir(run, wrongs[0])
     assert not (sub / covered.NAME).exists()  # a proof of wrong inputs certifies no input: no covered function with it
+    assert (sub / covered.WRONG_NAME).is_file()  # its own function, as the session's workspace had it at that submission
     res = state["stages"]["wrongness"]["result"]
     assert (res["T"], res["C"], res["R"], res["K_w"], res["most_wrong"], res["scored"]) == (T, RIGHT, T - RIGHT, T - K, WRONG, 1)
     # the stand-in's bill is far above brute force on the rest of this tiny network: scored, and no better than it
     assert res["best"]["record_id"] == wrongs[0]["record_id"] and res["best"]["score"] == 1.0
     assert res["best"]["finishing_cost"] == wrongs[0]["length"] + (3588.75 / (T - RIGHT)) * (T - RIGHT - WRONG)
 
-    # round 4, the supervisor: the run's record, no score formula, either kind of proof
+    # rounds 4 and 5, the supervisor: the run's record, no score formula, either kind of proof
     p4 = run.read(4, "prompt.md")
     assert p4.startswith("GOAL\nYou supervise a finished research run on this network.")
+    assert "ROUND 1 OF 2 of your work. Rounds of yours after this one: 1. Research/, py/, Candidate/ and your answer pass to your next round.\nRounds of the run:" in p4
     assert "Run/round_001/transcript.md" not in p4  # the fake backend writes no transcript
     for said in ("Run/round_001/prompt.md: the message it was sent", "Run/round_001/answer.md: its final answer",
                  "Run/round_001/submissions/000/ (accepted, 20 correct, length", "Run/round_002/submissions/000/ (accepted, 30 wrong, length",
@@ -254,40 +271,62 @@ def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path
                  "Aim first at a better compact proof of correct inputs: one that certifies more of them, or the same more cheaply. "
                  "If you get one, the proof of wrong inputs still stands, since a certified input cannot be wrong, and the rest left "
                  "open is smaller: go on and prove more of that rest wrong. If you get none, use your idea on the wrong inputs "
-                 "instead and improve the proof of wrong inputs.", "\"claim\": \"wrong\" in its scored block"):
+                 "instead and improve the proof of wrong inputs. A count adds only inside one proof: to certify more inputs, extend "
+                 "the best proof's checker so that one proof certifies them all; a second proof for the rest alone adds nothing to "
+                 "it. The same holds for the wrong inputs.", "\"claim\": \"wrong\" in its scored block",
+                 # the inputs no proof settles, as code, and what to do with them (the owner's, 8 December 2026)
+                 "py/covered_wrong.py holds covered_wrong(inputs), which marks the inputs the best proof of wrong inputs proves "
+                 "wrong, checked the same way: it marks as many as that proof certifies, and every marked input tested is one the "
+                 "network answers wrongly. An input is open where both functions return False. Each open input is either correct "
+                 "and not yet certified, or wrong and not yet proved wrong: settle as many as you can, from either side.",
+                 "- py/covered.py: keep it in line with your best scored proof.",
+                 "- py/covered_wrong.py: keep it in line with your best scored proof of wrong inputs."):
         assert said in p4, said
     assert "Score = " not in p4 and "max2_ladder" not in p4 and NET not in p4 and "rnn2nd" not in p4
     answers4 = run.read(4, "attempt_0/response_meta.json")["tool_calls"]
     assert [a["ok"] for a in answers4] == [True, True, False, True] and "no file Run/round_001/session.json" in answers4[2]["error"]
+    # its second round goes on from its own first: that round's answer and workspace, and the record with round 4 in it
+    p5 = run.read(5, "prompt.md")
+    assert ("ROUND 2 OF 2 of your work. Rounds of yours after this one: 0. Go on from your own round before this one: do not "
+            "repeat its review, and say under REVIEW only what you now see differently.\nYour answer of the latest round, "
+            "research files, and carried Lean modules: ") in p5
+    assert "REVIEW: one proof, never tested on the rest." in p5 and "Run/round_004/answer.md: its final answer" in p5
+    assert "round 4 (supervisor): 1 submission(s), 1 scored" in p5
+    answers5 = run.read(5, "attempt_0/response_meta.json")["tool_calls"]
+    assert [a["ok"] for a in answers5] == [True, True]
+    # both functions are in its workspace as the pipeline checked them: the open inputs are those neither marks
+    assert "open 14" in tool_log(run, 5)[1]["outcome"]["output"]
+    assert state["covered_wrong"]["verdict"] == {**state["covered_wrong"]["verdict"], "kind": "wrong", "describes": True,
+                                                 "marked": WRONG, "certified": WRONG, "marked_right": 0}
     sup_res = state["stages"]["supervisor"]["result"]
-    assert sup_res["review"].startswith("one proof, never tested") and sup_res["open"] == "the ties."
+    assert sup_res["review"] == "the open inputs are the ties." and sup_res["open"] == "the ties." and sup_res["rounds"] == [4, 5]
     assert [p["claim"] for p in sup_res["scored"]] == ["wrong"] and sup_res["better_than_the_run"] is False
 
     # the lock: after the supervisor, of the best proof of correct inputs; its covered function describes it
     assert state["lock"] == "taken" and state["locked"]["record_id"] == best["record_id"] and "by" not in state["locked"]
     assert state["covered"]["record_id"] == best["record_id"] and state["covered"]["verdict"]["describes"] is True
-    order = [i for i, line in enumerate(lines) if "supervisor (round 4)" in line or "after the proof rounds: locked" in line]
+    order = [i for i, line in enumerate(lines) if "the supervisor (rounds 4 to 5)" in line or "after the proof rounds: locked" in line]
     assert len(order) == 2 and order[0] < order[1]
 
-    # round 5, the cost round: the model and the tools, then the count and the theorem; lemmas only
-    p5 = run.read(5, "prompt.md")
-    assert p5.startswith("MODEL AND LABELED INPUTS\nNetwork: model.") and "THIS SESSION: THE COST AT EVERY SIZE" in p5
-    assert "Save cost(sizes, plan) in py/cost_formula.py" in p5 and "It must return this proof’s bill, 20,000, at this network’s sizes." in p5
-    assert "Brute force costs T × p + E" in p5 and "at this network's sizes: T = 64, p = " in p5 and "Score = " not in p5
-    answers5 = run.read(5, "attempt_0/response_meta.json")["tool_calls"]
-    assert answers5[1]["ok"] is False and "this session takes lemmas only" in answers5[1]["error"]
+    # round 6, the cost round: the model and the tools, then the count and the theorem; lemmas only
+    p6 = run.read(6, "prompt.md")
+    assert p6.startswith("MODEL AND LABELED INPUTS\nNetwork: model.") and "THIS SESSION: THE COST AT EVERY SIZE" in p6
+    assert "Save cost(sizes, plan) in py/cost_formula.py" in p6 and "It must return this proof’s bill, 20,000, at this network’s sizes." in p6
+    assert "Brute force costs T × p + E" in p6 and "at this network's sizes: T = 64, p = " in p6 and "Score = " not in p6
+    answers6 = run.read(6, "attempt_0/response_meta.json")["tool_calls"]
+    assert answers6[1]["ok"] is False and "this session takes lemmas only" in answers6[1]["error"]
     c = state["stages"]["cost"]["result"]
     assert c["formula"] == {"status": "ok", "agrees": True, "value": 20000, "bill": 20000, "why": ""}
     assert len(c["lemmas"]) == 1 and c["verdict"] == "no gain." and c["steps"] == "one loop over the inputs."
 
-    # round 6, the code review, in the proof agent's words for the model and with its own text
-    p6 = run.read(6, "prompt.md")
-    assert p6.startswith("MODEL AND LABELED INPUTS\nNetwork: model.") and "THIS SESSION: READ THE CHECKER" in p6
-    assert "The best of its scored proofs" in p6 and "raising a score" not in p6
+    # round 7, the code review, in the proof agent's words for the model and with its own text
+    p7 = run.read(7, "prompt.md")
+    assert p7.startswith("MODEL AND LABELED INPUTS\nNetwork: model.") and "THIS SESSION: READ THE CHECKER" in p7
+    assert "The best of its scored proofs" in p7 and "raising a score" not in p7
     assert state["stages"]["code_review"]["result"]["verdict"] == "clean"
 
     # every session was a free session with its own system message
-    for k, who in ((2, roles.WRONGNESS), (4, roles.SUPERVISOR), (5, roles.COST), (6, roles.CODE_REVIEW)):
+    for k, who in ((2, roles.WRONGNESS), (4, roles.SUPERVISOR), (5, roles.SUPERVISOR), (6, roles.COST), (7, roles.CODE_REVIEW)):
         s = Session(run.round_path(k) / "attempt_0" / "open_lane")
         assert s.free() and backends.inventory(s)[1] == roles.SYSTEM_PROMPTS[who], who
         assert "research_write" in s.tool_names() and (s.path / "guide" / "checker.md").is_file()
@@ -300,14 +339,18 @@ def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path
     report = "\n".join(stages.report_lines(run))
     for said in ("### Proofs of wrong inputs", f"- Wrong inputs certified: {WRONG} (75.00% of the wrong ones).",
                  f"- Accuracy certified: between {100 * RIGHT / T:.4f}% and {100 * (1 - WRONG / T):.4f}% (C / T and 1 - W / T).",
-                 "### The supervisor", "Its review:", "one proof, never tested on the rest.", "30 wrong inputs at length",
+                 "### The supervisor", "Its review:", "the open inputs are the ties.", "30 wrong inputs at length",
+                 "in 2 rounds, worked on what the run left open", "`round_004/attempt_0/response.md` and `round_005/attempt_0/response.md`",
+                 "wrong, by the function saved with it (never part of a score): the function of the wrong inputs describes the proof "
+                 "(run on every input): it marks 30, the proof certifies 30 wrong, and none of the 30 marked ones tested is "
+                 "answered correctly.",
                  "Which inputs it certifies, by the function saved with it (never part of a score): the covered function describes the proof",
                  "### The cost at every size", "- The count in Python (`py/cost_formula.py`): returns the proof's bill, 20,000, at this network's sizes.",
                  "Its verdict against brute force:", "### The reading of the checker"):
         assert said in report, said
     status = "\n".join(stages.status_lines(run))
-    assert "proofs of wrong inputs (rounds 2 to 3): 1 scored" in status and "the supervisor (round 4): 1 scored proof(s) of its own" in status
-    assert "the cost at every size (round 5): 1 lemma(s) accepted" in status
+    assert "proofs of wrong inputs (rounds 2 to 3): 1 scored" in status and "the supervisor (rounds 4 to 5): 1 scored proof(s) of its own" in status
+    assert "the cost at every size (round 6): 1 lemma(s) accepted" in status
 
 
 def test_the_supervisors_better_proof_is_the_one_locked(tmp_path, monkeypatch):

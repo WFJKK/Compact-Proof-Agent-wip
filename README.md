@@ -77,8 +77,9 @@ the Lean service accepts it.
   checker never counts more inputs than the network gets right, which bounds the accuracy from below.
 - **Wrongness agent**, 2 rounds: proves inputs wrong in what the best proof left open, which bounds the
   accuracy from above (networks on tokens so far).
-- **Supervisor**, 1 round: a fresh agent that reads the whole record of the run, reviews it as a senior
-  researcher would and tries one better idea.
+- **Supervisor**, 2 rounds: a fresh agent that reads the whole record of the run, reviews it as a senior
+  researcher would and works on what the run left open: a better proof first, then the inputs that are neither
+  certified correct nor proved wrong, from either side.
 - **Cost agent**, 1 round: counts in Python and proves in Lean how the best checker's cost grows with the
   network's sizes, against brute force's.
 - **Code reviewer**, 1 round: reads the best proof's code and says whether its count comes from computing on
@@ -214,7 +215,9 @@ when you expect it to improve the score. Only a scored receipt can establish a n
 The message. `{MODEL_BLOCK}`, `{TOOLS_BLOCK}` and `{CLOSING_BLOCK}` are the proof agent's own blocks (MODEL AND
 LABELED INPUTS, TOOLS AND WORKSPACE, and the paragraph on how to answer), word for word and from the same file.
 `{REST_ACCESS}` says how to reach what the best proof left: the function `py/covered.py` saved with that proof,
-with the pipeline's check of it.
+with the pipeline's check of it. That function is Python, written by the proof agent, not Lean: Lean certifies
+how many inputs a proof covers, and the pipeline tests, without proving it, that the function marks that many
+and only correct ones. The wrongness agent keeps the same kind of file for its own proof, `py/covered_wrong.py`.
 
 ```text
 PART 1: SENT EVERY ROUND
@@ -284,8 +287,13 @@ part 2 can say that there is nothing: a run without wrongness rounds says so the
 `{TRY_ORDER}` is the order of what it tries: "Aim first at a better compact proof of correct inputs: one that
 certifies more of them, or the same more cheaply. If you get one, the proof of wrong inputs still stands, since
 a certified input cannot be wrong, and the rest left open is smaller: go on and prove more of that rest wrong.
-If you get none, use your idea on the wrong inputs instead and improve the proof of wrong inputs." On a network
-where no proof of wrong inputs is taken yet, only its first sentence.
+If you get none, use your idea on the wrong inputs instead and improve the proof of wrong inputs. A count adds
+only inside one proof: to certify more inputs, extend the best proof's checker so that one proof certifies them
+all; a second proof for the rest alone adds nothing to it. The same holds for the wrong inputs." On a network
+where no proof of wrong inputs is taken yet, only its first sentence and the one on counts.
+`{OWN_ROUNDS}` says which of its two rounds this is, and in the second gives it its own answer and workspace of
+the first. `{REMAINING_SPACE}` gives the three parts of the input space (certified correct, proved wrong, open)
+and the two Python functions that mark the first two, and asks it to settle the open inputs from either side.
 
 ```text
 PART 1: FIXED FOR THE SESSION
@@ -327,7 +335,7 @@ OPEN: what the next researcher should test.
 
 PART 2: BUILT FROM THE RUN
 
-Rounds of the run: {ROUND_SUMMARY}
+{OWN_ROUNDS}Rounds of the run: {ROUND_SUMMARY}
 Best proof of correct {UNITS}: {RIGHT_PROOF}
 Best proof of wrong {UNITS}: {WRONG_PROOF}
 Remaining space: {REMAINING_SPACE}

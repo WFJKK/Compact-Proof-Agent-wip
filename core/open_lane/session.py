@@ -902,8 +902,8 @@ class Session:
 
     def put_python(self, rel: str, data: bytes) -> None:
         """A file the pipeline gives this session's Python workspace before it begins: the covered function of
-        the run's best proof as the pipeline checked it, for a session that works on what that proof left
-        (core.open_lane.roles). It replaces a file of that name."""
+        the run's best proof as the pipeline checked it (and the one of its best proof of wrong inputs), for a
+        session that works on what those proofs left (core.open_lane.roles). It replaces a file of that name."""
         if not self._python_enabled():
             return
         dst = self.path / PY_DIR / rel
@@ -2015,15 +2015,18 @@ class Session:
                     if sums.get("improves"):  # the finishing cost a later submission of this session has to beat
                         self.state["evaluator"]["best_F"] = sums["finishing_cost"]
                         self._save()
-                if self.free() and kind == "performance" and not wrong:
-                    # which inputs this proof certifies, as the agent's code says it (core.open_lane.covered): kept
-                    # with the proof as it stands now, checked after the proof rounds, never part of a score
+                if self.free() and kind == "performance":
+                    # which inputs this proof certifies (or proves wrong), as the agent's code says it
+                    # (core.open_lane.covered): kept with the proof as it stands now, checked after the proof
+                    # rounds, never part of a score
                     from . import covered
 
-                    kept = covered.save_with(self.path / PY_DIR, cdir)
-                    out["covered"] = (f"py/{covered.NAME} was saved with this proof, as it stands now." if kept["saved"] else
-                                      f"Nothing was saved with this proof to say which inputs it certifies ({kept['why']}): "
-                                      f"py/{covered.NAME} with covered(inputs), as the prompt describes it. Not part of the score.")
+                    kept = covered.save_with(self.path / PY_DIR, cdir, wrong=bool(wrong))
+                    name, fn = covered.name_of(bool(wrong)), covered.function_of(bool(wrong))
+                    out["covered_wrong" if wrong else "covered"] = (
+                        f"py/{name} was saved with this proof, as it stands now." if kept["saved"] else
+                        f"Nothing was saved with this proof to say which inputs it {'proves wrong' if wrong else 'certifies'} "
+                        f"({kept['why']}): py/{name} with {fn}(inputs), as the prompt describes it. Not part of the score.")
             surface = self.surface()
             if offered.applies(surface) and receipt.get("status") == "accepted":
                 # does the accepted proof use only what this run offers of the Lean project's library? Asked of
@@ -2496,6 +2499,10 @@ def make_proof(weights, info, knob):
             sys.path.append(kept)  # after the standard library and numpy: a file of yours never hides them
     for p in OUTPUTS:  # declared outputs are written at out/Research/...
         os.makedirs(os.path.dirname(os.path.join(HERE, "out", p)), exist_ok=True)
+    # A file of py/ that the pipeline also runs by itself (covered.py, covered_wrong.py) is given weights, info
+    # and np when it does. Imported here, it finds the same three names.
+    import builtins
+    builtins.weights, builtins.info, builtins.np = weights, info, np
     buf = io.StringIO()
     raised = None
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):

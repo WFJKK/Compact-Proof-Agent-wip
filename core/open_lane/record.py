@@ -8,7 +8,8 @@ it. What it reads is the run's own folder, through read_file and under one name,
     Run/round_003/answer.md                      its final answer
     Run/round_003/submissions/001/manifest.json  a submission: what was submitted,
     Run/round_003/submissions/001/receipt.json     what the service answered,
-    Run/round_003/submissions/001/covered.py       the function that marks what the proof certifies, where one was saved,
+    Run/round_003/submissions/001/covered.py       the function that marks what the proof certifies, where one was saved
+                                                   (covered_wrong.py with a proof of wrong inputs),
     Run/round_003/submissions/001/Candidate/X.lean and its modules
     Run/round_003/workspace/Candidate/X.lean     the Lean modules that session left, submitted or not
 
@@ -52,7 +53,7 @@ def files(run_path: Path, before: int) -> dict[str, Path]:
                     out[f"{head}/{shown}"] = real
             subs = a / "open_lane" / "submissions"
             for sub in sorted(p for p in subs.iterdir() if p.is_dir()) if subs.is_dir() else []:
-                for fixed in ("manifest.json", "receipt.json", "covered.py"):
+                for fixed in ("manifest.json", "receipt.json", "covered.py", "covered_wrong.py"):
                     if _plain(sub / fixed):
                         out[f"{head}/submissions/{sub.name}/{fixed}"] = sub / fixed
                 for f in sorted(sub.rglob("*.lean")):

@@ -7,7 +7,7 @@ A free run is no longer one agent. After the proof agent's rounds come, in this 
 | Agent | Rounds | Setting | What it does | Scored |
 |---|---|---|---|---|
 | Wrongness agent | 2 | `open_lane.wrongness: 2` | proves inputs wrong, on what the best proof left open | by F_w, apart from the run's score |
-| Supervisor | 1 | `open_lane.supervisor: true` | reads the run's whole record, reviews it, tries one better idea | like any proof, reported as its own |
+| Supervisor | 2 | `open_lane.supervisor: 2` | reads the run's whole record, reviews it, works on what the run left open | like any proof, reported as its own |
 | (the lock) | | | the best proof of correct inputs is locked, the supervisor's included | |
 | Cost agent | 1 | `open_lane.cost: true` | counts in Python and proves in Lean how the locked checker's cost grows with the sizes | never |
 | Code reviewer | 1 | `open_lane.code_review: true` | reads the locked checker for numbers of the network written into it | never |
@@ -49,6 +49,18 @@ checks it deterministically: as many inputs marked as the proof certifies, and e
 network answers correctly (every input up to 2^25, drawn ones beyond; on real inputs, points drawn inside each
 marked cell). The verdict is recorded and shown to the next agents. It is never part of a score.
 
+The function is Python, not Lean. Lean certifies how many inputs a proof covers and never sees the function, so
+that it marks the same inputs as the proof is tested, not proved. The test cannot catch a function that marks
+the right number of correct inputs but another set than the checker's. That is safe because no score and no
+theorem uses it: a wrong function only sends the next agent to look in the wrong place. The exact version would
+be a Lean theorem per proof ("the count is the number of inputs the function marks"), which is more proof work
+per submission and is not built.
+
+The wrongness agent keeps the same kind of file for its own proof: `py/covered_wrong.py`, whose
+`covered_wrong(inputs)` marks the inputs its proof proves wrong. It is saved with a scored proof of wrong inputs
+and checked the same way: as many inputs marked as the proof certifies wrong, and every marked input one the
+network answers wrongly.
+
 ## The supervisor and the lock
 
 The supervisor is a fresh agent with the run's record under `Run/`, read-only: per round the message it was
@@ -61,6 +73,23 @@ What it tries, in this order (the owner's, 8 December 2026): first a better comp
 With one, it goes on to prove more of the now smaller rest wrong; no proof of wrong inputs has to be redone,
 since such a proof is about the network alone and stays valid under any coverage. Without one, it uses its idea
 on the wrong inputs and improves the proof of wrong inputs.
+
+Three parts, and the supervisor's two rounds (the owner's, 8 December 2026). After the wrongness rounds the T
+inputs split into certified correct (C), proved wrong (W) and open (T − C − W). An open input is either correct
+and not yet certified, or wrong and not yet proved wrong. The agent that works on the open part has to have
+read everything before it, and that is the supervisor, so it is no sixth agent: the supervisor gets this brief
+and two rounds in place of one (`open_lane.supervisor: 2`; `true` is still one round).
+
+- Its prompt gives the three parts with their counts and says how to reach the open one as code: `py/covered.py`
+  and `py/covered_wrong.py` are in its workspace as the pipeline checked them, and an input is open where
+  neither marks it. It is asked to settle as many open inputs as it can, from either side.
+- A count adds only inside one proof. To certify more inputs it has to extend the best proof's checker so that
+  one proof certifies them all; a second proof for the rest alone adds nothing. The same holds for wrong inputs.
+  Its prompt says so.
+- Its second round goes on from its first: the same workspace, its own answer in the prompt, and the record now
+  with its first round in it.
+- A file of `py/` that the agent imports in `run_python` finds `weights`, `info` and `np`, as it does when the
+  pipeline runs it alone. Before this, importing `py/covered.py` there failed on those names.
 
 The lock is taken after the supervisor, so that a proof of its own can be the one locked. The cost agent and
 the code reviewer then work on whichever proof of correct inputs finishes cheapest, and the report says whose
@@ -90,3 +119,4 @@ and is off in the prepared runs.
 - The cost formula at a second size. The count is checked at this network's sizes only; running the locked
   checker on a network of another size needs a plan for that network.
 - A transfer test of the locked checker on the model's other seeds without an agent (proposed, not decided).
+- A Lean theorem that a covered function marks exactly the inputs its proof counts (above).

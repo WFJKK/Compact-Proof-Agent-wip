@@ -30,7 +30,7 @@ OPEN: what the next researcher should test.
 
 PART 2: BUILT FROM THE RUN
 
-Rounds of the run: {ROUND_SUMMARY}
+{OWN_ROUNDS}Rounds of the run: {ROUND_SUMMARY}
 Best proof of correct {UNITS}: {RIGHT_PROOF}
 Best proof of wrong {UNITS}: {WRONG_PROOF}
 Remaining space: {REMAINING_SPACE}

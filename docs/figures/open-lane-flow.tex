@@ -39,7 +39,7 @@
   Python fills the agent's template: the network and its code, labelled examples, what to prove, the score, the
   tools and the workspace; then the round, the best proof so far, earlier receipts and the last answer};
 \node[agent, text width=100mm, below=7mm of p1] (p2) {\tit{2.\ An agent receives the prompt}
-  one fresh Claude Code session per round, with a clock and budgets. First the proof agent, in rounds: it
+  one fresh session per round (Claude Code, the OpenAI API or Codex), with a clock and budgets. First the proof agent, in rounds: it
   chooses the order of Python and Lean itself, and learns which outputs are correct from labelled data. It sees
   the network as \texttt{model}};
 
@@ -75,9 +75,9 @@
 \node[agent, text width=100mm, below=9mm of p6] (p7) {\tit{7.\ Wrongness agent, 2 rounds}
   proves inputs wrong in what the best proof left open; with the proof of right inputs this gives a range for
   the accuracy};
-\node[agent, text width=100mm, below=7mm of p7] (p8) {\tit{8.\ Supervisor, 1 round}
+\node[agent, text width=100mm, below=7mm of p7] (p8) {\tit{8.\ Supervisor, 2 rounds}
   a fresh agent reads the whole record of the run (reasoning, notes, proofs, receipts), reviews it as a senior
-  researcher would and tries one better idea};
+  researcher would and works on the inputs no proof settles, from either side};
 \node[fixed, text width=100mm, below=7mm of p8] (p9) {\tit{9.\ Lock}
   the modules of the best scored proof are locked, byte for byte: the proof agent's, or the supervisor's};
 \node[agent, text width=100mm, below=7mm of p9] (p10) {\tit{10.\ Cost agent, 1 round}

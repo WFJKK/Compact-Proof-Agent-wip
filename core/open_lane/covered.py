@@ -25,6 +25,18 @@ The pipeline checks it afterwards, deterministically, and records the verdict (`
 
 The verdict is an account for a person and for the next agent. It is never part of a score: a wrong or missing
 covered.py costs the proof nothing, and says only that the file is not a description of the proof.
+
+The file is Python, not Lean: Lean certifies how many inputs a proof covers and never sees this function, so
+that it marks the same inputs as the proof is tested as above, not proved.
+
+A proof of wrong inputs has the same kind of file (`wrong=True` throughout):
+
+    py/covered_wrong.py  def covered_wrong(inputs): ...
+
+True where that proof proves the input wrong; checked the same way, with the count of wrong inputs the proof
+certifies, and every marked input must be one the network answers wrongly. With both files the inputs no proof
+settles are code too: those neither function marks (core.open_lane.roles, the supervisor). Proofs of wrong
+inputs are taken on token networks only, so this second file is too.
 """
 
 from __future__ import annotations
@@ -37,6 +49,7 @@ from pathlib import Path
 import numpy as np
 
 NAME = "covered.py"
+WRONG_NAME = "covered_wrong.py"  # of a proof of wrong inputs
 FULL = 1 << 25  # a space of at most this many inputs is checked on every input (the two max-of-4 networks: 2^24)
 DRAWN = 1 << 20  # a larger one on this many drawn inputs
 CHUNK = 1 << 18  # rows per call of covered()
@@ -45,6 +58,14 @@ MAX_SOURCE = 200_000  # characters of a covered.py that is kept with a proof
 SIGMAS = 5.0  # how far a drawn count may lie from the proof's, in standard deviations
 MASK = "mask.npy"
 OUT = "covered"
+
+
+def name_of(wrong: bool = False) -> str:
+    return WRONG_NAME if wrong else NAME
+
+
+def function_of(wrong: bool = False) -> str:
+    return "covered_wrong" if wrong else "covered"
 
 RECIPE = r'''"""The pipeline's run of a proof's covered function (core.open_lane.covered): the marks, and nothing else."""
 import importlib.util, os, sys
@@ -67,12 +88,13 @@ def rows(space, start, stop):
 
 def make_proof(weights, info, knob):
     sys.path.append(os.path.join(HERE, "py"))
-    spec = importlib.util.spec_from_file_location("covered", os.path.join(HERE, "given", "covered.py"))
+    spec = importlib.util.spec_from_file_location("@@FUNCTION@@", os.path.join(HERE, "given", "@@NAME@@"))
     mod = importlib.util.module_from_spec(spec)
     mod.weights, mod.info, mod.np = weights, info, np
     spec.loader.exec_module(mod)
-    if not callable(getattr(mod, "covered", None)):
-        raise ValueError("covered.py defines no function covered(inputs)")
+    if not callable(getattr(mod, "@@FUNCTION@@", None)):
+        raise ValueError("@@NAME@@ defines no function @@FUNCTION@@(inputs)")
+    marked = getattr(mod, "@@FUNCTION@@")
     drawn = np.load(os.path.join(HERE, "given", "inputs.npy")) if DRAWN else None
     space = [int(v) for v in info["input_space"]]
     total = len(drawn) if DRAWN else int(np.prod(np.array(space, dtype=object)))
@@ -80,17 +102,25 @@ def make_proof(weights, info, knob):
     for a in range(0, total, CHUNK):
         b = min(total, a + CHUNK)
         x = drawn[a:b].copy() if DRAWN else rows(space, a, b)
-        m = np.asarray(mod.covered(x))
+        m = np.asarray(marked(x))
         if m.shape != (b - a,):
-            raise ValueError("covered(inputs) must return one value per row: got shape %r for %d rows" % (m.shape, b - a))
+            raise ValueError("@@FUNCTION@@(inputs) must return one value per row: got shape %r for %d rows" % (m.shape, b - a))
         marks[a:b] = m.astype(bool)
     np.save(os.path.join(HERE, "out", "@@OUT@@", "@@MASK@@"), np.packbits(marks))
     return {"rows": int(total), "marked": int(marks.sum())}
 '''
 
 
-def prompt_line(real: bool, space: list[int]) -> str:
-    """The workspace line of a free run's prompt about py/covered.py."""
+def prompt_line(real: bool, space: list[int], wrong: bool = False) -> str:
+    """The workspace line of a free run's prompt about py/covered.py, or (wrong) about py/covered_wrong.py."""
+    if wrong:
+        where = "every input" if math.prod(int(v) for v in space) <= FULL else "inputs drawn at random"
+        return (f"- py/{WRONG_NAME}: keep it in line with your best scored proof of wrong inputs. It defines "
+                "covered_wrong(inputs): rows of inputs (one token per position) in, one True or False per row out, True where "
+                "that proof proves the input wrong. `weights`, `info` and `np` are defined in it as in run_python, and it may "
+                "import your other py/ files. submit_candidate saves it with a scored proof of wrong inputs. Afterwards it "
+                f"is run on {where} and compared with the proof's count and with the network's answers. It describes the "
+                "proof for the sessions after yours; it is not part of the score.")
     if real:
         rows = f"rows of cells (one bin index per position, 0 to {int(space[0]) - 1:,})"
         unit, where = "cell", "cells drawn at random"
@@ -105,18 +135,20 @@ def prompt_line(real: bool, space: list[int]) -> str:
             "describes the proof for the sessions after yours; it is not part of the score.")
 
 
-def save_with(py_dir: Path, submission: Path) -> dict:
-    """Keep py/covered.py, as it stands, in the folder of a scored submission: {saved, why}."""
-    src = Path(py_dir) / NAME
+def save_with(py_dir: Path, submission: Path, wrong: bool = False) -> dict:
+    """Keep py/covered.py (wrong: py/covered_wrong.py), as it stands, in the folder of a scored submission:
+    {saved, why}."""
+    name = name_of(wrong)
+    src = Path(py_dir) / name
     if src.is_symlink() or not src.is_file():
-        return {"saved": False, "why": f"no py/{NAME}"}
+        return {"saved": False, "why": f"no py/{name}"}
     try:
         text = src.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
-        return {"saved": False, "why": f"py/{NAME} is not text"}
+        return {"saved": False, "why": f"py/{name} is not text"}
     if len(text) > MAX_SOURCE:
-        return {"saved": False, "why": f"py/{NAME} is longer than {MAX_SOURCE:,} characters"}
-    (Path(submission) / NAME).write_text(text, encoding="utf-8")
+        return {"saved": False, "why": f"py/{name} is longer than {MAX_SOURCE:,} characters"}
+    (Path(submission) / name).write_text(text, encoding="utf-8")
     return {"saved": True, "why": ""}
 
 
@@ -170,22 +202,24 @@ def right_on(folder, entry: dict, x: np.ndarray, batch: int = 8192) -> np.ndarra
 
 
 def run(cfg: dict, folder, entry: dict, source: str, py_dir: Path | None, rows: np.ndarray | None, sandbox_dir=None,
-        run_path: Path | None = None) -> tuple[np.ndarray | None, str]:
-    """The marks of covered() on every input (rows None) or on `rows`, from the sandbox: (marks, error)."""
+        run_path: Path | None = None, wrong: bool = False) -> tuple[np.ndarray | None, str]:
+    """The marks of covered() (wrong: of covered_wrong()) on every input (rows None) or on `rows`, from the sandbox:
+    (marks, error)."""
     from ..runner import Limits, run_recipe
     from ..sandbox import choose, protected_paths
     from ..zoo import load_weights
 
     space = folder.input_space(entry["setting"])
     info = {"sizes": folder.sizes(entry["setting"]), "input_space": space}
-    placed = {f"given/{NAME}": source.encode("utf-8")}
+    placed = {f"given/{name_of(wrong)}": source.encode("utf-8")}
     if rows is not None:
         buf = io.BytesIO()
         np.save(buf, rows, allow_pickle=False)
         placed["given/inputs.npy"] = buf.getvalue()
     total = len(rows) if rows is not None else math.prod(int(v) for v in space)
     recipe = (RECIPE.replace("@@CHUNK@@", str(CHUNK)).replace("@@DRAWN@@", repr(rows is not None))
-              .replace("@@OUT@@", OUT).replace("@@MASK@@", MASK))
+              .replace("@@OUT@@", OUT).replace("@@MASK@@", MASK).replace("@@NAME@@", name_of(wrong))
+              .replace("@@FUNCTION@@", function_of(wrong)))
     limits = Limits.from_config({"time_limit_s": cfg["time_limit_s"], "memory_limit_mb": cfg["memory_limit_mb"],
                                  "max_proof_mb": cfg["max_proof_mb"], "threads_per_recipe": cfg["threads_per_recipe"]})
     sb = choose({"sandbox": cfg["sandbox"], "sandbox_image": cfg.get("sandbox_image", "auto-research-compact-proof-sandbox:1")},
@@ -216,28 +250,37 @@ def run(cfg: dict, folder, entry: dict, source: str, py_dir: Path | None, rows: 
 
 
 def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_dir: Path | None = None, seed: int = 0,
-          sandbox_dir=None, full: int = FULL, drawn: int = DRAWN, run_path: Path | None = None) -> dict:
+          sandbox_dir=None, full: int = FULL, drawn: int = DRAWN, run_path: Path | None = None, wrong: bool = False) -> dict:
     """The verdict on the covered function saved with a scored proof that certifies `certified` inputs (cells):
 
       {status: ok | missing | failed, describes: bool, why, how: every input | drawn, rows, marked, certified,
        count_agrees, marked_wrong, tested, estimate}
 
-    `describes` is True when the count agrees and no marked input is one the network gets wrong."""
+    `describes` is True when the count agrees and no marked input is one the network gets wrong.
+
+    wrong: the same for the function saved with a proof of wrong inputs (covered_wrong.py), which certifies
+    `certified` wrong inputs: `kind` is "wrong", and in place of marked_wrong the verdict has marked_right, the
+    marked inputs the network answers correctly, of which there must be none."""
     from ..zoo import ZooError, correct_mask
 
-    out = {"status": "missing", "describes": False, "why": f"no {NAME} was saved with the proof", "certified": int(certified)}
-    src = Path(submission) / NAME
+    name = name_of(wrong)
+    out = {"status": "missing", "describes": False, "why": f"no {name} was saved with the proof", "certified": int(certified)}
+    if wrong:
+        out["kind"] = "wrong"
+    src = Path(submission) / name
     if not src.is_file() or src.is_symlink():
         return out
     source = src.read_text(encoding="utf-8", errors="replace")
     space = [int(v) for v in folder.input_space(entry["setting"])]
     total = math.prod(space)
     real = folder.task.ENCODING == "real"
+    if wrong and real:  # no proof of wrong inputs is taken there (core.open_lane.surface.wrong_inputs)
+        return {**out, "why": "a proof of wrong inputs is for a network on tokens"}
     exact = total <= full and not real
     rows = None if exact else drawn_rows(space, drawn, seed)
-    marks, error = run(cfg, folder, entry, source, py_dir, rows, sandbox_dir, run_path)
+    marks, error = run(cfg, folder, entry, source, py_dir, rows, sandbox_dir, run_path, wrong=wrong)
     if marks is None:
-        return {**out, "status": "failed", "why": f"{NAME} did not run to the end: {error}"}
+        return {**out, "status": "failed", "why": f"{name} did not run to the end: {error}"}
     marked = int(marks.sum())
     out.update(status="ok", why="", how="every input" if exact else "drawn", rows=int(len(marks)), marked=marked)
     if exact:
@@ -250,13 +293,18 @@ def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_d
             from ..inputs import all_inputs
 
             right = right_on(folder, entry, all_inputs(space))
-        out["marked_wrong"], out["tested"] = int((marks & ~right).sum()), marked
+        if wrong:
+            out["marked_right"], out["tested"] = int((marks & right).sum()), marked
+        else:
+            out["marked_wrong"], out["tested"] = int((marks & ~right).sum()), marked
     else:
         p = int(certified) / total
         out["estimate"] = round(marked / len(marks) * total)
         out["count_agrees"] = abs(marked / len(marks) - p) <= SIGMAS * math.sqrt(max(p * (1 - p), 1 / len(marks)) / len(marks))
         chosen = rows[marks]
-        if real:  # a cell is right only if every point of it is: points drawn inside each marked cell
+        if wrong:
+            out["marked_right"], out["tested"] = int(right_on(folder, entry, chosen).sum()) if len(chosen) else 0, int(len(chosen))
+        elif real:  # a cell is right only if every point of it is: points drawn inside each marked cell
             keep = chosen[: max(1, drawn // (4 * POINTS))]
             wrong_cells = np.zeros(0, dtype=bool)
             if len(keep):
@@ -265,35 +313,45 @@ def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_d
             out["marked_wrong"], out["tested"] = int(wrong_cells.sum()), int(len(keep))
         else:
             out["marked_wrong"], out["tested"] = int((~right_on(folder, entry, chosen)).sum()) if len(chosen) else 0, int(len(chosen))
-    out["describes"] = bool(out["count_agrees"] and out["marked_wrong"] == 0)
+    against = out["marked_right"] if wrong else out["marked_wrong"]  # marked inputs that are not what the proof says
+    out["describes"] = bool(out["count_agrees"] and against == 0)
     if not out["describes"]:
         said = []
+        what = " wrong" if wrong else ""
         if not out["count_agrees"]:
-            said.append((f"it marks {marked:,} inputs and the proof certifies {int(certified):,}" if exact else
-                         f"it marks {marked:,} of {len(marks):,} drawn, about {out['estimate']:,} in all, and the proof certifies {int(certified):,}"))
-        if out["marked_wrong"]:
-            said.append(f"{out['marked_wrong']:,} of the {out['tested']:,} marked ones tested are answered wrongly by the network")
+            said.append((f"it marks {marked:,} inputs and the proof certifies {int(certified):,}{what}" if exact else
+                         f"it marks {marked:,} of {len(marks):,} drawn, about {out['estimate']:,} in all, and the proof certifies "
+                         f"{int(certified):,}{what}"))
+        if against:
+            said.append(f"{against:,} of the {out['tested']:,} marked ones tested are answered "
+                        f"{'correctly' if wrong else 'wrongly'} by the network")
         out["why"] = "; ".join(said)
     return out
 
 
 def line(verdict: dict | None, unit: str = "input") -> str:
     """One line of a verdict, for a log, a report or a prompt."""
+    wrong = bool(verdict) and verdict.get("kind") == "wrong"
+    fn = "function of the wrong inputs" if wrong else "covered function"
     if not verdict:
         return "the covered function was not checked"
     if verdict["status"] != "ok":
-        return f"no usable covered function: {verdict['why']}"
+        return f"no usable {fn}: {verdict['why']}"
     how = (f"run on every {unit}" if verdict["how"] == "every input" else f"run on {verdict['rows']:,} drawn {unit}s")
     if verdict["describes"]:
-        return (f"the covered function describes the proof ({how}): it marks {verdict['marked']:,}"
+        return (f"the {fn} describes the proof ({how}): it marks {verdict['marked']:,}"
                 + ("" if verdict["how"] == "every input" else f" of them, about {verdict['estimate']:,} in all")
-                + f", the proof certifies {verdict['certified']:,}, and none of the {verdict['tested']:,} marked ones tested "
-                "is answered wrongly")
-    return f"the covered function does not describe the proof ({how}): {verdict['why']}"
+                + f", the proof certifies {verdict['certified']:,}{' wrong' if wrong else ''}, and none of the "
+                f"{verdict['tested']:,} marked ones tested is answered {'correctly' if wrong else 'wrongly'}")
+    return f"the {fn} does not describe the proof ({how}): {verdict['why']}"
 
 
-def read(submission: Path) -> dict | None:
-    f = Path(submission) / "covered_check.json"
+def check_file(wrong: bool = False) -> str:
+    return "covered_wrong_check.json" if wrong else "covered_check.json"
+
+
+def read(submission: Path, wrong: bool = False) -> dict | None:
+    f = Path(submission) / check_file(wrong)
     try:
         return json.loads(f.read_text()) if f.is_file() else None
     except ValueError:
@@ -301,11 +359,12 @@ def read(submission: Path) -> dict | None:
 
 
 def checked(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_dir: Path | None = None,
-            run_path: Path | None = None) -> dict:
-    """The verdict for a submission, made once and kept beside it (covered_check.json)."""
-    kept = read(submission)
+            run_path: Path | None = None, wrong: bool = False) -> dict:
+    """The verdict for a submission, made once and kept beside it (covered_check.json; wrong:
+    covered_wrong_check.json)."""
+    kept = read(submission, wrong)
     if kept is not None and kept.get("certified") == int(certified):
         return kept
-    verdict = check(cfg, folder, entry, submission, certified, py_dir, run_path=run_path)
-    (Path(submission) / "covered_check.json").write_text(json.dumps(verdict, indent=1))
+    verdict = check(cfg, folder, entry, submission, certified, py_dir, run_path=run_path, wrong=wrong)
+    (Path(submission) / check_file(wrong)).write_text(json.dumps(verdict, indent=1))
     return verdict

@@ -375,7 +375,9 @@ def guide_files(cfg: dict, folder: ModelFolder, entries: list[dict]) -> dict[str
 # part 1 --------------------------------------------------------------------------------------
 
 def static_values(cfg: dict, folder: ModelFolder, entries: list[dict], records: list[dict] | None = None,
-                  covered_line: bool = True) -> dict:
+                  covered_line: bool | str = True) -> dict:
+    """covered_line: True for the workspace line on py/covered.py, False for none, or the lines to show in its
+    place (a session after the proof agent: core.open_lane.roles)."""
     from .prompt import REAL_SPEC, _read, lean_block
 
     entry = the_network(entries)
@@ -404,8 +406,8 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict], records: 
         "METRIC_DEFINITIONS": metric_definitions(cfg, folder, entries, spec),
         "LIBRARY_TOOLS": library_tools(libs),
         # the line on py/covered.py is for a session that may submit a proof of correct inputs (core.open_lane.roles)
-        "WORKSPACE_MAP": workspace_map(cfg, surface, libs, covered.prompt_line(real, folder.input_space(entry["setting"]))
-                                       if covered_line else None),
+        "WORKSPACE_MAP": workspace_map(cfg, surface, libs, covered_line if isinstance(covered_line, str) else
+                                       covered.prompt_line(real, folder.input_space(entry["setting"])) if covered_line else None),
         "CHECKER_REFERENCES": checker_references(cfg, surface),
     }
 

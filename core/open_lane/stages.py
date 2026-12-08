@@ -82,8 +82,14 @@ def planned(cfg: dict) -> list[str]:
 
 
 def rounds_planned(cfg: dict, name: str) -> int:
-    """How many rounds a stage takes: the wrongness rounds as many as the run says, every other one."""
-    return int((cfg.get("open_lane") or {}).get("wrongness") or 0) if name == roles.WRONGNESS else 1
+    """How many rounds a stage takes: the wrongness rounds and the supervisor's as many as the run says (true for
+    the supervisor: one), every other one."""
+    asked = (cfg.get("open_lane") or {}).get(name)
+    if name == roles.WRONGNESS:
+        return int(asked or 0)
+    if name == roles.SUPERVISOR and isinstance(asked, int) and not isinstance(asked, bool):
+        return max(1, asked)
+    return 1
 
 
 def rounds_of(st: dict) -> list[int]:
@@ -188,7 +194,7 @@ def begin(run: RunDir, cfg: dict, entries: list[dict], check_entry: dict | None,
     for name in names:
         n = rounds_planned(cfg, name)
         state["stages"][name] = {"round": k + 1, "result": None}
-        if name == roles.WRONGNESS:
+        if name == roles.WRONGNESS or n > 1:  # a stage of several rounds (a supervisor with more than one)
             state["stages"][name]["rounds"] = list(range(k + 1, k + 1 + n))
         k += n
         if name == "seed_check":
@@ -349,12 +355,14 @@ def build_stage_prompt(cfg: dict, folder, run: RunDir, k: int, name: str, state:
 
 
 def build_role_prompt(cfg: dict, folder, run: RunDir, k: int, name: str, state: dict, entry: dict) -> Prompt:
-    """The prompt of a session before the lock (a wrongness round, the supervisor), which opens its session."""
+    """The prompt of a session before the lock (a wrongness round, a round of the supervisor), which opens its
+    session."""
     verdict = (state.get("covered") or {}).get("verdict")
     try:
         if name == roles.WRONGNESS:
             return roles.build_wrongness(cfg, folder, [entry], run, k, rounds_of(state["stages"][name]), verdict)
-        return roles.build_supervisor(cfg, folder, [entry], run, k, state, verdict)
+        return roles.build_supervisor(cfg, folder, [entry], run, k, state, verdict, rounds_of(state["stages"][name]),
+                                      (state.get("covered_wrong") or {}).get("verdict"))
     except roles.RoleError as exc:
         raise StageError(str(exc))
 
@@ -376,6 +384,23 @@ def covered_verdict(cfg: dict, folder, run: RunDir, entry: dict, records: list[d
         log(f"  {best[0]['record_id']}: " + covered.line(verdict, "cell" if folder.task.ENCODING == "real" else "input"))
 
 
+def covered_wrong_verdict(cfg: dict, folder, run: RunDir, entry: dict, records: list[dict], state: dict, log=None) -> None:
+    """The same check for the function saved with the proof of the most wrong inputs so far (covered_wrong.py),
+    kept in the state with the proof it is of; made again when a proof of more wrong inputs comes. With both
+    verdicts the inputs no proof settles are available as code: those neither function marks."""
+    best = roles.wrong_proofs(records, entry)
+    if not best:
+        state["covered_wrong"] = None
+        return
+    if (state.get("covered_wrong") or {}).get("record_id") == best[0]["record_id"]:
+        return
+    sub = submission_dir(run, best[0])
+    verdict = covered.checked(cfg, folder, entry, sub, best[0]["certified"], sub.parent.parent / "py", run_path=run.path, wrong=True)
+    state["covered_wrong"] = {"record_id": best[0]["record_id"], "verdict": verdict}
+    if log:
+        log(f"  {best[0]['record_id']}: " + covered.line(verdict))
+
+
 def wrongness_result(cfg: dict, entry: dict, records: list[dict], rounds: list[int]) -> dict:
     mine = [r for r in records if r.get("round") in rounds and r.get("stage") == roles.WRONGNESS]
     ev = roles.wrong_evaluator(cfg, entry, [r for r in records if r["round"] < min(rounds)])
@@ -391,19 +416,25 @@ def wrongness_result(cfg: dict, entry: dict, records: list[dict], rounds: list[i
             "most_wrong": most[0]["certified"] if most else 0}
 
 
-def supervisor_result(cfg: dict, run: RunDir, entry: dict, records: list[dict], k: int) -> dict:
-    """What the supervisor's session left: its scored proofs, and the four sections of its answer."""
-    mine = [r for r in records if r.get("round") == k and r.get("stage") == roles.SUPERVISOR]
-    said = answer.sections(run.read(k, "attempt_0/response.md") or "", ("REVIEW", "IDEA", "RESULT", "OPEN"))
+def supervisor_result(cfg: dict, run: RunDir, entry: dict, records: list[dict], rounds: list[int]) -> dict:
+    """What the supervisor's rounds left: its scored proofs, and the four sections of its answer (of its last
+    round that gave them)."""
+    heads = ("REVIEW", "IDEA", "RESULT", "OPEN")
+    mine = [r for r in records if r.get("round") in rounds and r.get("stage") == roles.SUPERVISOR]
+    said = {}
+    for k in reversed(rounds):
+        said = answer.sections(run.read(k, "attempt_0/response.md") or "", heads)
+        if any(said.get(h) for h in heads):
+            break
     scored = [{"record_id": r["record_id"], "claim": r.get("claim") or "right", "count": r["certified"], "length": r["length"]}
               for r in mine if r.get("status") == "ok"]
-    before = [r for r in records if r["round"] < k]
+    before = [r for r in records if r["round"] < min(rounds)]
     own = roles.right_proofs(mine, entry)
     was = roles.right_proofs(before, entry)
     better = bool(own) and (not was or finishing_total(own[0], entry, records) < finishing_total(was[0], entry, records))
     return {"submissions": len([r for r in mine if r.get("status") != "no_submission"]), "scored": scored,
-            "better_than_the_run": better,
-            **{key.lower(): said.get(key, "")[:4000] for key in ("REVIEW", "IDEA", "RESULT", "OPEN")}}
+            "better_than_the_run": better, **({"rounds": rounds} if len(rounds) > 1 else {}),
+            **{key.lower(): said.get(key, "")[:4000] for key in heads}}
 
 
 def cost_result(cfg: dict, folder, run: RunDir, entry: dict, records: list[dict], k: int, locked: dict) -> dict:
@@ -558,13 +589,14 @@ def supervisor_line(state: dict) -> str:
     st = (state.get("stages") or {}).get(roles.SUPERVISOR)
     if not st:
         return ""
-    res = st.get("result")
+    res, rounds = st.get("result"), rounds_of(st)
+    where = f"rounds {rounds[0]} to {rounds[-1]}" if len(rounds) > 1 else f"round {rounds[0]}"
     if res is None:
-        return f"the supervisor (round {st['round']}): not done yet"
+        return f"the supervisor ({where}): not done yet"
     scored = res["scored"]
     said = (f"{len(scored)} scored proof(s) of its own" + (", one of them better than the run's best" if res["better_than_the_run"] else "")
             if scored else "no scored proof of its own")
-    return f"the supervisor (round {st['round']}): {said}; its review is the round's response"
+    return f"the supervisor ({where}): {said}; its review is the round's response"
 
 
 def cost_line(state: dict) -> str:
@@ -630,20 +662,31 @@ def before_lock_report(state: dict) -> list[str]:
                 lines += [f"- Wrong inputs certified: {W:,} ({100 * W / max(1, res['K_w']):.2f}% of the wrong ones).",
                           f"- Accuracy certified: between {100 * C / T:.4f}% and {100 * (1 - W / T):.4f}% (C / T and 1 - W / T).",
                           f"- Best proof on the rest: `{res['best']['record_id']}`, {res['best']['wrong']:,} wrong at length "
-                          f"{res['best']['length']:,}, a score of {res['best']['score']:.3f} against brute force on the rest.", ""]
+                          f"{res['best']['length']:,}, a score of {res['best']['score']:.3f} against brute force on the rest."]
+                if state.get("covered_wrong"):  # which inputs, by the agent's own function (Python, checked, not proved)
+                    lines.append(f"- Which inputs the proof of the most wrong inputs (`{state['covered_wrong']['record_id']}`) proves "
+                                 "wrong, by the function saved with it (never part of a score): "
+                                 + covered.line(state["covered_wrong"].get("verdict")) + ".")
+                lines.append("")
             else:
                 lines += [f"No proof of wrong inputs was scored ({res['submissions']} submission(s)): the accuracy is certified from "
                           f"below only, at {100 * C / T:.4f}%.", ""]
     sup = state["stages"].get(roles.SUPERVISOR)
     if sup:
-        res = sup.get("result")
+        res, sup_rounds = sup.get("result"), rounds_of(sup)
         lines += ["### The supervisor", ""]
         if res is None:
             lines += [f"Not done yet (round {sup['round']}).", ""]
         else:
-            lines += [f"A fresh agent read the run's record, reviewed it and tried one idea of its own. Its proofs are scored like "
-                      f"any other and listed here, apart from the run's. The whole answer is "
-                      f"`round_{sup['round']:03d}/attempt_0/response.md`.", ""]
+            if len(sup_rounds) > 1:
+                lines += [f"A fresh agent read the run's record, reviewed it and, in {len(sup_rounds)} rounds, worked on what the run "
+                          "left open: a better proof of correct inputs first, then the inputs no proof settles, from either side. "
+                          "Its proofs are scored like any other and listed here, apart from the run's. Its answers are "
+                          + " and ".join(f"`round_{k:03d}/attempt_0/response.md`" for k in sup_rounds) + ".", ""]
+            else:
+                lines += [f"A fresh agent read the run's record, reviewed it and tried one idea of its own. Its proofs are scored "
+                          f"like any other and listed here, apart from the run's. The whole answer is "
+                          f"`round_{sup['round']:03d}/attempt_0/response.md`.", ""]
             lines += [f"- Its proof `{p['record_id']}`: {p['count']:,} {'wrong' if p['claim'] == 'wrong' else 'correct'} inputs at length "
                       f"{p['length']:,}" for p in res["scored"]] or ["- It submitted no scored proof."]
             if res["better_than_the_run"]:
@@ -796,8 +839,11 @@ def run_stages(ctx, backend, check_entry: dict | None, why: str, run_round) -> N
                 ctx.log(f"the {backend.name} backend has no more responses; {name} (round {k}) is left for a resume")
                 return
             if saved is None:
-                # which inputs the best proof certifies, as its own function says and the pipeline checks
+                # which inputs the best proof certifies, as its own function says and the pipeline checks; before a
+                # round of the supervisor, also which the proof of the most wrong inputs proves wrong
                 covered_verdict(cfg, ctx.folder, run, entry, run.read_archive(), state, ctx.log)
+                if name == roles.SUPERVISOR:
+                    covered_wrong_verdict(cfg, ctx.folder, run, entry, run.read_archive(), state, ctx.log)
                 write_state(run, state)
                 prompt = neutral.shown_prompt(build_role_prompt(cfg, ctx.folder, run, k, name, state, entry),
                                               neutral.of_run(cfg, [entry["id"]]))
@@ -810,13 +856,14 @@ def run_stages(ctx, backend, check_entry: dict | None, why: str, run_round) -> N
             st["result"] = wrongness_result(cfg, entry, records, rounds_of(st))
             ctx.log("  " + wrongness_line(state))
         else:
-            st["result"] = supervisor_result(cfg, run, entry, records, st["round"])
+            st["result"] = supervisor_result(cfg, run, entry, records, rounds_of(st))
             ctx.log("  " + supervisor_line(state))
         write_state(run, state)
     if state.get("lock") == "pending":  # the agents before the lock are done: the best proof, theirs included
         records = run.read_archive()
         take_lock(run, cfg, ctx.entries[0], state, records)
         covered_verdict(cfg, ctx.folder, run, ctx.entries[0], records, state, ctx.log)
+        covered_wrong_verdict(cfg, ctx.folder, run, ctx.entries[0], records, state, ctx.log)
         write_state(run, state)
     if state["locked"] is None:
         if not any(st.get("result") for name, st in state["stages"].items() if name in LOCKED):

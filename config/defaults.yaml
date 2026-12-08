@@ -268,8 +268,11 @@ open_lane:
   # After the proof rounds of a free run, in this order (core/open_lane/stages.py, core/open_lane/roles.py):
   #   wrongness   rounds of an agent that proves inputs wrong in what the best proof left open, which bounds the
   #               accuracy from above (the Lean service's policy v24; networks on tokens so far). 0: none.
-  #   supervisor  one session of a fresh agent that reads the run's whole record, reviews it and tries one better
-  #               idea; its proofs are scored like any other and reported as the supervisor's.
+  #   supervisor  a fresh agent that reads the run's whole record, reviews it and tries one better idea; its proofs
+  #               are scored like any other and reported as the supervisor's. true: one session; a number: that
+  #               many rounds, the later ones going on from its own. It is told which inputs no proof settles
+  #               (neither certified correct nor proved wrong) and works on them from either side; the wrongness
+  #               agent's py/covered_wrong.py, checked like py/covered.py, makes them available as code.
   #   (the best proof is locked here: after the supervisor, so that a proof of its own can be the one locked)
   #   cost        one session on the locked proof: how its checker's cost grows with the sizes of the network,
   #               counted in Python (py/cost_formula.py) and proved in Lean as one theorem. Never scored.

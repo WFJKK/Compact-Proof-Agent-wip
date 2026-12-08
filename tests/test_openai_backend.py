@@ -424,8 +424,8 @@ def test_the_real_lean_service_under_the_api_backend(tmp_path, monkeypatch):
 
 def test_a_whole_free_run_with_every_agent_through_the_api_backend(tmp_path, monkeypatch):
     """The loop itself with backend openai_api, on the run of tests/test_roles.py: the proof agent, the wrongness
-    agent twice, the supervisor, the lock, the cost agent and the code reviewer, each a conversation with a server
-    on 127.0.0.1 that stands in for the API and sends that test's calls as function calls."""
+    agent twice, the supervisor twice, the lock, the cost agent and the code reviewer, each a conversation with a
+    server on 127.0.0.1 that stands in for the API and sends that test's calls as function calls."""
     scripts = test_roles._scripts()
     answers, state = player(scripts)
 
@@ -433,24 +433,26 @@ def test_a_whole_free_run_with_every_agent_through_the_api_backend(tmp_path, mon
     with ResponsesStandIn(answers, usage=usage(3000, 1000, 200), model=MODEL) as server:
         config = {**OVER, "api_budget": {"run_usd": 5, "round_usd": 2}, "openai": {**defaults()["openai"], "base_url": server.url}}
         ctx, lines, seen = test_roles._run(tmp_path, monkeypatch, scripts, config=config,
-                                           wrongness=2, supervisor=True, cost=True, code_review=True, scaling=False)
+                                           wrongness=2, supervisor=2, cost=True, code_review=True, scaling=False)
         loop.drive(ctx)
         requests = list(server.requests)
     run = ctx.run
     text = "\n".join(lines)
-    assert run.done_rounds() == [0, 1, 2, 3, 4, 5, 6], text
+    assert run.done_rounds() == [0, 1, 2, 3, 4, 5, 6, 7], text
     assert f"billed to the API key in CPL_OPENAI_KEY: at most $5.00 for the run and $2.00 for a round, by this pipeline's count" in text
     # the sessions, in order, each with its own system message and the free session's seven tools
     assert state["systems"] == [backends.FREE_SYSTEM_PROMPT, roles.SYSTEM_PROMPTS[roles.WRONGNESS], roles.SYSTEM_PROMPTS[roles.WRONGNESS],
-                                roles.SYSTEM_PROMPTS[roles.SUPERVISOR], roles.SYSTEM_PROMPTS[roles.COST], roles.SYSTEM_PROMPTS[roles.CODE_REVIEW]]
+                                roles.SYSTEM_PROMPTS[roles.SUPERVISOR], roles.SYSTEM_PROMPTS[roles.SUPERVISOR],
+                                roles.SYSTEM_PROMPTS[roles.COST], roles.SYSTEM_PROMPTS[roles.CODE_REVIEW]]
     assert all("research_write" in names and "submit_candidate" in names and len(names) == 7 for names in state["tools"]), state["tools"]
     # the run went as it goes on the fake backend: the proofs, the stages, the lock, the report
     st = stages.read_state(run)
-    assert {name: stages.rounds_of(s) for name, s in st["stages"].items()} == {"wrongness": [2, 3], "supervisor": [4], "cost": [5], "code_review": [6]}
-    assert st["lock"] == "taken" and st["covered"]["verdict"]["describes"] is True
+    assert {name: stages.rounds_of(s) for name, s in st["stages"].items()} == {"wrongness": [2, 3], "supervisor": [4, 5], "cost": [6], "code_review": [7]}
+    assert st["lock"] == "taken" and st["covered"]["verdict"]["describes"] is True and st["covered_wrong"]["verdict"]["describes"] is True
     res = st["stages"]["wrongness"]["result"]
     assert (res["C"], res["most_wrong"], res["scored"]) == (test_roles.RIGHT, test_roles.WRONG, 1)
-    assert st["stages"]["supervisor"]["result"]["review"].startswith("one proof, never tested")
+    assert st["stages"]["supervisor"]["result"]["review"] == "the open inputs are the ties."
+    assert "open 14" in tool_log(run, 5)[1]["outcome"]["output"]  # the supervisor's second round, on the inputs no proof settles
     assert st["stages"]["cost"]["result"]["formula"]["agrees"] is True and st["stages"]["code_review"]["result"]["verdict"] == "clean"
     assert [c["tool"] for c in tool_log(run, 1)] == ["run_python", "lean_check", "submit_candidate"]
     report = "\n".join(stages.report_lines(run))
@@ -465,7 +467,7 @@ def test_a_whole_free_run_with_every_agent_through_the_api_backend(tmp_path, mon
     # every session is in the budget's log, at the stand-in's usage and the config's prices, and the key is in no file
     spend = lines_of(run.path / "spend.jsonl")
     ends = [e for e in spend if e["event"] == "end"]
-    assert len(ends) == 6 and all(e["cost_usd"] > 0 for e in ends)
+    assert len(ends) == 7 and all(e["cost_usd"] > 0 for e in ends)
     per_answer = (2000 * 2.00 + 1000 * 0.10 + 200 * 10.00) / 1e6
     assert sum(e["cost_usd"] for e in ends) == pytest.approx(len(requests) * per_answer)
     meta = run.read(1, "attempt_0/response_meta.json")

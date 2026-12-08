@@ -80,6 +80,44 @@ def test_a_marked_input_the_network_gets_wrong_is_found(tmp_path):
     assert space  # the whole space was run
 
 
+def test_the_function_of_a_proof_of_wrong_inputs_is_checked_the_same_way(tmp_path):
+    """covered_wrong.py, saved with a proof of wrong inputs: as many marked as the proof certifies wrong, and every
+    marked input one the network answers wrongly. With both functions the inputs no proof settles are code too."""
+    cfg, folder, entry = _network(tmp_path, "tests/rnn2nd_tiny", "rnn2nd_tiny-v4-s0")  # right on 24 of its 64 inputs
+    right = correct_mask(folder, entry["id"])
+    table = "RIGHT = " + repr(right.astype(int).tolist()) + "\n"
+    index = "inputs[:, 0] * 16 + inputs[:, 1] * 4 + inputs[:, 2]"
+    code = table + f"def covered_wrong(inputs):\n    return ~np.array(RIGHT)[{index}].astype(bool) & (inputs[:, 0] > 0)\n"
+    x = all_inputs(folder.input_space(entry["setting"]))
+    want = int((~right & (x[:, 0] > 0)).sum())
+    sub = tmp_path / "submission"
+    sub.mkdir()
+    (sub / covered.WRONG_NAME).write_text(code)
+    v = covered.check(cfg, folder, entry, sub, want, wrong=True)
+    assert v["status"] == "ok" and v["kind"] == "wrong" and v["describes"] is True and v["how"] == "every input"
+    assert (v["marked"], v["marked_right"], v["tested"]) == (want, 0, want) and "marked_wrong" not in v
+    assert covered.line(v) == (f"the function of the wrong inputs describes the proof (run on every input): it marks {want}, the "
+                               f"proof certifies {want} wrong, and none of the {want} marked ones tested is answered correctly")
+    # another count, or a marked input the network answers correctly: it does not describe the proof
+    off = covered.check(cfg, folder, entry, sub, want - 2, wrong=True)
+    assert off["describes"] is False and f"it marks {want} inputs and the proof certifies {want - 2} wrong" in covered.line(off)
+    (sub / covered.WRONG_NAME).write_text("def covered_wrong(inputs):\n    return np.ones(len(inputs), dtype=bool)\n")
+    v = covered.check(cfg, folder, entry, sub, len(right), wrong=True)
+    assert v["describes"] is False and v["marked_right"] == 24
+    assert "24 of the 64 marked ones tested are answered correctly by the network" in covered.line(v)
+    # a file of the other name is not this proof's; the verdict is kept beside the proof under its own name
+    (sub / covered.WRONG_NAME).unlink()
+    (sub / covered.NAME).write_text("def covered(inputs):\n    return np.zeros(len(inputs), dtype=bool)\n")
+    v = covered.checked(cfg, folder, entry, sub, 5, wrong=True)
+    assert v["status"] == "missing" and covered.line(v) == "no usable function of the wrong inputs: no covered_wrong.py was saved with the proof"
+    assert json.loads((sub / "covered_wrong_check.json").read_text()) == v and not (sub / "covered_check.json").exists()
+    # a network on real inputs takes no proof of wrong inputs, so nothing is run there
+    cfg, folder, entry = _network(tmp_path / "real", "tests/rnn2nd_real_tiny", RNN)
+    (sub / covered.WRONG_NAME).write_text("def covered_wrong(inputs):\n    return 1 / 0\n")
+    assert covered.check(cfg, folder, entry, sub, 5, wrong=True)["why"] == "a proof of wrong inputs is for a network on tokens"
+    assert "covered_wrong(inputs)" in covered.prompt_line(False, [4, 4, 4], wrong=True) and covered.name_of(True) == "covered_wrong.py"
+
+
 def test_a_function_that_fails_or_is_missing_is_said_so_and_decides_nothing(tmp_path):
     cfg, folder, entry = _network(tmp_path)
     for code, said in (("def covered(inputs):\n    return 1 / 0\n", "ZeroDivisionError"),
@@ -169,6 +207,10 @@ def test_a_scored_proof_of_a_free_round_keeps_the_function_as_it_stands(tmp_path
     assert r["covered"] == "py/covered.py was saved with this proof, as it stands now."
     second = sorted((s.path / "submissions").iterdir())[-1]
     assert second != first and (second / covered.NAME).read_text() == code
+    # run_python finds in an imported file of py/ what the pipeline's own run of it defines there: weights, info, np
+    seen = s.call("run_python", {"network": "model", "code": (
+        "import covered\nprint(int(covered.covered(np.zeros((3, len(info['input_space'])), dtype=int)).sum()))")})
+    assert seen["status"] == "ok" and seen["output"].strip() == "3", seen
     # an auxiliary lemma certifies nothing: no function goes with it
     aux = s.call("submit_candidate", {"network": "model", "modules": ["Candidate/Col.lean"], "kind": "auxiliary", "theorem": "Candidate.Col.D_sound"})
     assert "covered" not in aux

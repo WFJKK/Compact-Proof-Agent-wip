@@ -306,8 +306,19 @@ def role_receipts(records: list[dict], rounds: list[int], many: str) -> str:
 
 def _shared(cfg: dict, folder, entries: list[dict], records: list[dict], role: str) -> dict:
     """The proof agent's own values for the blocks every role shares, with the workspace line on py/covered.py
-    only where the session may submit a proof of correct inputs."""
-    return free_prompt.static_values(cfg, folder, entries, records, covered_line=role == SUPERVISOR)
+    only where the session may submit a proof of correct inputs, and the one on py/covered_wrong.py where it may
+    submit a proof of wrong inputs (the wrongness agent; the supervisor of a run that takes such proofs)."""
+    from . import surface as surfaces
+
+    entry = free_prompt.the_network(entries)
+    space = folder.input_space(entry["setting"])
+    wrong = surfaces.wrong_inputs(cfg["open_lane"])
+    lines = []
+    if role == SUPERVISOR:
+        lines.append(covered.prompt_line(free_prompt.is_real(cfg), space))
+    if wrong and role in (WRONGNESS, SUPERVISOR):
+        lines.append(covered.prompt_line(False, space, wrong=True))
+    return free_prompt.static_values(cfg, folder, entries, records, covered_line="\n".join(lines) if lines else False)
 
 
 def _checked(part1: str, folder) -> str:
@@ -332,17 +343,20 @@ def _session(cfg: dict, run: RunDir, k: int, entries: list[dict], role: dict):
         raise PromptError(f"the session cannot be made: {exc}") from exc
 
 
-def _give_covered(session, run: RunDir, entry: dict, records: list[dict], verdict: dict | None) -> None:
+def _give_covered(session, run: RunDir, entry: dict, records: list[dict], verdict: dict | None,
+                  wrong_verdict: dict | None = None) -> None:
     """The covered function of the best proof of correct inputs, as the pipeline checked it, in the session's
-    Python workspace: what its prompt says of py/covered.py is then true of the file it finds."""
+    Python workspace: what its prompt says of py/covered.py is then true of the file it finds. With
+    wrong_verdict, the same for py/covered_wrong.py and the proof of the most wrong inputs (the supervisor: the
+    wrongness agent keeps its own)."""
     from .stages import submission_dir
 
-    best = right_proofs(records, entry)
-    if not best or not verdict or verdict.get("status") != "ok":
-        return
-    src = submission_dir(run, best[0]) / covered.NAME
-    if src.is_file():
-        session.put_python(covered.NAME, src.read_bytes())
+    for best, v, wrong in ((right_proofs(records, entry), verdict, False), (wrong_proofs(records, entry), wrong_verdict, True)):
+        if not best or not v or v.get("status") != "ok":
+            continue
+        src = submission_dir(run, best[0]) / covered.name_of(wrong)
+        if src.is_file():
+            session.put_python(covered.name_of(wrong), src.read_bytes())
 
 
 # wrongness ---------------------------------------------------------------------------------------
@@ -397,14 +411,37 @@ def round_summary(cfg: dict, run: RunDir, records: list[dict], k: int, stages: d
     return ("\n" + "\n".join(lines)) if lines else "none"
 
 
-def remaining_space(cfg: dict, entry: dict, records: list[dict], verdict: dict | None) -> str:
+def open_access(wrong_verdict: dict | None, cfg: dict) -> str:
+    """How the supervisor reaches the inputs no proof settles: the function saved with the proof of the most wrong
+    inputs, where the pipeline's check found that it describes that proof, beside the covered function."""
+    unit, many = units(cfg)
+    name = covered.WRONG_NAME
+    if wrong_verdict and wrong_verdict.get("status") == "ok" and wrong_verdict.get("describes"):
+        return (f"py/{name} holds covered_wrong(inputs), which marks the {many} the best proof of wrong {many} proves wrong, "
+                f"checked the same way: it marks as many as that proof certifies, and every marked {unit} tested is one the "
+                f"network answers wrongly. {'An' if unit[0] in 'aeiou' else 'A'} {unit} is open where both functions return False.")
+    if wrong_verdict and wrong_verdict.get("status") == "ok":
+        return (f"py/{name} holds covered_wrong(inputs), written to mark the {many} the best proof of wrong {many} proves "
+                f"wrong, but the pipeline's check found that it does not describe that proof ({wrong_verdict['why']}). Do not "
+                "rely on it.")
+    return (f"No function that marks the {many} proved wrong came with the best proof of wrong {many}, so the open ones are "
+            "not available as code.")
+
+
+def remaining_space(cfg: dict, entry: dict, records: list[dict], verdict: dict | None, wrong_verdict: dict | None = None) -> str:
+    """The three parts of the input space as the supervisor is told them: certified correct, certified wrong, and
+    open; how to reach the open part as code; and what to do with it (the owner's, 8 December 2026: an agent that
+    has read everything works on what no proof settles, from either side)."""
     unit, many = units(cfg)
     rng = accuracy_range(entry, records)
     R = rng["T"] - rng["C"]
     said = f"R = T − C = {R:,} {many} are not certified correct"
-    if rng["W"] is not None:
-        said += f"; of them {rng['W']:,} are certified wrong and {R - rng['W']:,} are open"
-    return said + ". " + rest_access(verdict, cfg)
+    if rng["W"] is None:
+        return said + ". " + rest_access(verdict, cfg)
+    said += f"; of them {rng['W']:,} are certified wrong and {R - rng['W']:,} are open"
+    return (said + ". " + rest_access(verdict, cfg) + " " + open_access(wrong_verdict, cfg)
+            + f" Each open {unit} is either correct and not yet certified, or wrong and not yet proved wrong: settle as many "
+            "as you can, from either side.")
 
 
 def try_order(cfg: dict, wrong: bool) -> str:
@@ -414,14 +451,34 @@ def try_order(cfg: dict, wrong: bool) -> str:
     unit, many = units(cfg)
     first = (f"Aim first at a better compact proof of correct {many}: one that certifies more of them, or the same more "
              "cheaply.")
+    # counts add only inside one proof: the count of a proof is what the lock, the score and the range rest on
+    one = (f" A count adds only inside one proof: to certify more {many}, extend the best proof's checker so that one "
+           "proof certifies them all; a second proof for the rest alone adds nothing to it.")
     if not wrong:
-        return first
+        return first + one
     return (first + f" If you get one, the proof of wrong {many} still stands, since a certified {unit} cannot be wrong, and "
             f"the rest left open is smaller: go on and prove more of that rest wrong. If you get none, use your idea on the "
-            f"wrong {many} instead and improve the proof of wrong {many}.")
+            f"wrong {many} instead and improve the proof of wrong {many}." + one + f" The same holds for the wrong {many}.")
 
 
-def build_supervisor(cfg: dict, folder, entries: list[dict], run: RunDir, k: int, state: dict, verdict: dict | None) -> Prompt:
+def own_rounds(cfg: dict, run: RunDir, records: list[dict], k: int, rounds: list[int], session) -> str:
+    """What a supervisor with more than one round is told of its rounds: which this is, and in a later one its own
+    answer and workspace of the round before. Nothing for a supervisor with one round."""
+    if len(rounds) < 2:
+        return ""
+    i = rounds.index(k) + 1
+    head = f"ROUND {i} OF {len(rounds)} of your work. Rounds of yours after this one: {len(rounds) - i}."
+    if i == 1:
+        return head + " Research/, py/, Candidate/ and your answer pass to your next round.\n"
+    return (head + " Go on from your own round before this one: do not repeat its review, and say under REVIEW only what you "
+            "now see differently.\nYour answer of the latest round, research files, and carried Lean modules: "
+            + free_prompt.handoff(cfg, run, records, k, session, free_prompt.MAX_NOTES_CHARS, 0) + "\n")
+
+
+def build_supervisor(cfg: dict, folder, entries: list[dict], run: RunDir, k: int, state: dict, verdict: dict | None,
+                     rounds: list[int] | None = None, wrong_verdict: dict | None = None) -> Prompt:
+    """The prompt of a supervisor's round: round k of the run, one of `rounds` (one round unless the run gives it
+    more)."""
     from . import surface as surfaces
 
     entry = free_prompt.the_network(entries)
@@ -433,7 +490,7 @@ def build_supervisor(cfg: dict, folder, entries: list[dict], run: RunDir, k: int
     ev = free_prompt.evaluator(cfg, entry, records)  # its receipts are the ordinary ones: the run's own score
     _, best_F = free_prompt.incumbent(cfg, entry, [r for r in records if not r.get("stage")], ev)
     session.set_evaluator({**{key: ev[key] for key in ("T", "K", "E", "B", "c", "gamma")}, "best_F": best_F, "network": entry["id"]})
-    _give_covered(session, run, entry, records, verdict)
+    _give_covered(session, run, entry, records, verdict, wrong_verdict)
     values = {**_shared(cfg, folder, [entry], records, SUPERVISOR),
               "WHAT_TO_PROVE": free_prompt.WHAT_TO_PROVE[real],
               "WHAT_TO_PROVE_WRONG": ((WHAT_TO_PROVE_WRONG + " A proof of wrong inputs is submitted with \"claim\": \"wrong\" in "
@@ -443,10 +500,11 @@ def build_supervisor(cfg: dict, folder, entries: list[dict], run: RunDir, k: int
     part1 = _checked(fill(part1_t, values), folder)
     rng = accuracy_range(entry, records)
     planned = bool(cfg["open_lane"].get("wrongness"))
-    part2 = fill(part2_t, {"UNITS": units(cfg)[1], "ROUND_SUMMARY": round_summary(cfg, run, records, k, state.get("stages")),
+    part2 = fill(part2_t, {"UNITS": units(cfg)[1], "OWN_ROUNDS": own_rounds(cfg, run, records, k, rounds or [k], session),
+                           "ROUND_SUMMARY": round_summary(cfg, run, records, k, state.get("stages")),
                            "RIGHT_PROOF": best_right_text(cfg, entry, records),
                            "WRONG_PROOF": best_wrong_text(cfg, entry, records, planned),
-                           "REMAINING_SPACE": remaining_space(cfg, entry, records, verdict),
+                           "REMAINING_SPACE": remaining_space(cfg, entry, records, verdict, wrong_verdict),
                            "ACCURACY_RANGE": range_text(rng), "BUDGETS": free_prompt.budgets(cfg)})
     return Prompt(part1, part2, _stats(part1, part2, TEMPLATE[SUPERVISOR], SUPERVISOR))
 
@@ -596,7 +654,12 @@ def shown_texts(cfg: dict, folder, entries: list[dict]) -> dict[str, str]:
         out["the wrongness prompt's first part"] = fill(part1_t, values)
         out["the wrongness prompt's second part (its template)"] = part2_t
     if ol.get("supervisor"):
-        out["the supervisor's template"] = "".join(template(TEMPLATE[SUPERVISOR])) + WHAT_TO_PROVE_WRONG + try_order(cfg, True)
+        space = folder.input_space(entry["setting"])
+        ok = {"status": "ok", "describes": True, "how": "every input", "rows": 0}
+        out["the supervisor's template"] = "\n".join((
+            "".join(template(TEMPLATE[SUPERVISOR])), WHAT_TO_PROVE_WRONG, try_order(cfg, True), covered.prompt_line(False, space, wrong=True),
+            rest_access(ok, cfg), open_access(ok, cfg), open_access({"status": "ok", "describes": False, "why": ""}, cfg),
+            open_access(None, cfg)))
     if ol.get("cost"):
         out["the cost round's text"] = (TEMPLATES / f"{TEMPLATE[COST]}.md").read_text() + brute_force_text(cfg, folder, entry)
     if any(ol.get(key) for key in ("cost", "code_review")):
