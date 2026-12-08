@@ -133,7 +133,7 @@ def _covered_code(folder, entry) -> str:
     return f"MARKED = {right}\ndef covered(inputs):\n    return np.isin({idx}, MARKED)\n"
 
 
-def _run(tmp_path, monkeypatch, scripts, **open_lane):
+def _run(tmp_path, monkeypatch, scripts, config=None, **open_lane):
     path = compiled_run(tmp_path, monkeypatch, scripts, rounds_max=1, workflow_mode="free", neutral_names=True, **open_lane)
     raw = yaml.safe_load(path.read_text())
     raw.update(model="tests/rnn2nd_tiny", networks=[NET], baselines=False)  # this test model has no baseline recipes
@@ -142,16 +142,21 @@ def _run(tmp_path, monkeypatch, scripts, **open_lane):
     project = Path(raw["open_lane"]["lean_project"])
     (project / surfaces.WRONG_SPEC).parent.mkdir(parents=True, exist_ok=True)
     (project / surfaces.WRONG_SPEC).write_text(SPEC_WRONG)
+    if config is not None:  # another backend than the fake one, on the same run
+        raw.update(config)
+        path.write_text(yaml.safe_dump(raw))
     seen = _service(monkeypatch)
     lines: list[str] = []
     ctx = loop.start(path, log=lines.append)
     return ctx, lines, seen
 
 
-def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path, monkeypatch):
+def _scripts() -> list[dict]:
+    """What the six sessions of the whole run do (the proof agent, the wrongness agent twice, the supervisor, the
+    cost agent, the code reviewer), as the fake backend plays them; tests/test_openai_backend.py sends the same
+    calls through a stand-in for OpenAI's API."""
     folder = load_model_folder(resolve("tests/rnn2nd_tiny"))
-    entry = [e for e in loop.select_networks(folder, {"networks": [NET], "finishing_gamma": 1.0})][0] \
-        if False else __import__("core.zoo", fromlist=["network_entry"]).network_entry(folder, NET)
+    entry = __import__("core.zoo", fromlist=["network_entry"]).network_entry(folder, NET)
     mine = COL.replace(NA, "N_model")  # what an agent of this run writes: the module its prompt names
     wrong = mine.replace("Candidate.Col", "Candidate.Wrong")
     lemma = "import Candidate.Col\n\nnamespace Candidate.Cost\n\ntheorem bill_le : True := trivial\n\nend Candidate.Cost\n"
@@ -182,7 +187,11 @@ def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path
         call("submit_candidate", network="model", modules=["Candidate/Cost.lean"], kind="auxiliary", theorem="Candidate.Cost.bill_le"),
     ], "response": "STEPS: one loop over the inputs.\nTHEOREM: Candidate.Cost.bill_le.\nVERDICT: no gain.\nASSUMPTIONS: none."}
     review = {"calls": [call("read_file", path="Candidate/Col.lean")], "response": "VERDICT: clean\nFOUND: nothing stored.\nNOTES: none."}
-    ctx, lines, seen = _run(tmp_path, monkeypatch, [proof, w1, w2, sup, cost, review],
+    return [proof, w1, w2, sup, cost, review]
+
+
+def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path, monkeypatch):
+    ctx, lines, seen = _run(tmp_path, monkeypatch, _scripts(),
                             wrongness=2, supervisor=True, cost=True, code_review=True, scaling=False)
     loop.drive(ctx)
     run = ctx.run

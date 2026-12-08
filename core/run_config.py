@@ -30,7 +30,8 @@ from .util import REPO_ROOT, read_yaml
 
 DEFAULTS_PATH = REPO_ROOT / "config" / "defaults.yaml"
 REQUIRED = ("run_id", "model")
-BACKENDS = ("fake", "manual", "api", "claude_code")
+BACKENDS = ("fake", "manual", "api", "claude_code", "openai_api", "codex")
+OPEN_LANE_BACKENDS = ("fake", "claude_code", "openai_api", "codex")  # the last two: the open lane only
 METRICS = ("Q", "Q_grid", "Q_exact", "Q_above", "cost_of_finishing")
 METRIC_KEYS = {"Q": "Q_median", "Q_grid": "Q_grid_median", "Q_exact": "Q_exact_mean", "Q_above": "Q_above_mean",
                "cost_of_finishing": "cost_of_finishing_geomean"}
@@ -38,6 +39,7 @@ SANDBOX_MODES = ("auto", "hardened", "container", "landlock", "seatbelt", "proce
 THINKING_TYPES = ("adaptive", "enabled", "disabled")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 FORBIDDEN_KEY_VARIABLES = ("ANTHROPIC_API_KEY",)
+OPENAI_KEY_VARIABLES = ("OPENAI_API_KEY", "CODEX_API_KEY")  # the Codex CLI's own; never a run's
 
 
 class RunConfigError(ValueError):
@@ -198,13 +200,23 @@ def auth_errors(cfg: dict) -> list[str]:
     auth = cfg.get("auth", "login")
     if auth not in AUTH_MODES:
         return [f"auth must be login or api_key, not {auth!r}"]
+    backend = cfg.get("backend")
+    if backend == "codex" and auth != "login":
+        return ["the codex backend runs under a ChatGPT login only (auth: login); a key is billed through backend "
+                "openai_api, which has a spending cap"]
+    if backend == "openai_api" and auth != "api_key":
+        return ["the openai_api backend bills an API key: set auth: api_key and api_key_env (CPL_OPENAI_KEY)"]
     if auth != "api_key":
         return []
     errors = []
-    if cfg.get("backend") != "claude_code" or not (cfg.get("open_lane") or {}).get("enabled"):
-        errors.append("auth api_key is for the open lane's claude_code backend (the fixed rules lane bills a key with "
-                      "backend api)")
+    if backend not in ("claude_code", "openai_api") or not (cfg.get("open_lane") or {}).get("enabled"):
+        errors.append("auth api_key is for the open lane's claude_code backend and its openai_api backend (the fixed "
+                      "rules lane bills a key with backend api)")
     errors += check(cfg.get("api_budget"))
+    if backend == "openai_api":  # the key's variable, where the API is, and the prices the budget is counted at
+        from .open_lane.openai_config import config_errors, key_variable_errors
+
+        errors += key_variable_errors(cfg.get("api_key_env")) + config_errors(cfg)
     return errors
 
 
@@ -240,10 +252,19 @@ def validate(cfg: dict, source: str = "run config") -> None:
         errors.append("fake_responses must be a list of paths")
     if not isinstance(cfg["claude_code_command"], str) or not cfg["claude_code_command"]:
         errors.append("claude_code_command must name the Claude Code executable")
+    if not isinstance(cfg.get("codex_command"), str) or not cfg["codex_command"]:
+        errors.append("codex_command must name the Codex executable")
+    if cfg.get("codex_home") is not None and (not isinstance(cfg["codex_home"], str) or not cfg["codex_home"]):
+        errors.append("codex_home must be a folder (the Codex CLI's home, with its login) or null for the CLI's own")
+    if cfg["backend"] in ("openai_api", "codex") and not (isinstance(cfg.get("open_lane"), dict) and cfg["open_lane"].get("enabled")):
+        errors.append(f"backend {cfg['backend']} is for the open lane (open_lane.enabled)")
     if not isinstance(cfg["api_key_env"], str) or not cfg["api_key_env"]:
         errors.append("api_key_env must name an environment variable")
     elif cfg["api_key_env"] in FORBIDDEN_KEY_VARIABLES:
         errors.append(f"api_key_env must not be {cfg['api_key_env']}: Claude Code would bill its own work to that key")
+    elif cfg["api_key_env"] in OPENAI_KEY_VARIABLES:
+        errors.append(f"api_key_env must not be {cfg['api_key_env']}: the Codex CLI would bill its own work to that key; "
+                      "a run's OpenAI key has a variable of its own (CPL_OPENAI_KEY)")
     errors += auth_errors(cfg)
     ws = cfg.get("api_workspace_env")
     if not isinstance(ws, str) or not ws or ws in FORBIDDEN_KEY_VARIABLES:
@@ -571,8 +592,8 @@ def open_lane_errors(cfg: dict) -> list[str]:
             for rel in [ol["example"], *ol["extra_sources"], *([second] if second else []), *([split] if split else [])]:
                 if not (Path(project).expanduser() / rel).is_file():
                     errors.append(f"the Lean project has no {rel} (open_lane.example, open_lane.extra_sources, open_lane.second_example)")
-        if cfg["backend"] not in ("fake", "claude_code"):
-            errors.append("the open lane runs with backend fake or claude_code")
+        if cfg["backend"] not in OPEN_LANE_BACKENDS:
+            errors.append("the open lane runs with backend fake, claude_code, openai_api or codex")
         tpl = REPO_ROOT / "core" / "agent" / "prompts" / f"{cfg['prompt_template']}.md"
         if tpl.is_file() and "{COUNTED}" not in tpl.read_text():
             errors.append(f"the open lane needs an open-lane prompt template (open_lane_v1), not {cfg['prompt_template']!r}")

@@ -23,7 +23,7 @@ A run stops at rounds_max, after `patience` agent rounds in a row without a
 gain in the agent-facing metric, after max_consecutive_refusals refused
 attempts in a row, when the fake backend runs out of responses, or when the API
 reports something waiting cannot fix (a spend limit, say); `resume` continues.
-A run with the api or claude_code backend starts only from a clean commit.
+A run with a backend a model answers (api, claude_code, openai_api, codex) starts only from a clean commit.
 """
 
 from __future__ import annotations
@@ -117,6 +117,7 @@ def baseline_files(folder, selection) -> list:
     return chosen
 
 
+MODEL_BACKENDS = ("api", "claude_code", "openai_api", "codex")  # a model answers: such a run starts from a clean commit
 CLI_CHECKS = "claude_code_checks.jsonl"  # what each start's check of the Claude Code command line found (isolation)
 
 
@@ -137,6 +138,14 @@ def make_backend(cfg, log=print):
             return FakeToolBackend([resolve(p) for p in cfg["open_lane"]["fake_scripts"]])
         if cfg["backend"] == "claude_code":
             return ClaudeCodeToolBackend(cfg, log=log)
+        if cfg["backend"] == "openai_api":  # OpenAI's API, billed to a key (docs/OPENAI.md)
+            from .open_lane.openai_backend import OpenAIToolBackend
+
+            return OpenAIToolBackend(cfg, log=log)
+        if cfg["backend"] == "codex":  # OpenAI's Codex CLI, under a ChatGPT login (docs/OPENAI.md)
+            from .open_lane.codex_backend import CodexToolBackend
+
+            return CodexToolBackend(cfg, log=log)
         raise LoopError(f"the open lane has no {cfg['backend']} backend")
     if cfg["backend"] == "fake":
         return FakeBackend([resolve(p) for p in cfg["fake_responses"]])
@@ -386,7 +395,7 @@ def preflight(cfg: dict, folder, log=print) -> dict:
             errors = continuation.check_parent(cfg, resolve(cfg["runs_dir"]) / cfg["run_id"])
             if errors:
                 raise LoopError("; ".join(errors))
-    if cfg["backend"] in ("api", "claude_code"):
+    if cfg["backend"] in MODEL_BACKENDS:
         g = git_state()
         if g["commit"] is None or g["dirty"]:
             raise LoopError(f"a run with the {cfg['backend']} backend starts only from a clean commit; commit or stash your changes first")
@@ -613,10 +622,12 @@ def start(config_path: str | Path, log=print, run_id: str | None = None, overrid
     if continuation.setting(cfg):  # the earlier run's work, copied once (core/open_lane/continuation.py); a resume
         inherit(run, cfg, log)     # makes the copy if this start is interrupted before it is done
     log(f"run {cfg['run_id']} at {run.path}")
-    if cfg["backend"] == "claude_code" and cfg.get("auth") == "api_key":
+    if cfg["backend"] in ("claude_code", "openai_api") and cfg.get("auth") == "api_key":
         b = cfg["api_budget"]
+        count = ("Claude Code's own count" if cfg["backend"] == "claude_code" else
+                 f"this pipeline's count of the API's tokens at openai.prices.{cfg['agent_model']}")
         log(f"billed to the API key in {cfg['api_key_env']}: at most ${float(b['run_usd']):.2f} for the run and "
-            f"${float(b['round_usd']):.2f} for a round, by Claude Code's own count (spend.jsonl)")
+            f"${float(b['round_usd']):.2f} for a round, by {count} (spend.jsonl)")
     if overrides:
         log("set on the command line: " + ", ".join(f"{k}={v}" for k, v in overrides.items()))
     return open_context(run, run.config(), log, surface_checked=True)

@@ -86,8 +86,8 @@ def open_lane_records(ctx, k: int, j: int, source: str) -> list[dict]:
     context = session.context()
     unverified = None
     if context is not None and not context["verified"]:
-        unverified = ("not counted in this run: Claude Code ran this session with more or other than the run's five "
-                      "tools, or did not say what it ran it with (" + "; ".join(context["problems"][:3]) + ")")
+        unverified = (f"not counted in this run: {context.get('by') or 'Claude Code'} ran this session with more or other than "
+                      "the run's five tools, or did not say what it ran it with (" + "; ".join(context["problems"][:3]) + ")")
     out = []
     for receipt in session.receipts():
         n = receipt.get("submission", len(out))

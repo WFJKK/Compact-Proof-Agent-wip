@@ -1124,7 +1124,12 @@ class Session:
         cmd = [sys.executable, "-B", str(self.lean_project / "scripts" / "accept.py")] + args + \
               ["--repo", self.state["repo"], "--work", self.state["work_dir"], "--mode", service_box(self.state.get("sandbox")),
                "--knowledge", self.state.get("knowledge", "minimal")]
-        env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+        # Under Claude Code and Codex the tools run in the tools' server, whose environment the CLI made (a short
+        # list, no key). A backend whose tools run in its own process, which holds the key (openai_backend.py),
+        # gives the session the environment its programs get instead (`environment`).
+        given = getattr(self, "environment", None)
+        env = dict(given) if given is not None else \
+            {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")}
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         except OSError as exc:
@@ -2078,7 +2083,8 @@ class Session:
     CONTEXT_FILE = "context.jsonl"
 
     def log_context(self, entry: dict) -> None:
-        """Append the verdict on one run of Claude Code for this session (core.open_lane.backends): `verified`
+        """Append the verdict on one run of Claude Code for this session (core.open_lane.backends), or of another
+        backend's model, which names itself in `by` (openai_backend.py, codex_backend.py): `verified`
         True, False (a model swap, a tool, server, skill, slash command or memory folder beyond the run's, or no
         report of what the CLI loaded), or None (the CLI ended before it started a session). Append-only."""
         with open(self.path / self.CONTEXT_FILE, "a") as f:
@@ -2096,7 +2102,8 @@ class Session:
         if not judged:
             return None
         problems = [q for e in judged if e["verified"] is not True for q in (e.get("problems") or ["not verified"])]
-        return {"verified": not problems, "problems": problems, "runs": len(judged)}
+        by = next((e["by"] for e in reversed(judged) if e.get("by")), None)  # who ran it, where another backend than
+        return {"verified": not problems, "problems": problems, "runs": len(judged), **({"by": by} if by else {})}  # Claude Code did
 
     def run_dir(self) -> Path:
         """The run's folder, for a session at <run>/round_<k>/attempt_<j>/open_lane (else the session's folder)."""

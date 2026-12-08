@@ -55,13 +55,49 @@ shown_last_attempts: 3
 # builder leaves out recipe code, then cuts diagnostics, then notes.
 prompt_budget_tokens: 40000
 
-# fake, manual, api or claude_code. api bills an API key per token;
+# fake, manual, api, claude_code, openai_api or codex. api bills an API key per token;
 # claude_code runs the official Claude Code CLI headless under your own
 # Claude subscription login instead (see docs/BACKENDS.md and Anthropic's
 # current terms for Claude Code before relying on it).
 backend: fake
 # The Claude Code executable for the claude_code backend.
 claude_code_command: claude
+# The open lane has two more backends, for OpenAI's models (docs/OPENAI.md, ported from the level-1 pipeline):
+#   openai_api  OpenAI's Responses API, billed to a key (auth: api_key, api_key_env: CPL_OPENAI_KEY), within
+#               api_budget, which this pipeline counts from the API's token counts at openai.prices below.
+#   codex       OpenAI's Codex CLI headless, under a ChatGPT login (auth: login); no spending cap.
+codex_command: codex
+# backend codex: the CLI's home folder (its login); null: the CLI's own (~/.codex or CODEX_HOME). A home with an
+# AGENTS.md is refused, since the CLI gives that file to every model it runs: name another and sign in there.
+codex_home: null
+# backend openai_api (core/open_lane/openai_backend.py). The budget is counted from the tokens the API reports,
+# at the prices here: dollars per million tokens, copied on 8 December 2026 from the level-1 pipeline's config,
+# which has them as OpenAI's pricing page gave them on 25 November 2026 (cache writes: 26 November). Check them
+# against that page before a run: a wrong price makes the run's count, and so its budget, wrong. cached_input is
+# for input tokens read from the prompt cache; cache_write, where a model has one, for those written to it
+# (billed as input when absent). A request with more input tokens than long_context's above_input_tokens is
+# billed at long_context's prices throughout.
+openai:
+  base_url: https://api.openai.com/v1
+  request: {}          # more fields of every request, as the API names them (service_tier, max_output_tokens,
+                       # ...); none by default
+  idle_seconds: 900    # a response that sends nothing for this long is taken as lost, and asked again
+  prices:
+    gpt-6.2-astra:
+      {input: 8.00, cached_input: 0.40, cache_write: 10.00, output: 40.00,
+       long_context: {above_input_tokens: 272000, input: 16.00, cached_input: 0.80, cache_write: 20.00, output: 60.00}}
+    gpt-6.2-sol:
+      {input: 2.00, cached_input: 0.10, cache_write: 2.50, output: 10.00,
+       long_context: {above_input_tokens: 272000, input: 4.00, cached_input: 0.20, cache_write: 5.00, output: 15.00}}
+    gpt-6.1-terra:
+      {input: 1.00, cached_input: 0.05, cache_write: 1.25, output: 5.00,
+       long_context: {above_input_tokens: 272000, input: 2.00, cached_input: 0.10, cache_write: 2.50, output: 7.50}}
+    gpt-6-luna:
+      {input: 0.10, cached_input: 0.01, cache_write: 0.125, output: 0.50,
+       long_context: {above_input_tokens: 272000, input: 0.20, cached_input: 0.02, cache_write: 0.25, output: 0.75}}
+    gpt-5.5:           # the page lists no cache-write price for it
+      {input: 5.00, cached_input: 0.50, output: 30.00,
+       long_context: {above_input_tokens: 272000, input: 10.00, cached_input: 1.00, output: 45.00}}
 # Files or folders of responses the fake backend replays, in order.
 fake_responses: []
 
@@ -79,14 +115,16 @@ api_key_env: CPL_ANTHROPIC_KEY
 # anthropic-workspace-id header. Needed only for a key not scoped to one
 # workspace; left unset, no header is sent.
 api_workspace_env: CPL_ANTHROPIC_WORKSPACE
-# Who pays an open-lane run on the claude_code backend (core/open_lane/backends.py, docs/BACKENDS.md):
+# Who pays an open-lane run (core/open_lane/backends.py, docs/BACKENDS.md; docs/OPENAI.md: the codex backend takes
+# login only, a ChatGPT one, and the openai_api backend api_key only). On the claude_code backend:
 #   login    the CLI's own login: a Claude subscription, or a Claude Console account. No key from the
 #            environment ever reaches the CLI.
 #   api_key  the API key in the variable api_key_env names, billed per token: the CLI runs with --bare and
 #            takes the key from that variable through an apiKeyHelper (the value is on no command line and
 #            in no file), within api_budget. Ported from the level-1 pipeline.
 auth: login
-# api_key: dollars, by Claude Code's own count (core/open_lane/api_budget.py, the run's spend.jsonl). Every try
+# api_key: dollars, by Claude Code's own count, or for openai_api by this pipeline's count from the API's tokens
+# at openai.prices (core/open_lane/api_budget.py, the run's spend.jsonl). Every try
 # of a session gets --max-budget-usd, the smaller of what is left of its round's budget and of the run's; a
 # round whose budget is spent ends with what it submitted; the rounds end when the run's is spent (resume
 # --budget-usd raises it). A try the CLI reported no cost for counts at its cap.
