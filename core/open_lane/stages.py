@@ -419,12 +419,12 @@ def wrongness_result(cfg: dict, entry: dict, records: list[dict], rounds: list[i
 def supervisor_result(cfg: dict, run: RunDir, entry: dict, records: list[dict], rounds: list[int]) -> dict:
     """What the supervisor's rounds left: its scored proofs, and the four sections of its answer (of its last
     round that gave them)."""
-    heads = ("REVIEW", "IDEA", "RESULT", "OPEN")
+    headings = ("REVIEW", "IDEA", "RESULT", "OPEN")
     mine = [r for r in records if r.get("round") in rounds and r.get("stage") == roles.SUPERVISOR]
     said = {}
     for k in reversed(rounds):
-        said = answer.sections(run.read(k, "attempt_0/response.md") or "", heads)
-        if any(said.get(h) for h in heads):
+        said = answer.sections(run.read(k, "attempt_0/response.md") or "", headings)
+        if any(said.get(h) for h in headings):
             break
     scored = [{"record_id": r["record_id"], "claim": r.get("claim") or "right", "count": r["certified"], "length": r["length"]}
               for r in mine if r.get("status") == "ok"]
@@ -434,7 +434,7 @@ def supervisor_result(cfg: dict, run: RunDir, entry: dict, records: list[dict], 
     better = bool(own) and (not was or finishing_total(own[0], entry, records) < finishing_total(was[0], entry, records))
     return {"submissions": len([r for r in mine if r.get("status") != "no_submission"]), "scored": scored,
             "better_than_the_run": better, **({"rounds": rounds} if len(rounds) > 1 else {}),
-            **{key.lower(): said.get(key, "")[:4000] for key in heads}}
+            **{key.lower(): said.get(key, "")[:4000] for key in headings}}
 
 
 def cost_result(cfg: dict, folder, run: RunDir, entry: dict, records: list[dict], k: int, locked: dict) -> dict:
