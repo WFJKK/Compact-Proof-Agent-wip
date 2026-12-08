@@ -127,7 +127,10 @@ score. Only a scored receipt can establish a new best result.
 ```
 
 The message. Part 1 is the same in every round and part 2 is rebuilt from the run's archive. The two PART
-lines are not sent.
+lines are not sent. `{LIBRARY_USE}` is, in a run that offers the two libraries: "The libraries hold general
+mathematics, proved once. Use them freely for the steps of your argument. They know nothing about this network,
+so do not build your proof from them alone. Study how this network computes, form ideas of your own from its
+weights, and use the libraries to prove them."
 
 ```text
 PART 1: SENT EVERY ROUND
@@ -181,8 +184,8 @@ Workspace paths and access methods:
 Checker rules, operation prices, submission format, and worked example:
 {CHECKER_REFERENCES}
 
-Use Python or Lean in whatever order advances the proof. Save useful code and evidence as you go: each round
-is a new session that remembers nothing of the one before, and what reaches it is your final answer,
+Use Python or Lean in whatever order advances the proof.{LIBRARY_USE} Save useful code and evidence as you go:
+each round is a new session that remembers nothing of the one before, and what reaches it is your final answer,
 Research/, py/ and your Lean modules. End your answer with these headings:
 CLAIM: What you established and its status.
 WHY IT HELPS: The mechanism and its effect on coverage and cost. Give C/T, L, and F for a scored proof.
@@ -291,6 +294,7 @@ If you get none, use your idea on the wrong inputs instead and improve the proof
 only inside one proof: to certify more inputs, extend the best proof's checker so that one proof certifies them
 all; a second proof for the rest alone adds nothing to it. The same holds for the wrong inputs." On a network
 where no proof of wrong inputs is taken yet, only its first sentence and the one on counts.
+`{LIBRARY_USE}` is the sentence on the libraries, as in the proof agent's message.
 `{OWN_ROUNDS}` says which of its two rounds this is, and in the second gives it its own answer and workspace of
 the first. `{REMAINING_SPACE}` gives the three parts of the input space (certified correct, proved wrong, open)
 and the two Python functions that mark the first two, and asks it to settle the open inputs from either side.
@@ -322,7 +326,7 @@ What did the agent believe and never test? What did it see and not follow up?
 2. Choose. Name the one idea the record points to that would explain more of the network’s computation than
 the run’s proofs do. Say what you expect to find and what would show you are wrong.
 3. Try it. Test it in Python first. If it holds, turn it into a checker with a Lean proof and submit it.
-{TRY_ORDER}
+{TRY_ORDER}{LIBRARY_USE}
 
 read_file also reads Run/.
 {TOOLS_BLOCK}

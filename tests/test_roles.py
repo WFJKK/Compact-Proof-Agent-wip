@@ -82,6 +82,10 @@ def test_every_agents_prompt_takes_the_model_and_the_tools_from_the_proof_agents
     assert s1.startswith("GOAL\nYou supervise a finished research run on this network.") and "read_file also reads Run/." in s1
     assert "Score" not in s1 and "F = L" not in s1 and b["CLOSING"] not in s1  # no score formula in its message
     assert s1.rstrip().endswith("OPEN: what the next researcher should test.") and s2.startswith("{OWN_ROUNDS}Rounds of the run: {ROUND_SUMMARY}")
+    # the sentences on the libraries reach the proof agent and the wrongness agent (the closing paragraph) and the
+    # supervisor (its third step), and no other agent
+    assert "{LIBRARY_USE}" in b["CLOSING"] and "{TRY_ORDER}{LIBRARY_USE}" in roles.template(roles.TEMPLATE[roles.SUPERVISOR])[0]
+    assert "{LIBRARY_USE}" in roles.template(roles.TEMPLATE[roles.WRONGNESS])[0] and "{LIBRARY_USE}" not in "".join(roles.template(roles.LATER))
     l1, l2 = roles.template(roles.LATER)
     assert l1.startswith(b["MODEL"]) and l1.rstrip().endswith(b["TOOLS"]) and "{STAGE_TEXT}" in l2
     # each agent has a system message of its own, and the supervisor's is the text that was approved

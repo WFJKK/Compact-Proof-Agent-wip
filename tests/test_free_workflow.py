@@ -342,7 +342,14 @@ def test_every_slot_of_the_template_is_filled_and_the_owners_wording_is_kept():
     assert placeholders(part1) == {"UNIT", "UNITS", "NETWORK_ID", "SIZES", "PROTECTED_MODULE", "INPUT_SPACE", "OUTPUT_SPACE",
                                    "LABELED_EXAMPLES", "MODEL_SOURCE", "MODEL_QUICKSTART", "WHAT_TO_PROVE", "T", "K",
                                    "REFERENCE_KIND", "E", "B", "C_UNIT", "C_SOURCE", "GAMMA", "METRIC_DEFINITIONS", "LIBRARY_TOOLS",
-                                   "WORKSPACE_MAP", "CHECKER_REFERENCES"}
+                                   "LIBRARY_USE", "WORKSPACE_MAP", "CHECKER_REFERENCES"}
+    # how to use the libraries (the owner's words, 8 December 2026): in the closing paragraph, and only in a run that
+    # offers libraries
+    assert "advances the proof.{LIBRARY_USE} Save useful code and evidence as you go:" in part1
+    assert free_prompt.library_use([]) == "" and free_prompt.library_use([{"name": "mathlib", "title": "Mathlib"}]) == (
+        " The libraries hold general mathematics, proved once. Use them freely for the steps of your argument. They know "
+        "nothing about this network, so do not build your proof from them alone. Study how this network computes, form "
+        "ideas of your own from its weights, and use the libraries to prove them.")
     for kept in ("Aim to beat the best cost of finishing shown for this round.",
                  "Lean checks soundness and computes the count and bill. Python reports the fraction, full length, finishing "
                  "cost, and score. Use receipts for scored results; label estimates and previews as provisional.",

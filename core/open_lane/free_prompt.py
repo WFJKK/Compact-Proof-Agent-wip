@@ -284,6 +284,18 @@ def library_tools(libs: list[dict]) -> str:
             "reads its files, and what a library proves you may import and need not prove again.")
 
 
+# How to use the libraries, in the owner's words (8 December 2026): freely, and not alone. In the closing paragraph
+# of the proof agent's first part, which the wrongness agent shares, and in the supervisor's third step.
+LIBRARY_USE = ("The libraries hold general mathematics, proved once. Use them freely for the steps of your argument. They "
+               "know nothing about this network, so do not build your proof from them alone. Study how this network "
+               "computes, form ideas of your own from its weights, and use the libraries to prove them.")
+
+
+def library_use(libs: list[dict]) -> str:
+    """The sentences on how to use the libraries, after a space; nothing in a run that offers none."""
+    return " " + LIBRARY_USE if libs else ""
+
+
 def workspace_map(cfg: dict, surface: dict, libs: list[dict], covered_line: str | None = None) -> str:
     ol = cfg["open_lane"]
     lines = [
@@ -404,7 +416,7 @@ def static_values(cfg: dict, folder: ModelFolder, entries: list[dict], records: 
         "T": f"{ev['T']:,}", "K": f"{ev['K']:,}", "REFERENCE_KIND": ev["reference_kind"], "E": f"{ev['E']:,}",
         "B": _num(ev["B"]), "C_UNIT": f"{ev['c']:.10g}", "C_SOURCE": ev["c_source"], "GAMMA": f"{ev['gamma']:g}",
         "METRIC_DEFINITIONS": metric_definitions(cfg, folder, entries, spec),
-        "LIBRARY_TOOLS": library_tools(libs),
+        "LIBRARY_TOOLS": library_tools(libs), "LIBRARY_USE": library_use(libs),
         # the line on py/covered.py is for a session that may submit a proof of correct inputs (core.open_lane.roles)
         "WORKSPACE_MAP": workspace_map(cfg, surface, libs, covered_line if isinstance(covered_line, str) else
                                        covered.prompt_line(real, folder.input_space(entry["setting"])) if covered_line else None),

@@ -36,7 +36,7 @@ Workspace paths and access methods:
 Checker rules, operation prices, submission format, and worked example:
 {CHECKER_REFERENCES}
 
-Use Python or Lean in whatever order advances the proof. Save useful code and evidence as you go: each round is a new session that remembers nothing of the one before, and what reaches it is your final answer, Research/, py/ and your Lean modules. End your answer with these headings:
+Use Python or Lean in whatever order advances the proof.{LIBRARY_USE} Save useful code and evidence as you go: each round is a new session that remembers nothing of the one before, and what reaches it is your final answer, Research/, py/ and your Lean modules. End your answer with these headings:
 CLAIM: What you established and its status.
 WHY IT HELPS: The mechanism and its effect on coverage and cost. Give C/T, L, and F for a scored proof.
 NOTES: Useful files, failed approaches, and the next question worth testing.

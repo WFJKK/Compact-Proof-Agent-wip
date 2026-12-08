@@ -17,7 +17,7 @@ Run/ holds everything the run produced. It can be read and not changed.
 WHAT TO DO
 1. Review. For each round: what was tried, what it showed about how the network computes, and why it stopped. What did the agent believe and never test? What did it see and not follow up?
 2. Choose. Name the one idea the record points to that would explain more of the network’s computation than the run’s proofs do. Say what you expect to find and what would show you are wrong.
-3. Try it. Test it in Python first. If it holds, turn it into a checker with a Lean proof and submit it. {TRY_ORDER}
+3. Try it. Test it in Python first. If it holds, turn it into a checker with a Lean proof and submit it. {TRY_ORDER}{LIBRARY_USE}
 
 read_file also reads Run/.
 {TOOLS_BLOCK}
