@@ -11,15 +11,38 @@ each of them, so nothing else in a run changes.
 | `openai_api` | OpenAI's Responses API | an API key (`auth: api_key`) | `api_budget`, counted by this pipeline |
 | `codex` | OpenAI's Codex CLI | a ChatGPT login (`auth: login`) | none |
 
-Neither was run against a real model while it was built. Both are tested against stand-ins: a server on this
-machine in place of the API, and for Codex the CLI itself (version 0.172.0) talking to that server.
+Neither was run against a real model in this pipeline while it was built. Both are tested against stand-ins: a
+server on this machine in place of the API, and for Codex the CLI itself (version 0.172.0) talking to that server.
+
+## What real runs have shown
+
+The level-1 pipeline, which these backends come from, has run `openai_api` for real (its run folders, read on
+8 December 2026): eight runs on 26 and 27 November, all with `gpt-6.2-astra`.
+
+- Three full runs of five rounds at effort `max`: every round ended normally, at $5.76 to $8.41 and 34 to 57
+  minutes a round, about $35 a run. One answer's stream was cut once and asked again by itself.
+- Efforts `low` and `max` were taken. `ultra` was refused, with the API's own list of what it takes: none,
+  minimal, low, medium, high, xhigh, max. So this pipeline's `effort: xhigh` needs no change.
+- The key was in `CPL_OPENAI_KEY`, and the count used the `gpt-6.2-astra` prices that are in the config here.
+
+The requests this pipeline sends are built by the same code. Two things are new here and so not yet shown:
+
+- The tools. Level 1 had two, with descriptions of at most 914 characters. A free session here has seven, and
+  two descriptions are longer than 1,024 characters (`lean_check` 1,454, `run_python` 1,482), the limit of
+  OpenAI's older chat API. The Responses API's reference names no limit. If it refuses them, the first request
+  stops the run with the API's reason, at no cost.
+- Long sessions. A level-1 round had 45 turns; a session here may have 200 and a larger prompt. The whole
+  conversation is sent with every turn, so a long session costs more per turn (a request over 272,000 input
+  tokens is billed at the long-context prices) and ends at the model's context limit with what it submitted.
+
+`codex` has not been run against a real model in either pipeline: none of the level-1 run folders is a Codex run.
 
 ## `backend: openai_api`
 
     export CPL_OPENAI_KEY=...          # your key; never OPENAI_API_KEY
     python3 -m core.loop run --config config/pilot/linear-max4-free-1.yaml \
         --set backend=openai_api --set auth=api_key --set api_key_env=CPL_OPENAI_KEY \
-        --set agent_model=gpt-6.2-sol --set effort=high --budget-usd 60
+        --set agent_model=gpt-6.2-astra --budget-usd 60
 
 - **The conversation.** This process talks to `POST <openai.base_url>/responses` itself; no CLI stands between.
   The session's system message goes as a developer message, the round's prompt as the user message, the session's
@@ -36,13 +59,14 @@ machine in place of the API, and for Codex the CLI itself (version 0.172.0) talk
 
       cost = input × p_in + cached × p_cached + written × p_write + output × p_out
 
-  The cap is checked after every answer. **Check the prices against OpenAI's pricing page before a run**: they
-  were copied from the level-1 config (25 November 2026), and a wrong price makes the count, and so the cap, wrong.
-  A model without an entry in `openai.prices` is refused.
+  The cap is checked after every answer. The prices were copied from the level-1 config (25 November 2026); the
+  `gpt-6.2-astra` ones are those its real runs were counted at. The count is this pipeline's, not the invoice:
+  after a first run compare `spend.jsonl` with OpenAI's usage page, and check another model's prices against the
+  pricing page before using it. A model without an entry in `openai.prices` is refused.
 - **What stops a run:** a refused key, an account that cannot pay, a model the key cannot use, or an answer from
   another model than the run's (then none of that session's proofs is counted). Rate limits and dropped
   connections are waited out and the same turn asked again. `python3 -m core.loop resume` goes on.
-- **`effort`** is sent as `reasoning.effort`: use a value the model takes (`max` is Claude's).
+- **`effort`** is sent as `reasoning.effort`. The API takes none, minimal, low, medium, high, xhigh and max.
 - **Left in the attempt's folder:** `openai_stream_NN.jsonl` (every request and answer as they came) and
   `transcript.md`. A block of reasoning shows as not given unless the API sent a summary of it.
 
@@ -50,7 +74,7 @@ machine in place of the API, and for Codex the CLI itself (version 0.172.0) talk
 
     codex login                         # once, with ChatGPT
     python3 -m core.loop run --config config/pilot/linear-max4-free-1.yaml \
-        --set backend=codex --set agent_model=gpt-6.2-astra --set effort=high
+        --set backend=codex --set agent_model=gpt-6.2-astra
 
 - **A session** is one `codex exec --json --ephemeral ... -s read-only` with the prompt on stdin, an empty folder
   as the working directory, and the session's tools' server (the one Claude Code is given) attached.
