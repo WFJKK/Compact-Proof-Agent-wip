@@ -221,6 +221,12 @@ open_lane:
   # whose prompt or files would show something that surface forbids (an earlier proof as second_example, say)
   # does not start.
   knowledge: minimal
+  # Neutral names (core/open_lane/neutral.py, docs/decisions/agent-told-nothing.md): the agent is shown its
+  # network as `model` (the prompt, the tools, the Lean module it imports: Protected.N_model) and the worked
+  # example as example_run/ExampleRun, never by the repository's names, which say what a network was trained to
+  # do (max4-v64-s0). The run's records keep the real names. A free run must set it; needs the Lean service's
+  # policy v23.
+  neutral_names: false
   # What the network reads: tokens, or real numbers (a proof then counts cells and bounds a probability: the Lean
   # service's docs/REAL_INPUTS.md). The model folder's config.yaml says which (open_lane.inputs), not a run.
   inputs: tokens

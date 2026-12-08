@@ -257,7 +257,11 @@ def round_prompt(ctx: Context, k: int) -> Prompt:
     if ctx.cfg.get("open_lane", {}).get("enabled"):
         from .open_lane.prompt import build_open_lane_prompt
 
+        from .open_lane import neutral
+
         p = build_open_lane_prompt(ctx.cfg, ctx.folder, ctx.entries, ctx.run, k)
+        # a run with neutral names: the prompt names the network `model`, as the tools and the Lean modules do
+        p = neutral.shown_prompt(p, neutral.of_run(ctx.cfg, [e["id"] for e in ctx.entries]))
     else:
         p = build_prompt(ctx.cfg, ctx.folder, ctx.entries, ctx.run, k)
     ctx.log(f"  prompt: about {p.stats['tokens_estimate']:,} tokens" + (f"; trimmed {', '.join(p.stats['trimmed'])}" if p.stats["trimmed"] else ""))
@@ -428,7 +432,7 @@ def check_surface(cfg: dict, folder, entries: list[dict], log=print) -> str:
     says (core.open_lane.offered). Returns the digest of what is shown (core.open_lane.surface.digest),
     which a run records and keeps."""
     from .agent.build_prompt import PromptError, fill, forbidden, load_template
-    from .open_lane import offered
+    from .open_lane import neutral, offered
     from .open_lane import surface as surfaces
     from .open_lane.prompt import static_values
     from .open_lane.session import run_python_folder, start_drafts
@@ -462,6 +466,21 @@ def check_surface(cfg: dict, folder, entries: list[dict], log=print) -> str:
                 shown[f"the note on the start draft {d['path']}"] = d["note"]
         for name, text in run_python_folder(folder.source()).items():
             shown[f"run_python's folder: {name}"] = text
+        names = neutral.of_run(cfg, [e["id"] for e in entries])
+        if names:  # neutral names: what is shown is checked as the agent is shown it, and may name no network
+            from .open_lane.session import tool_table
+            from .open_lane import backends as tool_backends
+
+            shown["the tools' descriptions"] = json.dumps(tool_table(workflow.is_phased(cfg), workflow.is_compiled(cfg),
+                                                                     workflow.is_free(cfg)))
+            shown["the system prompts"] = "\n".join((tool_backends.SYSTEM_PROMPT, tool_backends.RESEARCH_SYSTEM_PROMPT,
+                                                     tool_backends.FREE_SYSTEM_PROMPT))
+            shown = {what: neutral.shown(text, names) for what, text in shown.items()}
+            told = {what: found for what, found in ((w, neutral.leaks(t, names, REPO_ROOT)) for w, t in shown.items()) if found}
+            if told:
+                raise LoopError("this run gives the agent neutral names (open_lane.neutral_names), and something it would "
+                                "be shown still names a network or a model folder: " +
+                                "; ".join(f"{what} ({', '.join(found)})" for what, found in sorted(told.items())))
         surfaces.check(surface, project, shown, extra_forbidden=forbidden(folder))
         if offered.applies(surface):
             library = offered.self_check(surface, project)

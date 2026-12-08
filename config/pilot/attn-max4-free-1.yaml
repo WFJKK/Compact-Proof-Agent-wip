@@ -8,3 +8,4 @@ extends: attn-max4-ptl-2.yaml
 run_id: attn-max4-free-1
 open_lane:
   workflow_mode: free
+  neutral_names: true  # the agent is shown the network as `model` (core/open_lane/neutral.py)

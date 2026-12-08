@@ -163,6 +163,54 @@ what it was. What a claude.ai login adds beyond the request stays for `core.open
 Runs started from a terminal on the Mac had nothing of a Claude Code session in their environment; the check
 now tests that instead of assuming it.
 
+## Neutral names (8 December 2026)
+
+The repository names a network after what it was trained to do: `max4-v64-s0`, `rnn-2nd-argmax3-real-k1024-s0`.
+Until this date the agent saw that name everywhere: in the prompt ("Network: max4-v64-s0"), in the Lean module it
+imports (`Protected.N_max4_v64_s0`), in the tools' arguments and answers, and in the worked example
+(`examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean`). A prompt that never says the task in words still
+said it in every name. So did the model folder's name where a path carried it (`models/max4`).
+
+The repository keeps its names. A run with `open_lane.neutral_names: true` (every free run must set it) gives the
+agent other ones (`core/open_lane/neutral.py`):
+
+| what | in the repository and the run's records | what the agent sees |
+|---|---|---|
+| the network | `max4-v64-s0` | `model` |
+| its Lean modules | `Protected.N_max4_v64_s0`, `..._c<claimed>` | `Protected.N_model`, `Protected.N_model_c<claimed>` |
+| the worked example | `examples/open_lane/max2_tiny_run/Candidate/Max2TinyRun.lean` | `examples/open_lane/example_run/Candidate/ExampleRun.lean` |
+| the example's network | `Protected.N_max2_tiny_v8_s0` | `Protected.N_example` |
+| the model folder in a path | `models/max4` | `models/model` |
+| the run's folder in a path | `.../linear-max4-free-1/...` | `.../run/...` |
+
+How it is done:
+
+- **Lean.** The acceptance service names the protected modules for the alias (its policy v23: `--as model` on a
+  compile, `"network_as": "model"` in a manifest). They hold the same graph, weights and task, checked against the
+  same network file, so the agent's modules really do import `Protected.N_model`: nothing of the agent's is
+  rewritten on the way to the service. The receipt keeps the network's own id (`network`) with the alias beside
+  it (`network_as`), and the count, the bill and the length are the same.
+- **The boundary.** A session keeps one table of names (`session.json`, `neutral`). Everything that goes to the
+  agent is put in its names: the prompt, the rules file, the tools' descriptions, every tool answer and every
+  refusal. What comes back is translated only where a name is an argument: a tool's `network`, and the worked
+  example's path for `read_file`.
+- **Modules from outside the run.** A start draft, a module carried from an earlier run with real names, and a
+  replacement are put in the agent's names when they are placed in the workspace.
+- **The check.** Before a run starts, everything it would show (the prompt's first part, the rules file, the
+  tools' descriptions, the system prompts, the later sessions' texts, start drafts and their notes, the files in
+  run_python's folder) is put in the agent's names and searched for any network's id and for the name of any
+  model folder of the repository, alone or inside an identifier or a path. A run with one does not start
+  (`core.loop.check_surface`).
+
+A short hidden name is never replaced inside a longer word, and the run's id only where it is a folder of a path
+(a run called `x` must not turn `text` into something else).
+
+What no renaming removes: the theorem is about the Lean definition of a right answer. The agent reads
+`Protected.N_model.task`, which is `maxTask 4 64` for the linear network, and `CompactCheck/Task.lean` says
+`label x := x.foldl max 0`. That is the formal statement of which output counts as right, the same information
+as the labels the agent is given as data, and a soundness proof cannot be written without it. It says what the
+network is scored against, not how the network computes it, which is what the agent is to find.
+
 ## What this does not close
 
 - Lean itself. The agent can ask Lean about any constant of the library (`#print`), a search tactic can

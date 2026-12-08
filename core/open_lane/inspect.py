@@ -173,7 +173,10 @@ def submission_oleans(submission: Path) -> tuple[dict[str, Path], str | None, st
     protected, network = step.get("module"), None
     if protected:
         short = protected[len("Protected."):]
-        folder = work / "protected" / short / "out" / "Protected"
+        kept = work / "protected"
+        if receipt.get("network_as"):  # modules named for an alias lie in a folder of the network's own (policy v23)
+            kept = kept / "as" / ("N_" + re.sub(r"[^A-Za-z0-9]", "_", str(receipt.get("network"))))
+        folder = kept / short / "out" / "Protected"
         oleans[protected] = folder / f"{short}.olean"
         named = step.get("network_module")  # the receipt names it since policy v13
         fits = CLAIM_MODULE.match(short)

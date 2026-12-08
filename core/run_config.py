@@ -303,7 +303,7 @@ OPEN_LANE_KEYS = {"enabled", "lean_project", "work_dir", "python", "compile_call
                   "seed_check", "scaling", "code_review", "split_example", "workflow_mode", "discovery_rounds", "libraries", "probe_compile_calls",
                   "probe_auxiliary_submissions", "probe_seconds", "research_workspace_mb", "research_workspace_files",
                   "continue_from", "continue_note", "carried_replace", "instance", "start_drafts", "scaling_steps", "scaling_names",
-                  "inputs"}
+                  "inputs", "neutral_names"}
 # The scaling proofs after a run (core/open_lane/scaling). A step is the session for the general checker, the
 # sessions for every size of the network (one each), or the session for one size, named by its symbol.
 SCALING_GENERAL = "general"
@@ -378,6 +378,8 @@ def workflow_errors(cfg: dict, ol: dict) -> list[str]:
     for key in ("discovery_rounds", "probe_compile_calls", "probe_auxiliary_submissions"):
         if key in ol:
             _number(ol, key, errors, integer=True, minimum=0)
+    if not isinstance(ol.get("neutral_names", False), bool):
+        errors.append("open_lane.neutral_names must be true or false")
     if "probe_seconds" in ol:
         _number(ol, "probe_seconds", errors, minimum=0)
     for key in ("research_workspace_mb", "research_workspace_files"):
@@ -392,6 +394,10 @@ def workflow_errors(cfg: dict, ol: dict) -> list[str]:
         if cfg.get("metric") != "cost_of_finishing":
             errors.append("open_lane.workflow_mode free is scored on the cost of finishing, which its prompt is written "
                           "for (metric: cost_of_finishing)")
+        if ol.get("neutral_names") is not True:
+            errors.append("open_lane.workflow_mode free needs open_lane.neutral_names: true: the agent is shown its "
+                          "network as `model`, never by the repository's name for it, which says what it was trained to do "
+                          "(docs/decisions/agent-told-nothing.md)")
     if mode == "python_then_lean" and not errors:
         if ol.get("enabled") is not True:
             errors.append("open_lane.workflow_mode python_then_lean needs open_lane.enabled: true")

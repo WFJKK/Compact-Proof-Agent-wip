@@ -129,6 +129,7 @@ from . import continuation
 from . import offered
 from . import research
 from . import libraries
+from . import neutral
 from . import surface as surfaces
 from . import workflow
 
@@ -580,6 +581,9 @@ class Session:
         }
         if workflow.is_compiled(cfg):  # the service runs the checker: no claimed count, no instance (open_lane.instance)
             state["instance"] = workflow.COMPILED
+        names = neutral.of_run(cfg, [e["id"] for e in entries])
+        if names:  # the agent's names for the network and the worked example (core.open_lane.neutral)
+            state["neutral"] = names
         offered_libraries = libraries.of_run(cfg)  # whole libraries of general mathematics to search and read (Mathlib)
         if offered_libraries:  # a run that offers none records none, as every session before there were any
             state["libraries"] = offered_libraries
@@ -611,6 +615,7 @@ class Session:
             from . import free_prompt
 
             guide = free_prompt.guide_files(cfg, load_model_folder(resolve(model)), entries)
+            guide = {rel: neutral.shown(text, state.get("neutral")) for rel, text in guide.items()}
             for rel, text in guide.items():
                 (path / rel).parent.mkdir(parents=True, exist_ok=True)
                 (path / rel).write_text(text)
@@ -680,11 +685,14 @@ class Session:
         search_library and read_file say so and search_library takes `library` and `under`."""
         table = tool_table(bool(self.phase()), self.compiled, self.free())
         libs = self.libraries()
-        if not libs:
+        names = self.state.get("neutral")
+        if not libs and not names:
             return table
-        key = (id(table), tuple(lib["name"] for lib in libs))
+        key = (id(table), tuple(lib["name"] for lib in libs), bool(names))
         if getattr(self, "_library_tools", (None, None))[0] != key:
-            self._library_tools = (key, libraries.extend_tools(table, libs))
+            made = libraries.extend_tools(table, libs) if libs else table
+            named = neutral.shown_deep(made, names)  # what the tools say, in the agent's names
+            self._library_tools = (key, made if named == made else named)
         return self._library_tools[1]
 
     def tool_names(self) -> list[str]:
@@ -812,7 +820,7 @@ class Session:
             self._apply_lock(network, 0, None, None)
         except ToolError as exc:
             return {"compiled": False, "seconds": 0.0, "errors": [f"the lock could not be applied: {exc}"]}
-        res = self._service(["compile", str(self.workspace), path, "--model", self.state["model"], "--network", network,
+        res = self._service(["compile", str(self.workspace), path, "--model", self.state["model"], *self._network_args(network),
                              "--claimed", "0"], seconds)
         text = shorten_paths((res.get("messages") or res.get("error") or "").strip(), self.run_dir())
         return {"compiled": bool(res.get("ok")), "seconds": round(time.monotonic() - t0, 1),
@@ -832,8 +840,8 @@ class Session:
         new, pairs = None, {}
         if lock["protected"]:
             try:
-                now = protected_names(self.lean_project, network, claimed_count, certificate,
-                                      plan if isinstance(plan, list) else None)
+                now = protected_names(self.lean_project, neutral.alias_of(network, self.state.get("neutral")) or network,
+                                      claimed_count, certificate, plan if isinstance(plan, list) else None)
             except LockError as exc:
                 raise ToolError(str(exc))
             new, pairs = now["claim"], renames(lock, now)
@@ -924,9 +932,21 @@ class Session:
         for d in drafts:
             dst = (self.path / "drafts" if d["set_apart"] else self.workspace) / d["path"]
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_bytes(d["text"])
+            dst.write_bytes(self._in_agent_names(d["text"]))
         self.state["drafts"] = [{k: v for k, v in d.items() if k != "text"} for d in drafts]
         self._save()
+
+    def _in_agent_names(self, data: bytes) -> bytes:
+        """A module that comes from outside this run's sessions (a start draft, a module carried from an earlier
+        run, a replacement) as this run's agent names things: in a run with neutral names, the network's own
+        module names become the alias's (core.open_lane.neutral). A module written in this run is unchanged."""
+        names = self.state.get("neutral")
+        if not names:
+            return data
+        try:
+            return neutral.shown(data.decode("utf-8"), names).encode("utf-8")
+        except UnicodeDecodeError:
+            return data
 
     def _carry(self, carried: list[dict], log=None) -> None:
         """Put the carried modules in the workspace and compile them there, in import order (not charged). A
@@ -943,11 +963,11 @@ class Session:
                 data = Path(r["with"]).read_bytes()
                 replaced[m["path"]] = {"replaces_sha256": r["replaces_sha256"], "sha256": hashlib.sha256(data).hexdigest(),
                                        "note": r.get("note") or ""}
-            dst.write_bytes(data)
+            dst.write_bytes(self._in_agent_names(data))
         out = []
         for m in carried:
             t0 = time.monotonic()
-            cmd = ["compile", str(self.workspace), m["path"], "--model", self.state["model"], "--network", m["network"],
+            cmd = ["compile", str(self.workspace), m["path"], "--model", self.state["model"], *self._network_args(m["network"]),
                    "--claimed", str(m["claimed_count"])]
             if m["certificate"]:
                 cpath = self.path / "carried_certificate.json"
@@ -1082,6 +1102,12 @@ class Session:
         except ValueError:
             return {"status": "error", "ok": False, "error": f"the service failed: {(err or out)[-1500:]}"}
 
+    def _network_args(self, network: str) -> list[str]:
+        """The network of a compile, as the service is told it: its own id, and in a run with neutral names the
+        alias its protected modules are named for (the service's --as, policy v23: Protected.N_model)."""
+        alias = neutral.alias_of(network, self.state.get("neutral"))
+        return ["--network", network] + (["--as", alias] if alias else [])
+
     def _network(self, network: str) -> dict:
         if network not in self.state["networks"]:
             raise ToolError(f"{network!r} is not one of this run's networks: {sorted(self.state['networks'])}")
@@ -1186,7 +1212,7 @@ class Session:
             src.write_text(source)  # saved before anything runs: a compile that is stopped loses nothing
             saved = {"lines": len(source.splitlines()), "sha256": hashlib.sha256(source.encode()).hexdigest()[:16]}
             self._apply_lock(network, claimed_count, certificate, plan)
-            cmd = ["compile", str(self.workspace), path, "--model", self.state["model"], "--network", network, "--claimed", str(claimed_count)]
+            cmd = ["compile", str(self.workspace), path, "--model", self.state["model"], *self._network_args(network), "--claimed", str(claimed_count)]
             if certificate:
                 cpath = self.path / "certificate.json"
                 cpath.write_text(json.dumps(certificate))
@@ -1834,6 +1860,7 @@ class Session:
                         "model": self.state["model"], "network": network, "claimed_count": claimed_count,
                         "theorem": theorem, "modules": modules}
             # a proof whose checker the service runs claims no count and names no theorem but its soundness theorem
+            manifest["network_as"] = neutral.alias_of(network, self.state.get("neutral"))  # None in a run with real names
             manifest = {key: value for key, value in manifest.items() if value is not None}
             if scored is not None:
                 manifest["scored"] = scored
@@ -2135,12 +2162,21 @@ class Session:
         extra = sorted(set(arguments) - allowed)
         if extra:
             raise ToolError(f"{tool} does not take {extra}")
+        names = self.state.get("neutral")
+        if names:  # the agent's names (core.open_lane.neutral): its `model` is the run's network, and its path of
+            # the worked example the Lean project's; everything a tool answers goes back in its names
+            arguments = dict(arguments)
+            if "network" in arguments:
+                arguments["network"] = neutral.hidden_network(arguments["network"], names)
+            if tool == "read_file" and "path" in arguments:
+                arguments["path"] = neutral.hidden_path(arguments["path"], names)
         try:
-            return fn(**arguments)
+            return neutral.shown_deep(fn(**arguments), names)
         except ToolError as exc:  # a refusal says the time left too, as every answer does
+            exc = ToolError(neutral.shown(str(exc), names))
             left = self.seconds_left()
             if left is None or left <= 0:
-                raise
+                raise exc from None
             raise ToolError(f"{exc} ({left:.0f} s of this session left)") from None
 
 

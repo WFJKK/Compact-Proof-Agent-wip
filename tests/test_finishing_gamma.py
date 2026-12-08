@@ -96,7 +96,7 @@ def _cfg(tmp_path: Path, **top) -> Path:
     project = project_with_the_example(tmp_path)
     cfg = {"extends": str(REPO_ROOT / "config" / "pilot" / "base.yaml"), "run_id": "x", "model": "tests/max2_ladder",
            "backend": "fake", "rounds_max": 2, "runs_dir": str(tmp_path / "runs"), "networks": [A],
-           "open_lane": {"lean_project": str(project), "work_dir": str(tmp_path / "work"), "workflow_mode": "free",
+           "open_lane": {"lean_project": str(project), "work_dir": str(tmp_path / "work"), "workflow_mode": "free", "neutral_names": True,
                          "instance": "compiled"}, **top}
     p = tmp_path / "cfg.yaml"
     p.write_text(yaml.safe_dump(cfg))

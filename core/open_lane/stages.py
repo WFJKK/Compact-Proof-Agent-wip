@@ -45,7 +45,7 @@ from ..scoring import charge_per_input, gamma_of, with_gamma
 from .lock import LockError, LockUnread, read_lock
 from .prompt import static_values
 from .records import proof_records
-from . import answer, workflow
+from . import answer, neutral, workflow
 from .session import Session
 
 STAGES = ("seed_check", "scaling", "code_review")
@@ -542,7 +542,8 @@ def run_stages(ctx, backend, check_entry: dict | None, why: str, run_round) -> N
         if fresh and not backend.available((k - 1) * per_round):
             ctx.log(f"the {backend.name} backend has no more responses; {name} (round {k}) is left for a resume")
             return
-        prompt = Prompt.from_json(saved) if saved is not None else build_stage_prompt(cfg, ctx.folder, run, k, name, state, entry)
+        prompt = Prompt.from_json(saved) if saved is not None else neutral.shown_prompt(
+            build_stage_prompt(cfg, ctx.folder, run, k, name, state, entry), neutral.of_run(cfg, [entry["id"]]))
         if saved is None:
             ctx.log(f"  {name}: prompt of about {prompt.stats['tokens_estimate']:,} tokens")
         stage_ctx = dataclasses.replace(ctx, entries=[entry])

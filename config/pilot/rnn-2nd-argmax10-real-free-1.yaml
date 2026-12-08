@@ -8,3 +8,4 @@ extends: rnn-2nd-argmax10-real-ptl-1.yaml
 run_id: rnn-2nd-argmax10-real-free-1
 open_lane:
   workflow_mode: free
+  neutral_names: true  # the agent is shown the network as `model` (core/open_lane/neutral.py)

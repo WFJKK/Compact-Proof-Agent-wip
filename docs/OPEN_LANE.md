@@ -365,6 +365,15 @@ their text). The pipeline reads none of the reasoning: the answer and the receip
 `library_uses.json` lists the theorems of the run's libraries (MechLib) that an accepted proof uses, by file,
 with the constants of the proof that mention them ([decisions/libraries.md](decisions/libraries.md)).
 
+### Neutral names (8 December 2026)
+
+`open_lane.neutral_names: true`, which every free run must set: the agent is shown its network as `model` (the
+prompt, the tools, the Lean module it imports, `Protected.N_model`) and the worked example as
+`example_run/ExampleRun`, never by the repository's names, which say what a network was trained to do. The run's
+records (manifests, receipts, the archive, the report) keep the real names, and a receipt gives both
+(`network`, `network_as`). It needs the Lean service's policy v23. How it is done, and what it does not hide:
+docs/decisions/agent-told-nothing.md, "Neutral names".
+
 ### gamma (7 December 2026)
 
 `finishing_gamma` (top level of a run's settings, default 1) weighs what a proof leaves uncertified:

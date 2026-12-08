@@ -58,7 +58,7 @@ def _cfg(tmp_path: Path, model: str = "tests/max2_ladder", **open_lane) -> dict:
             (project / rel).write_text("-- a stand-in")
     return {"extends": str(REPO_ROOT / "config" / "pilot" / "base.yaml"), "run_id": "x", "model": model, "backend": "fake",
             "rounds_max": 3, "runs_dir": str(tmp_path / "runs"), "networks": [NETS[model]],
-            "open_lane": {"lean_project": str(project), "work_dir": str(tmp_path / "work"), "workflow_mode": "free",
+            "open_lane": {"lean_project": str(project), "work_dir": str(tmp_path / "work"), "workflow_mode": "free", "neutral_names": True,
                           "instance": "compiled", **open_lane}}
 
 
@@ -101,7 +101,7 @@ def test_the_runs_prepared_for_the_free_workflow_are_their_bases_but_for_the_mod
         base = load_run_config(REPO_ROOT / "config" / "pilot" / raw.split("extends: ", 1)[1].split()[0])
         assert workflow.mode(cfg) == "free" and workflow.mode(base) == "python_then_lean"
         differ = {k for k in set(cfg["open_lane"]) | set(base["open_lane"]) if cfg["open_lane"].get(k) != base["open_lane"].get(k)}
-        assert differ == {"workflow_mode"}, (name, differ)
+        assert differ == {"workflow_mode", "neutral_names"}, (name, differ)  # and the agent's names for the network
         assert {k for k in cfg if k != "open_lane" and cfg[k] != base[k]} == {"run_id"}
         assert cfg["rounds_max"] == base["rounds_max"] and cfg["open_lane"]["libraries"] == ["mathlib", "mechlib-plus"]
         assert len(cfg["networks"]) == 1 and cfg["metric"] == "cost_of_finishing"
@@ -196,7 +196,7 @@ def test_a_free_session_holds_the_checkers_rules_as_a_file_the_agent_reads(tmp_p
     for part in ("# The checker's rules", "## 2. The statement, which must match exactly",
                  "CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → n ≤ numCorrect graph w task",
                  "CostM.exec (D p Interp.counting)", "## 4. What a checker may use", "## 5. Limits", "## 7. Submission format",
-                 f'submit_candidate(network="{A}", modules=["Candidate/MyChecker.lean"]', "## 8. Worked example"):
+                 'submit_candidate(network="model", modules=["Candidate/MyChecker.lean"]', "## 8. Worked example"):
         assert part in text, part
     assert "{" not in text.replace('scored={"checker"', "").replace("⟨", "") or placeholders(text) == set()
     assert s.state["guide"] == ["guide/checker.md"] and (s.path / "guide" / "checker.md").is_file()
@@ -257,7 +257,7 @@ def test_a_free_run_on_stand_ins_round_by_round(tmp_path, monkeypatch):
         call("submit_candidate", network=A, modules=["Candidate/Col.lean"], scored=SCORED),
     ], "response": "CLAIM: scored.\nWHY IT HELPS: columns.\nNOTES: none."}
     r3 = {"calls": [], "response": "CLAIM: nothing more.\nWHY IT HELPS: -\nNOTES: none."}
-    path = compiled_run(tmp_path, monkeypatch, [r1, r2, r3], rounds_max=3, workflow_mode="free")
+    path = compiled_run(tmp_path, monkeypatch, [r1, r2, r3], rounds_max=3, workflow_mode="free", neutral_names=True)
     lines: list[str] = []
     ctx = loop.start(path, log=lines.append)
     loop.drive(ctx)
@@ -273,7 +273,8 @@ def test_a_free_run_on_stand_ins_round_by_round(tmp_path, monkeypatch):
         assert meta["template"] == "open_lane_free_v1" and meta["phase"] == "free" and meta["workflow_mode"] == "free"
         assert placeholders(p) <= {"MyChecker"} or not placeholders(p)  # every slot is filled
         assert p.startswith("GOAL\nFind a mechanistic property of this network\u2019s computation")
-        assert f"Network: {A}. Sizes: " in p and "Examples (input, correct label): [" in p
+        assert "Network: model. Sizes: " in p and "Examples (input, correct label): [" in p
+        assert A not in p and "max2_ladder" not in p and "`import Protected.N_model`" in p  # the agent's names, not the repo's
         assert "L = E + checker bill + number of certificate entries\nF = L + γ × c × max(0, K − C)\nScore = B / best F" in p
         assert ", γ=1.\n" in p  # the score as it always was, unless the run sets finishing_gamma
         assert f"T={entry['n_inputs']:,}, K={entry['real_correct']:,} (exact: the network run on every input), E={entry['E']:,}" in p
