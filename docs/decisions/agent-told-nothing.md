@@ -163,6 +163,31 @@ what it was. What a claude.ai login adds beyond the request stays for `core.open
 Runs started from a terminal on the Mac had nothing of a Claude Code session in their environment; the check
 now tests that instead of assuming it.
 
+### What a login's command line sends (8 December 2026)
+
+The first run under a login since the check exists (the Mac, `linear-max4-free-smoke-opus`) stopped at it, for
+two forms the check had guessed wrong. No model was asked.
+
+Measured the same day in a cloud session: a login's command line (no `--bare`) with a stand-in key through a
+helper, against the stand-in, with Claude Code 2.1.332, 2.1.337 and 2.1.339, alone and with a session's seven
+tools. Besides the billing header, the CLI's line, the run's system prompt, the prompt and the run's tools, the
+CLI sends one thing: its note on the environment, as a system message after the prompt. Under `--bare` that
+message is empty. The note's lines:
+
+- the heading and one opening line;
+- the working folder (a temporary folder named `cpl-claude-code-...`), whether it is a git repository, the
+  platform, the shell and the system's version;
+- two fixed lines on handling files a session downloads (this session has none);
+- the model's name and ID with its knowledge cutoff, and the date.
+
+So a session under a login is told the model's name and the date, and a session under an API key is not.
+Neither is told anything of the network.
+
+The check now takes that message when every line has its form (`ENV_MESSAGE_LINE`, `ENV_MESSAGE_FIXED` in
+`isolation.py`), and names in full a line that has none. The context note's e-mail part is a sentence, "The
+user's email address is ...", found in the CLI's program and not seen in a request here: it is accepted in
+that form or as the address alone, and another form stops the run, shown without the address.
+
 ## Neutral names (8 December 2026)
 
 The repository names a network after what it was trained to do: `max4-v64-s0`, `rnn-2nd-argmax3-real-k1024-s0`.

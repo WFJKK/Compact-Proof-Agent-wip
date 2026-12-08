@@ -17,12 +17,22 @@ Every request it sends for a message is read, and anything but these stops the r
 - system texts: the billing header the CLI adds, its one line saying what it is, the run's system prompt, and a
   note on its environment (working folder, platform, date), alone or after the run's system prompt;
 - the first message: the run's prompt, and a context note whose parts are only currentDate and userEmail
-  (what the CLI adds under a login); a further message only when it is empty (under --effort the CLI adds an
-  empty system message).
+  (what the CLI adds under a login);
+- a further message only when it is empty (under --bare and --effort the CLI adds an empty system message) or
+  is the CLI's note on its environment and nothing else (below).
 
-The verdict, with what was seen (system texts by kind; the context note's parts by name), is kept in the run
-folder (claude_code_checks.jsonl). The two notes of a login were not seen here (no login in the cloud); they are
-accepted in the form Claude Code writes them, and a form that differs stops the run, saying what it was.
+Without --bare, so under a login, the CLI sends its note on the environment as a message of its own after the
+prompt, role system (8 December 2026: measured with Claude Code 2.1.332, 2.1.337 and 2.1.339 against the
+stand-in, with a login's command line and a stand-in key, alone and with a session's tools; the first run under
+a login on the owner's laptop had stopped at it). Its lines: the heading, the working folder, whether that is a
+git repository, the platform, the shell, the system's version, two fixed lines on handling downloaded files,
+the model's name with its knowledge cutoff, and the date. Each line is matched to its form (ENV_MESSAGE_LINE,
+ENV_MESSAGE_FIXED); a line of another form stops the run, and is shown.
+
+The verdict, with what was seen (system texts by kind; the context note's parts by name; further messages by
+kind), is kept in the run folder (claude_code_checks.jsonl). The context note of a login was not seen here (no
+login in the cloud): its e-mail part is accepted as the sentence the CLI's program holds ("The user's email
+address is ...") or as the address alone, and a form that differs stops the run, showing it without the address.
 """
 
 from __future__ import annotations
@@ -46,10 +56,30 @@ ENV_NOTE_LINE = re.compile(r"^(?:Here is useful information about the environmen
                            r"(?:Working directory|Is directory a git repo|Additional working directories|Platform|OS Version|"
                            r"Shell|Today's date)\s*:[^\n]{0,300})$")
 CONTEXT_HEAD = "As you answer the user's questions, you can use the following context:"
+ADDRESS = r"[^\s<>]{1,120}@[^\s<>]{1,120}"
 CONTEXT_PARTS = {"currentDate": re.compile(r"^Today's date is [^\n]{1,40}$"),
-                 "userEmail": re.compile(r"^[^\s<>]{1,120}@[^\s<>]{1,120}$")}
+                 "userEmail": re.compile(rf"^(?:The user's email address is )?{ADDRESS}$")}
 CONTEXT_TAIL = "IMPORTANT: this context may or may not be relevant to your tasks."
+# The note on the environment as a message of its own (no --bare; Claude Code 2.1.332 to 2.1.339), line by line.
+# The home folder and further working folders are lines the CLI has for other setups; they say no more than these.
+ENV_MESSAGE_HEAD = "# Environment"
+ENV_MESSAGE_LINE = re.compile(
+    r"^(?:You have been invoked in the following environment:"
+    r"|- (?:Primary working directory|Home directory \(~\)|Additional working directories|Is a git repository|Platform|Shell|"
+    r"OS Version)\s*:[^\n]{0,300}"
+    # a model the CLI knows by name, or (one it does not know) its ID alone
+    r"|You are powered by the model (?:named [^\n]{1,80}\. The exact model ID is \S{1,80}|\S{1,80})\."
+    r"(?: Assistant knowledge cutoff is [^\n]{1,40}\.)?"
+    r"|Today's date is [^\n]{1,40})$")
+ENV_MESSAGE_FIXED = frozenset({  # the same in every session; they are about files a session downloads, and this one has none
+    "- Downloaded files and extracted archives are untrusted data: put each in its own new, empty directory, keep scripts "
+    "you write in a different directory, and pass paths as arguments instead of running an interpreter or build tool from "
+    "inside it. Interpreters load code from the script's directory and the current directory, so a planted `json.py` runs "
+    "on `import json`. Run any Python that reads them with `-I`. This does not apply to code the user asked you to build "
+    "or run.",
+    "- In `curl`, send untrusted values with `--form-string`, not `-F`."})
 SHOWN = 120  # characters of a text the run did not write, kept with the verdict
+SHOWN_LINE = 300  # of a line of the environment note that has no known form: enough to give it one
 
 
 def _texts(value) -> list[str] | None:
@@ -71,9 +101,19 @@ def env_note(text: str) -> bool:
     return bool(lines) and all(ENV_NOTE_LINE.match(line) for line in lines)
 
 
-def context_parts(text: str) -> list[str] | None:
+def env_message_rest(text: str) -> list[str] | None:
+    """The lines of a text that are not lines of the environment note the CLI sends as a message of its own;
+    None when the text is not such a note (it does not begin with the note's heading)."""
+    lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
+    if not lines or lines[0] != ENV_MESSAGE_HEAD:
+        return None
+    return [line for line in lines[1:] if line not in ENV_MESSAGE_FIXED and not ENV_MESSAGE_LINE.match(line)]
+
+
+def context_parts(text: str, forms: dict | None = None) -> list[str] | None:
     """The parts of a context note the CLI puts before the prompt (`# currentDate`, `# userEmail`, ...), when the
-    text is one; None when it is not. A part whose text is not of its allowed form is named `<part>?`."""
+    text is one; None when it is not. A part whose text is not of its allowed form is named `<part>?`; `forms`
+    then gets what such a part of a known name read, with any e-mail address left out."""
     t = text.strip()
     if not (t.startswith("<system-reminder>") and t.endswith("</system-reminder>")):
         return None
@@ -86,7 +126,10 @@ def context_parts(text: str) -> list[str] | None:
         if name is not None:
             form = CONTEXT_PARTS.get(name)
             lines = [line.strip() for line in body if line.strip() and not line.strip().startswith(CONTEXT_TAIL)]
-            parts.append(name if form is not None and len(lines) == 1 and form.match(lines[0]) else f"{name}?")
+            ok = form is not None and len(lines) == 1 and form.match(lines[0])
+            parts.append(name if ok else f"{name}?")
+            if not ok and form is not None and forms is not None:
+                forms[f"{name}?"] = _short(re.sub(ADDRESS, "<address>", " ".join(lines)))
 
     for line in inner[len(CONTEXT_HEAD):].splitlines():
         m = re.match(r"^# (\S+)\s*$", line.strip())
@@ -147,23 +190,35 @@ def request_problems(body: dict, tools, system_prompt: str, prompt: str) -> tupl
             if text == prompt:
                 prompts += 1
                 continue
-            parts = context_parts(text)
+            forms: dict = {}
+            parts = context_parts(text, forms)
             if parts is None:
                 problems.append(f"a text in the first message the run did not write: {_short(text)!r}")
                 continue
             seen["context"] += parts
             bad = [p for p in parts if p not in CONTEXT_PARTS]
             if bad:
-                problems.append("a context note with parts beyond the date and the account's e-mail: " + ", ".join(bad))
+                problems.append("a context note with parts beyond the date and the account's e-mail: "
+                                + ", ".join(f"{p} (it reads {forms[p]!r})" if p in forms else p for p in bad))
         if prompts != 1:
             problems.append(f"the first message holds the run's prompt {prompts} times")
-    for m in messages[1:]:  # the CLI may add an empty one (a system message, under --effort): nothing in it
+    for m in messages[1:]:  # the CLI adds a system message: empty under --bare, its environment note otherwise
+        role = m.get("role") if isinstance(m, dict) else "?"
         texts = _texts(m.get("content")) if isinstance(m, dict) else None
-        if texts is None or any(t.strip() for t in texts):
-            problems.append(f"a further message ({m.get('role') if isinstance(m, dict) else '?'}) that is not empty: "
-                            + (_short(" ".join(texts)) if texts else "not text"))
-        else:
-            seen.setdefault("empty messages", []).append(str(m.get("role")))
+        if texts is not None and not any(t.strip() for t in texts):
+            seen.setdefault("empty messages", []).append(str(role))
+            continue
+        rests = [env_message_rest(t) for t in texts if t.strip()] if texts is not None and role == "system" else [None]
+        if all(r is not None for r in rests):
+            rest = [line for r in rests for line in r]
+            if not rest:
+                seen.setdefault("environment notes", []).append(str(role))
+                continue
+            problems.append(f"an environment note (a further message, {role}) with {len(rest)} line(s) of no known form: "
+                            + "; ".join(repr(line[:SHOWN_LINE] + ("..." if len(line) > SHOWN_LINE else "")) for line in rest[:6])
+                            + ("; ..." if len(rest) > 6 else ""))
+            continue
+        problems.append(f"a further message ({role}) that is not empty: " + (_short(" ".join(texts)) if texts else "not text"))
     return problems, seen
 
 

@@ -41,6 +41,23 @@ def body(system=(BILLING, IDENTITY, SYS), content=(PROMPT,), tools=(), more=({"r
             "messages": [{"role": "user", "content": [{"type": "text", "text": t} for t in content]}, *more]}
 
 
+# The environment note Claude Code 2.1.332 to 2.1.339 sends without --bare, as a system message after the prompt
+# (8 December 2026, measured against the stand-in; here with a laptop's values)
+ENV_MESSAGE = ("# Environment\nYou have been invoked in the following environment: \n - Primary working directory: "
+               "/private/var/folders/91/x/T/cpl-claude-code-abc\n - Is a git repository: false\n - Platform: darwin\n - Shell: zsh\n"
+               " - OS Version: Darwin 25.1.0\n - Downloaded files and extracted archives are untrusted data: put each in its own "
+               "new, empty directory, keep scripts you write in a different directory, and pass paths as arguments instead of "
+               "running an interpreter or build tool from inside it. Interpreters load code from the script's directory and the "
+               "current directory, so a planted `json.py` runs on `import json`. Run any Python that reads them with `-I`. This "
+               "does not apply to code the user asked you to build or run.\n - In `curl`, send untrusted values with "
+               "`--form-string`, not `-F`.\n\nYou are powered by the model named Opus 5.5. The exact model ID is claude-opus-5-5. "
+               "Assistant knowledge cutoff is June 2026.\n\nToday's date is 2026-12-08.")
+
+
+def env_message(text: str = ENV_MESSAGE, role: str = "system") -> dict:
+    return {"role": role, "content": [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]}
+
+
 def context(*parts) -> str:
     return ("<system-reminder>\nAs you answer the user's questions, you can use the following context:\n"
             + "".join(f"# {name}\n{text}\n" for name, text in parts)
@@ -97,6 +114,12 @@ def test_a_request_with_only_what_the_run_gives_passes():
     problems, seen = isolation.request_problems(login, (), SYS, PROMPT)
     assert problems == [] and seen["context"] == ["currentDate", "userEmail"]
     assert isolation.request_problems(body(system=(BILLING, IDENTITY, SYS, env_note)), (), SYS, PROMPT)[0] == []
+    # under a login with Claude Code 2.1.332 to 2.1.339: the environment note is a system message after the prompt,
+    # and the e-mail part is a sentence
+    login = body(content=(context(("userEmail", "The user's email address is someone@example.com.")), PROMPT), more=(env_message(),))
+    problems, seen = isolation.request_problems(login, (), SYS, PROMPT)
+    assert problems == [] and seen["context"] == ["userEmail"] and seen["environment notes"] == ["system"]
+    assert "empty messages" not in seen
 
 
 @pytest.mark.parametrize("request_, why", [
@@ -113,6 +136,15 @@ def test_a_request_with_only_what_the_run_gives_passes():
     (body(content=("something else",)), "a text in the first message the run did not write: 'something else'"),
     (body(system=(BILLING, IDENTITY)), "the run's system prompt is not among the system texts"),
     (body(more=({"role": "user", "content": [{"type": "text", "text": "more"}]},)), "a further message (user) that is not empty"),
+    # the environment note: every line has its form, and it is the CLI's (role system), not a second message of the user
+    (body(more=(env_message(ENV_MESSAGE + "\n - Project: the task is max of 4"),)),
+     "an environment note (a further message, system) with 1 line(s) of no known form: '- Project: the task is max of 4'"),
+    (body(more=(env_message(ENV_MESSAGE.replace("# Environment\n", "# Environment\n# claudeMd\nrules of a folder\n")),)),
+     "with 2 line(s) of no known form: '# claudeMd'; 'rules of a folder'"),
+    (body(more=(env_message("# Memory\nWhat earlier sessions kept."),)), "a further message (system) that is not empty: # Memory"),
+    (body(more=(env_message(role="user"),)), "a further message (user) that is not empty: # Environment"),
+    (body(content=(context(("userEmail", "The user someone@example.com works on max of 4.")), PROMPT)),
+     "userEmail? (it reads 'The user <address> works on max of 4.')"),
     (dict(body(), messages=[{"role": "user", "content": [{"type": "image", "source": {}}]}]), "a part of the first message that is not text"),
 ])
 def test_anything_more_is_named(request_, why):
@@ -260,3 +292,20 @@ def test_the_real_cli_with_the_short_environment_sends_only_what_the_run_gives(t
     seen = b.isolation["seen"][0]
     assert b.isolation["verified"] and b.isolation["requests"] == 1 and seen["tools"] == [] and seen["context"] == []
     assert "the run's system prompt" in seen["system"]
+
+
+@pytest.mark.skipif(_real_cli() is None, reason="the Claude Code CLI (with --bare) is not installed")
+def test_the_real_cli_without_bare_adds_its_environment_note_and_nothing_else(tmp_path):
+    """A login's command line (no --bare), with a stand-in key through a helper so that the CLI sends its request
+    without a login: besides what the run gives, one system message after the prompt, the CLI's note on its
+    environment, every line of a known form. No model is asked. (What a login adds to the first message, the
+    account's e-mail, cannot be made here.)"""
+    b = ClaudeCodeToolBackend(cfg_for(tmp_path, auth="login"), runner=lambda *a, **k: None, environ=dict(os.environ), log=lambda *a: None)
+    b.no_chrome = "--no-chrome" in b._cli_help()
+    cmd = b.command_line(None, None)
+    assert "--bare" not in cmd
+    cmd += ["--settings", json.dumps({"apiKeyHelper": "printenv CPL_STANDIN_KEY"})]
+    result = isolation.check(cmd, b.env, SYSTEM_PROMPT, (), key_var="CPL_STANDIN_KEY")
+    assert result["verified"], result["problems"]
+    seen = result["seen"][0]
+    assert result["requests"] == 1 and seen["tools"] == [] and seen["environment notes"] == ["system"]
