@@ -16,7 +16,9 @@ submit_candidate saves the file with a scored proof (`covered.py` in the submiss
 The pipeline checks it afterwards, deterministically, and records the verdict (`check`):
 
 - the function is run in the sandbox run_python uses, on every input when there are at most FULL of them and
-  otherwise on DRAWN inputs drawn with a fixed seed. Only the marks leave the sandbox;
+  otherwise on DRAWN inputs drawn with a fixed seed. Only the marks leave the sandbox. The text that runs is the
+  one saved with the proof, and it runs as it ran in its session: as the file py/covered.py among the session's
+  py/ files, so a file it reads from beside itself is found, and the files it imports have weights, info and np;
 - outside it, the number of marks is compared with the proof's count: equal on every input, and within what
   drawing explains otherwise;
 - and every marked input must be one the network answers correctly: by the zoo's stored mask of every input
@@ -68,7 +70,7 @@ def function_of(wrong: bool = False) -> str:
     return "covered_wrong" if wrong else "covered"
 
 RECIPE = r'''"""The pipeline's run of a proof's covered function (core.open_lane.covered): the marks, and nothing else."""
-import importlib.util, os, sys
+import builtins, os, sys, types
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -87,11 +89,20 @@ def rows(space, start, stop):
 
 
 def make_proof(weights, info, knob):
-    sys.path.append(os.path.join(HERE, "py"))
-    spec = importlib.util.spec_from_file_location("@@FUNCTION@@", os.path.join(HERE, "given", "@@NAME@@"))
-    mod = importlib.util.module_from_spec(spec)
+    home = os.path.join(HERE, "py")  # the session's py/ files, as run_python has them
+    given = os.path.join(HERE, "given", "@@NAME@@")  # the function's text as it was saved with the proof
+    sys.path.append(home)
+    # The saved text runs where it stood in its session, as py/@@NAME@@, and with what run_python gives a file
+    # of py/. So a file it reads from beside itself (a table it saved, found through __file__) is found, and the
+    # py/ files it imports have weights, info and np too. It ran so when the agent tried it; a check that runs it
+    # from another folder fails on a function that is right (the run of 9 December 2026: full_split.json).
+    builtins.weights, builtins.info, builtins.np = weights, info, np
+    with open(given, encoding="utf-8") as f:
+        source = f.read()
+    mod = types.ModuleType("@@FUNCTION@@")
+    mod.__file__ = os.path.join(home, "@@NAME@@") if os.path.isdir(home) else given
     mod.weights, mod.info, mod.np = weights, info, np
-    spec.loader.exec_module(mod)
+    exec(compile(source, given, "exec"), mod.__dict__)  # an error names the saved text's own lines
     if not callable(getattr(mod, "@@FUNCTION@@", None)):
         raise ValueError("@@NAME@@ defines no function @@FUNCTION@@(inputs)")
     marked = getattr(mod, "@@FUNCTION@@")

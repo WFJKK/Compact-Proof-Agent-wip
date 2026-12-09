@@ -144,6 +144,44 @@ def test_the_function_has_the_weights_the_sizes_and_its_own_python_files(tmp_pat
     assert v["status"] == "ok" and v["marked"] == 0 and v["describes"] is True
 
 
+def test_the_function_runs_as_it_ran_in_its_session(tmp_path):
+    """The check runs the saved text where it stood in its session, as a file of py/: a table it reads from beside
+    itself is found, and a py/ file it imports has weights, info and np as under run_python. The run of 9 December
+    2026 (linear-max4-free-smoke-opus-2, round 2): covered_wrong.py read py/full_split.json through __file__, the
+    check ran it from another folder, and a function that was right counted as unusable."""
+    cfg, folder, entry = _network(tmp_path, "tests/rnn2nd_tiny", "rnn2nd_tiny-v4-s0")  # right on 24 of its 64 inputs
+    right = correct_mask(folder, entry["id"])
+    wrong_rows = [[int(v) for v in row] for row in all_inputs(folder.input_space(entry["setting"]))[~right]]
+    py = tmp_path / "py"
+    py.mkdir()
+    (py / "full_split.json").write_text(json.dumps({"wrong": wrong_rows}))
+    # a helper of py/ that uses np and weights as a session's files may, without importing or being handed them
+    (py / "rows.py").write_text("def as_set(rows):\n    assert sorted(weights) and info['input_space']\n"
+                                "    return set(tuple(int(t) for t in r) for r in np.asarray(rows))\n")
+    code = ("import json, os\nfrom rows import as_set\n_here = os.path.dirname(os.path.abspath(__file__))\n"
+            "def covered_wrong(inputs):\n"
+            "    listed = as_set(json.load(open(os.path.join(_here, 'full_split.json')))['wrong'])\n"
+            "    return np.array([tuple(int(t) for t in row) in listed for row in inputs], dtype=bool)\n")
+    sub = tmp_path / "submission"
+    sub.mkdir()
+    (sub / covered.WRONG_NAME).write_text(code)
+    v = covered.check(cfg, folder, entry, sub, len(wrong_rows), py_dir=py, wrong=True)
+    assert v["status"] == "ok" and v["describes"] is True and (v["marked"], v["marked_right"]) == (40, 0), v
+    # the text that runs is the one saved with the proof, whatever py/ holds under that name by now
+    (py / covered.WRONG_NAME).write_text("def covered_wrong(inputs):\n    return 1 / 0\n")
+    assert covered.check(cfg, folder, entry, sub, len(wrong_rows), py_dir=py, wrong=True)["describes"] is True
+    # without the table the failure is the function's own, and it names the saved text's line
+    (py / "full_split.json").unlink()
+    v = covered.check(cfg, folder, entry, sub, len(wrong_rows), py_dir=py, wrong=True)
+    assert v["status"] == "failed" and "full_split.json" in v["why"] and "given/covered_wrong.py" in v["why"], v
+    # the same for the function of a proof of correct inputs, and with no py/ folder at all
+    code = ("import os\n_here = os.path.dirname(os.path.abspath(__file__))\n"
+            "def covered(inputs):\n    return np.zeros(len(inputs), dtype=bool) | os.path.isfile(os.path.join(_here, 'none.json'))\n")
+    (sub / covered.NAME).write_text(code)
+    assert covered.check(cfg, folder, entry, sub, 0, py_dir=py)["describes"] is True
+    assert covered.check(cfg, folder, entry, sub, 0)["describes"] is True
+
+
 def test_a_large_space_is_checked_on_drawn_inputs(tmp_path):
     cfg, folder, entry = _network(tmp_path)
     space = folder.input_space(entry["setting"])

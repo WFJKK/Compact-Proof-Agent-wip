@@ -90,6 +90,14 @@ and two rounds in place of one (`open_lane.supervisor: 2`; `true` is still one r
   with its first round in it.
 - A file of `py/` that the agent imports in `run_python` finds `weights`, `info` and `np`, as it does when the
   pipeline runs it alone. Before this, importing `py/covered.py` there failed on those names.
+- The other way round (9 December 2026): the pipeline's check runs the saved function as it ran in its session,
+  as the file `py/covered.py` or `py/covered_wrong.py` among the session's `py/` files. Before this it ran a copy
+  from another folder. In the first whole free run on a model (`linear-max4-free-smoke-opus-2`, round 2) the
+  wrongness agent's function read a table it had saved beside it (`py/full_split.json`, found through
+  `__file__`); the check did not find the table and called a function that was right unusable, so the supervisor
+  got the counts without the function. With the fix the same function and table pass on every input: 33,329
+  marked, 33,329 certified wrong, none answered correctly. The files it imports now have `weights`, `info` and
+  `np` in the check too.
 
 The lock is taken after the supervisor, so that a proof of its own can be the one locked. The cost agent and
 the code reviewer then work on whichever proof of correct inputs finishes cheapest, and the report says whose
