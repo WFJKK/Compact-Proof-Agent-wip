@@ -212,6 +212,15 @@ A fourth batch followed (15 statements; 299 in 28 files now). Plain words: secti
 | `GaussianOrthants.lean` (new) | Harris along a direction; Slepian's inequality for upper orthants (Pitt): half-spaces with pairwise nonnegative inner products are positively correlated, for any thresholds, so such a cone has probability at least `2^(-k)` | `mechlib-plus` only |
 
 `GaussianOrthants` gives lower bounds for cones, so it goes with the cone files: `mechlib` leaves out eight files
-now. Still not formalized: the cap in ten dimensions (an incomplete beta function), Šidák's inequality for slabs
-(two slabs need a one-dimensional unimodality argument on top of this machinery; more slabs need Anderson's
-theorem), Gaussian concentration for Lipschitz functions, and the Gaussian correlation inequality.
+now.
+
+Then Šidák's inequality for two slabs (4 statements; 303 in 28 files now). Plain words: sections 17 and 28.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `NormalDensity.lean` | `φ` larger nearer 0; a window `[-c, c]` shifted by `m` catches less of `N(0, v)` as `|m|` grows | both |
+| `GaussianOrthants.lean` | Šidák for two slabs: `P(|u·x| ≤ a) P(|v·x| ≤ c) ≤ P(both)`, for any directions and widths; the proof rotates `u` onto a coordinate, slices, and applies Chebyshev's integral inequality | `mechlib-plus` only |
+
+Still not formalized: the cap in ten dimensions (an incomplete beta function), Šidák's inequality for more than
+two slabs (it needs Anderson's theorem), Gaussian concentration for Lipschitz functions, and the Gaussian
+correlation inequality.

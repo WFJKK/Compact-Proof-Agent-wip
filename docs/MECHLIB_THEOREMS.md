@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 299 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/6589c903283de8fa476656504b6782d5c75a27e8/MechLib/INDEX.md) of the Lean project.
+All 303 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/8ea68277144dad9b94ba07fb28c4075bdfe0e1c6/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -30,7 +30,7 @@ How to read this:
 | 14. Probabilities of events, through pieces | `MechLib/Events.lean` | 7 |
 | 15. Normal inputs through a linear layer | `MechLib/GaussianLinear.lean` | 15 |
 | 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 9 |
-| 17. The normal density, moments through ReLU and brackets for Φ | `MechLib/NormalDensity.lean` | 31 |
+| 17. The normal density, moments through ReLU and brackets for Φ | `MechLib/NormalDensity.lean` | 34 |
 | 18. Thin slabs and near ties under normal inputs | `MechLib/GaussianSlabs.lean` | 5 |
 | 19. Rational brackets for arcsin, sine, cosine and √(2π) | `MechLib/TrigBounds.lean` | 5 |
 | 20. The size of a normal vector | `MechLib/ChiSquare.lean` | 9 |
@@ -41,8 +41,8 @@ How to read this:
 | 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 7 |
 | 26. The top two of exchangeable numbers (close to the real-input networks) | `MechLib/OrderStatistics.lean` | 7 |
 | 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 5 |
-| 28. Half-spaces positively correlated: Harris and Slepian (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 2 |
-| Total | 28 files | 299 |
+| 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 3 |
+| Total | 28 files | 303 |
 
 ## 1. ReLU
 
@@ -298,7 +298,7 @@ How to read this:
 
 ## 17. The normal density, moments through ReLU and brackets for Φ
 
-`MechLib/NormalDensity.lean`, 31 statements. `φ(z) = exp(−z²/2)/√(2π)` is the standard normal density and `Φ` its distribution function (section 3).
+`MechLib/NormalDensity.lean`, 34 statements. `φ(z) = exp(−z²/2)/√(2π)` is the standard normal density and `Φ` its distribution function (section 3).
 
 - `gaussianPDFReal_le`: The density is at most `1/√(2π)`.
 - `normalCdf_sub_le`: So `Φ` grows slowly: `Φ(b) − Φ(a) ≤ (b − a)/√(2π)` for `a ≤ b`.
@@ -331,6 +331,9 @@ How to read this:
 - `mul_normalPdf_le_normalCdf_sub`: and `(b − a)·φ(b) ≤ Φ(b) − Φ(a)`. Cutting an interval into pieces brackets `Φ` anywhere by rationals, given rational brackets for `exp` (Mathlib's `Real.exp_bound`).
 - `normalCdf_sub_le_mul_normalPdf_of_nonpos`: On `[a, b]` with `b ≤ 0`: `Φ(b) − Φ(a) ≤ (b − a)·φ(b)`.
 - `mul_normalPdf_le_normalCdf_sub_of_nonpos`: and `(b − a)·φ(a) ≤ Φ(b) − Φ(a)`.
+- `normalPdf_le_of_abs_le`: `φ` is larger nearer 0: `|y| ≤ |x|` gives `φ(x) ≤ φ(y)`.
+- `normalCdf_window_antitone`: A window of width `2c` catches less of the normal law the farther its centre is from 0: `Φ(c − m) − Φ(−c − m)` decreases in `m ≥ 0`.
+- `gaussianReal_real_abs_add_le_anti`: For `Z ~ N(0, v)` (`v = 0` allowed): `P(|m + Z| ≤ c)` decreases in `|m|`.
 
 ## 18. Thin slabs and near ties under normal inputs
 
@@ -476,9 +479,10 @@ How to read this:
 - `stdGaussianPi_fin_three_cap`: In three dimensions, around the first axis: `P(c‖x‖ ≤ x₀) = (1 − c)/2` for `0 < c ≤ 1` (Archimedes: on the sphere, the height is uniform on `[−1, 1]`).
 - `stdGaussianPi_fin_three_cap_unit`: The same around any unit vector `u`: `P(c‖x‖ ≤ u·x) = (1 − c)/2`.
 
-## 28. Half-spaces positively correlated: Harris and Slepian (close to the real-input networks)
+## 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks)
 
-`MechLib/GaussianOrthants.lean`, 2 statements. Independent standard normal inputs.
+`MechLib/GaussianOrthants.lean`, 3 statements. Independent standard normal inputs.
 
 - `stdGaussianPi_real_halfspace_mul_le_inter`: Harris along a direction: if a set `E` grows in the direction of a unit vector `u` (moving a point of `E` along `u` keeps it in `E`), then `P(b ≤ u·x)·P(E) ≤ P(b ≤ u·x and x ∈ E)`.
 - `stdGaussianPi_real_prod_le_forall`: Slepian's inequality for upper orthants (Pitt): if the directions `w_j` have pairwise nonnegative inner products, then `∏_j P(w_j·x ≥ b_j) ≤ P(w_j·x ≥ b_j for every j)`, for any thresholds. With all `b_j = 0` and nonzero `w_j`, a cone cut out by `k` such half-spaces has probability at least `2^(−k)`.
+- `stdGaussianPi_real_slab_mul_le_inter`: Šidák for two slabs: for a unit vector `u`, any direction `v` and any widths `a`, `c`: `P(|u·x| ≤ a)·P(|v·x| ≤ c) ≤ P(|u·x| ≤ a and |v·x| ≤ c)`, whatever the angle between `u` and `v`. Knowing that one weighted sum is small makes it no less likely that another is small.
