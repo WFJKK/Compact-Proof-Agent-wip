@@ -1,0 +1,28 @@
+# Continues run rnn-2nd-argmax3-real-free-fable52-g1-r3 (10 December 2026, the free workflow on
+# rnn-2nd-argmax3-real-k1024-s0, started with the Lean service at 876c0df and stopped during round 2, so round 1
+# is what it hands on) with the Lean service at 09642d5, which that run cannot resume with: MechLib holds 314
+# statements in place of 284 (docs/MECHLIB_THEOREMS.md). The continuation starts from round 1's accepted modules,
+# the last session's drafts and Python files, its notes and the research folder (docs/OPEN_LANE.md, "Continuing an
+# earlier run"), runs two proof rounds, so three in all as planned, and then the wrongness, supervisor, cost and
+# code-review sessions.
+#
+# The earlier run must be in runs_dir. On the Mac, with no run going: pull both repositories and build the Lean
+# project, then the dry start (no agent and no API call: READY or NOT READY):
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax3-real-free-1-continue.yaml \
+#       --sandbox seatbelt --check
+#
+# and the run:
+#
+#     python3 -m core.loop run --config config/pilot/rnn-2nd-argmax3-real-free-1-continue.yaml \
+#       --run-id rnn-2nd-argmax3-real-free-fable52-g1-r3-2 --set agent_model=claude-fable-5-2 \
+#       --set effort=xhigh --set rounds_max=2 --sandbox seatbelt --auth api_key
+extends: rnn-2nd-argmax3-real-free-1.yaml
+run_id: rnn-2nd-argmax3-real-free-1-continue
+open_lane:
+  start_drafts: []
+  continue_from: rnn-2nd-argmax3-real-free-fable52-g1-r3
+  continue_note: |
+    The Lean service has changed since the earlier run: MechLib, the library of general theorems,
+    holds more theorems now, and its INDEX lists them all. The earlier run's receipts came from the
+    service it ran with.

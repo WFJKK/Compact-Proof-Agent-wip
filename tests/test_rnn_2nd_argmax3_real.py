@@ -366,3 +366,36 @@ def test_the_free_run_takes_a_proof_of_wrong_cells_from_the_real_service(tmp_pat
     p3 = run.read(3, "prompt.md")
     assert "A proof of wrong cells is submitted with \"claim\": \"wrong\" in its scored block, and its module imports " \
         "CompactCheck.SpecWrongReal." in p3
+
+
+def test_the_continuation_of_the_free_run_loads_and_names_a_run_it_can_continue(tmp_path):
+    """config/pilot/rnn-2nd-argmax3-real-free-1-continue.yaml goes on with the free run of 10 December: the same
+    model, networks and libraries, no start drafts, and an earlier run with one complete proof round (round 1, with
+    round 2 stopped before its end) is one it can continue."""
+    import yaml
+
+    from core.open_lane import continuation
+    from core.run_config import load_run_config
+
+    earlier = "rnn-2nd-argmax3-real-free-fable52-g1-r3"
+    overrides = {"agent_model": "claude-fable-5-2", "effort": "xhigh", "rounds_max": 2, "auth": "api_key",
+                 "sandbox": "seatbelt", "runs_dir": str(tmp_path)}
+    cfg = load_run_config(REPO / "config/pilot/rnn-2nd-argmax3-real-free-1-continue.yaml",
+                          run_id=earlier + "-2", overrides=overrides)
+    base = load_run_config(REPO / "config/pilot/rnn-2nd-argmax3-real-free-1.yaml", run_id=earlier,
+                           overrides={**overrides, "rounds_max": 3})
+    ol = cfg["open_lane"]
+    assert ol["continue_from"] == earlier and ol["start_drafts"] == [] and ol["workflow_mode"] == "free"
+    assert (cfg["model"], cfg["networks"]) == (base["model"], base["networks"])
+    assert ol["libraries"] == base["open_lane"]["libraries"] == ["mathlib", "mechlib-plus"]
+    assert (ol["wrongness"], ol["supervisor"], ol["cost"], ol["code_review"]) == (2, 2, True, True)
+    assert cfg["api_budget"] == {"run_usd": 200, "round_usd": 40} and cfg["rounds_max"] == 2
+    # an earlier run as the Mac has it: round 1 done, round 2 stopped
+    run = tmp_path / earlier
+    for k in (0, 1, 2):
+        (run / f"round_00{k}").mkdir(parents=True)
+    (run / "round_000" / "DONE").write_text("")
+    (run / "round_001" / "DONE").write_text("")
+    (run / "config.yaml").write_text(yaml.safe_dump(base))
+    assert continuation.proof_rounds(run) == ([1], [2])
+    assert continuation.check_parent(cfg, tmp_path / cfg["run_id"]) == []
