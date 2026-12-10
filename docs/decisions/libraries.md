@@ -157,7 +157,7 @@ To the agent both views read the same (title MechLib, the same note); only the n
 ## Probabilities under normal inputs (10 December 2026)
 
 Five files were added to MechLib (66 statements; 233 in 21 files now), all proved on the standard axioms and
-built against Mathlib alone. Plain-words list: `docs/MECHLIB_THEOREMS.md`, sections 14 to 16, 23 and 24.
+built against Mathlib alone. Plain-words list: `docs/MECHLIB_THEOREMS.md`, sections 14 to 16, 24 and 25.
 
 | File | What it holds | View |
 | --- | --- | --- |
@@ -174,7 +174,7 @@ prepared runs name `mechlib-plus` and get all of it. Nothing else changed in the
 paths, and the note the agent reads says "numbers, finite sums, functions, matrices and probability measures".
 
 Four more files came the same afternoon (33 statements; 266 in 25 files now), proved and built the same way.
-Plain words: sections 17 to 19 and 25.
+Plain words: sections 17 to 19 and 26.
 
 | File | What it holds | View |
 | --- | --- | --- |
@@ -186,3 +186,16 @@ Plain words: sections 17 to 19 and 25.
 `OrderStatistics` is close to the networks whose label is a position by size (the second largest of 3 or of 10
 numbers), so `mechlib` leaves it out as well: six files now. The other three are tools for any network on
 normal inputs. No file `mechlib` serves names a file it leaves out, in its imports or in its text.
+
+A third batch followed in the evening (18 statements; 284 in 27 files now). Plain words: sections 17, 18, 20
+and 27.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `ChiSquare.lean` (new) | the size of a normal vector: `E[exp(l Z²)] = 1/√(1 - 2l)`, its power for a sum of squares, and Chernoff's two tails `P(‖x‖² ≥ ns)`, `P(‖x‖² ≤ ns) ≤ (√(s e^(1-s)))ⁿ` | both |
+| `NormalDensity.lean` | Gordon's lower bound on the tail, `t φ(t)/(1 + t²)`; the density's helpers made public | both |
+| `GaussianSlabs.lean` | a slab and near ties relative to the size of the input, through the chi-square tail | both |
+| `GaussianCaps.lean` (new) | when a cap of directions around a unit vector lies in a half-space through the origin, and so in a cone cut out by such half-spaces | `mechlib-plus` only |
+
+`GaussianCaps` belongs with the cone files, so `mechlib` leaves it out: seven files now. The exact probability of
+a cap is a regularized incomplete beta function of `c²`; it is not in the library yet.
