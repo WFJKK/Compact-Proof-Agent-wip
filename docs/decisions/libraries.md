@@ -157,7 +157,7 @@ To the agent both views read the same (title MechLib, the same note); only the n
 ## Probabilities under normal inputs (10 December 2026)
 
 Five files were added to MechLib (66 statements; 233 in 21 files now), all proved on the standard axioms and
-built against Mathlib alone. Plain-words list: `docs/MECHLIB_THEOREMS.md`, sections 14 to 16, 20 and 21.
+built against Mathlib alone. Plain-words list: `docs/MECHLIB_THEOREMS.md`, sections 14 to 16, 23 and 24.
 
 | File | What it holds | View |
 | --- | --- | --- |
@@ -172,3 +172,17 @@ angles ARC used for the 3-number network), so `mechlib` leaves them out, as it l
 the shortcuts of Gross et al.: a run on `mechlib` measures whether the agent finds that route by itself. The
 prepared runs name `mechlib-plus` and get all of it. Nothing else changed in the pipeline: `exclude` gained two
 paths, and the note the agent reads says "numbers, finite sums, functions, matrices and probability measures".
+
+Four more files came the same afternoon (33 statements; 266 in 25 files now), proved and built the same way.
+Plain words: sections 17 to 19 and 25.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `NormalDensity.lean` | the density `φ` and its tail integrals; the mean and second moment of ReLU of a normal number; `Φ(b) - Φ(a) ≤ (b - a)/√(2π)`; rational brackets for `Φ` near 0; the Mills bound on the tail | both |
+| `GaussianSlabs.lean` | a slab of half-width `t` around a hyperplane has probability at most `2t/(‖w‖√(2π))`; unions of slabs; near ties of two coordinates | both |
+| `TrigBounds.lean` | rational brackets for cos, sin, arcsin and `√(2π)` | both |
+| `OrderStatistics.lean` | which two positions hold the largest values; for exchangeable numbers without ties, each ordered pair with probability `1/(n(n-1))` | `mechlib-plus` only |
+
+`OrderStatistics` is close to the networks whose label is a position by size (the second largest of 3 or of 10
+numbers), so `mechlib` leaves it out as well: six files now. The other three are tools for any network on
+normal inputs. No file `mechlib` serves names a file it leaves out, in its imports or in its text.

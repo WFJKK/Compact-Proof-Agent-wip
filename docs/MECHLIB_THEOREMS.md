@@ -1,15 +1,15 @@
 # MechLib in plain words
 
-All 233 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/b96b1e6febec2ba3c4c721b270f009bf185479d2/MechLib/INDEX.md) of the Lean project.
+All 266 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/72a4901251b84a59de9edb001afb658873239552/MechLib/INDEX.md) of the Lean project.
 
-A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 17 to 21 (`[mathlib, mechlib]`), which it then cannot search, read or import.
+A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 20 to 25 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
 How to read this:
 
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 16 sections are building blocks: facts about one component, and (sections 14 to 16) about probabilities of events, normal inputs through a linear layer, and means and variances. Sections 17 to 19 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 20 and 21 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities.
+- The first 19 sections are building blocks: facts about one component, and (sections 14 to 19) about probabilities of events, normal inputs through a linear layer, means and variances, the normal density, thin slabs, and rational brackets for arcsines. Sections 20 to 22 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 23 and 24 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities. Section 25 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -30,12 +30,16 @@ How to read this:
 | 14. Probabilities of events, through pieces | `MechLib/Events.lean` | 7 |
 | 15. Normal inputs through a linear layer | `MechLib/GaussianLinear.lean` | 15 |
 | 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 7 |
-| 17. Mean plus difference (a shortcut of Gross et al.) | `MechLib/MeanDiff.lean` | 12 |
-| 18. Row spread through a product (a shortcut of Gross et al.) | `MechLib/RowSpread.lean` | 7 |
-| 19. Which arrangement is the worst case (a shortcut of Gross et al.) | `MechLib/Rearrange.lean` | 7 |
-| 20. Positively homogeneous maps and cones (close to the real-input networks) | `MechLib/Homogeneous.lean` | 30 |
-| 21. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 7 |
-| Total | 21 files | 233 |
+| 17. The normal density, moments through ReLU and brackets for Φ | `MechLib/NormalDensity.lean` | 18 |
+| 18. Thin slabs and near ties under normal inputs | `MechLib/GaussianSlabs.lean` | 3 |
+| 19. Rational brackets for arcsin, sine, cosine and √(2π) | `MechLib/TrigBounds.lean` | 5 |
+| 20. Mean plus difference (a shortcut of Gross et al.) | `MechLib/MeanDiff.lean` | 12 |
+| 21. Row spread through a product (a shortcut of Gross et al.) | `MechLib/RowSpread.lean` | 7 |
+| 22. Which arrangement is the worst case (a shortcut of Gross et al.) | `MechLib/Rearrange.lean` | 7 |
+| 23. Positively homogeneous maps and cones (close to the real-input networks) | `MechLib/Homogeneous.lean` | 30 |
+| 24. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 7 |
+| 25. The top two of exchangeable numbers (close to the real-input networks) | `MechLib/OrderStatistics.lean` | 7 |
+| Total | 25 files | 266 |
 
 ## 1. ReLU
 
@@ -287,7 +291,48 @@ How to read this:
 - `variance_relu_le`: So `Var(ReLU(X)) ≤ Var(X)`.
 - `relu_integral_le_integral_relu`: Jensen for ReLU: `ReLU(E[X]) ≤ E[ReLU(X)]`.
 
-## 17. Mean plus difference (a shortcut of Gross et al.)
+## 17. The normal density, moments through ReLU and brackets for Φ
+
+`MechLib/NormalDensity.lean`, 18 statements. `φ(z) = exp(−z²/2)/√(2π)` is the standard normal density and `Φ` its distribution function (section 3).
+
+- `gaussianPDFReal_le`: The density is at most `1/√(2π)`.
+- `normalCdf_sub_le`: So `Φ` grows slowly: `Φ(b) − Φ(a) ≤ (b − a)/√(2π)` for `a ≤ b`.
+- `normalPdf`: Definition: `φ(z) = exp(−z²/2)/√(2π)`.
+- `normalPdf_def`: The formula for `φ`.
+- `normalPdf_eq_gaussianPDFReal`: `φ` is Mathlib's density of `N(0, 1)`.
+- `normalPdf_nonneg`: `φ(z) ≥ 0`.
+- `normalPdf_neg`: `φ(−z) = φ(z)`.
+- `normalPdf_zero`: `φ(0) = 1/√(2π)`.
+- `integral_Ioi_mul_normalPdf`: The integral of `z φ(z)` from `a` to infinity is `φ(a)`.
+- `integral_Ioi_normalPdf`: The integral of `φ` from `a` to infinity is `Φ(−a)`.
+- `integral_Ioi_sq_mul_normalPdf`: The integral of `z² φ(z)` from `a` to infinity is `a φ(a) + Φ(−a)`.
+- `gaussianReal_eq_map_std`: `N(m, v)` is the law of `√v·z + m` for a standard normal `z`.
+- `integral_relu_gaussianReal`: For `X ~ N(m, v)` with `v ≠ 0` and `σ = √v`: `E[ReLU(X)] = σ φ(m/σ) + m Φ(m/σ)`. The mean of a unit after ReLU when its input is normal.
+- `integral_relu_sq_gaussianReal`: `E[ReLU(X)²] = (m² + v) Φ(m/σ) + m σ φ(m/σ)`. With the mean, this gives the variance after ReLU.
+- `exp_neg_le_one_sub_add_sq_div_two`: `exp(−u) ≤ 1 − u + u²/2` for `u ≥ 0`.
+- `normalCdf_ge_taylor`: A rational lower bracket near 0: `Φ(t) ≥ 1/2 + (t − t³/6) φ(0)` for `t ≥ 0`.
+- `normalCdf_le_taylor`: The upper bracket: `Φ(t) ≤ 1/2 + (t − t³/6 + t⁵/40) φ(0)` for `t ≥ 0`. With `√(2π)` bracketed (section 19), both sides are rational.
+- `one_sub_normalCdf_le_normalPdf_div`: Mills: the tail beyond `t > 0` has probability at most `φ(t)/t`.
+
+## 18. Thin slabs and near ties under normal inputs
+
+`MechLib/GaussianSlabs.lean`, 3 statements. Independent standard normal inputs. Few inputs lie near a hyperplane, and that is where a proof about a network usually fails: near the threshold of a unit, or near a tie.
+
+- `stdGaussianPi_real_abs_sub_le`: A slab of half-width `t` around a hyperplane: `P(|Σ w_i x_i − b| ≤ t) ≤ 2t/(‖w‖ √(2π))` for `w ≠ 0`.
+- `stdGaussianPi_real_exists_slab_le`: Several slabs: the chance of being in at least one is at most the sum of these bounds.
+- `stdGaussianPi_real_exists_close_le`: Near ties: for a set `s` of pairs of different coordinates, the chance that some pair has `|x_i − x_j| ≤ t` is at most `|s|·t/√π`.
+
+## 19. Rational brackets for arcsin, sine, cosine and √(2π)
+
+`MechLib/TrigBounds.lean`, 5 statements. A checker computes with rationals, so it needs rational bounds on these. Exact probabilities of wedges and cones (section 24) are arcsines over `π`. Mathlib brackets `π` itself (`Real.pi_gt_d6`, `Real.pi_lt_d6` and finer).
+
+- `cos_le_one_sub_sq_div_two_add`: `cos x ≤ 1 − x²/2 + x⁴/24`.
+- `sin_le_sub_cube_add`: `sin x ≤ x − x³/6 + x⁵/120` for `x ≥ 0`.
+- `le_arcsin_of_poly_le`: A rational lower bound for an arcsine: if `0 ≤ r ≤ 3/2` and `r − r³/6 + r⁵/120 ≤ x ≤ 1`, then `r ≤ arcsin x`.
+- `arcsin_le_of_le_poly`: An upper bound: if `0 ≤ r ≤ 3/2` and `−1 ≤ x ≤ r − r³/6`, then `arcsin x ≤ r`.
+- `sqrt_two_pi_bounds`: `2.5066 < √(2π) < 2.5067`.
+
+## 20. Mean plus difference (a shortcut of Gross et al.)
 
 `MechLib/MeanDiff.lean`, 12 statements. To bound `f(x,y) + g(y,z)` over all triples `(x,y,z)` you would need three nested loops. With a summary `h(y)` of `f`, such as its mean over `x`, two loops over pairs are enough.
 
@@ -304,7 +349,7 @@ How to read this:
 - `le_add_of_mean`: The first lemma with the summary chosen as the mean of `f` over `x`.
 - `add_le_add_of_mean`: The upper bound with the mean as the summary.
 
-## 18. Row spread through a product (a shortcut of Gross et al.)
+## 21. Row spread through a product (a shortcut of Gross et al.)
 
 `MechLib/RowSpread.lean`, 7 statements. The spread of a row is the largest difference between two of its entries. These bound the spread of a row of a product `A·B` without computing the product.
 
@@ -316,7 +361,7 @@ How to read this:
 - `spread_add`: The spread of a sum is at most the sum of the spreads.
 - `spread_smul`: Multiplying a row by `c` multiplies its spread by at most `|c|`.
 
-## 19. Which arrangement is the worst case (a shortcut of Gross et al.)
+## 22. Which arrangement is the worst case (a shortcut of Gross et al.)
 
 `MechLib/Rearrange.lean`, 7 statements. A weighted average `Σ p_k·v_k` with weights `p` on positions and values `v`. These say which arrangement of the values makes it largest or smallest, so that only extreme arrangements need checking.
 
@@ -328,7 +373,7 @@ How to read this:
 - `sum_ge_sum_of_threshold`: And the set with the smallest weights has the smallest total.
 - `twoKindAverage_le_of_threshold`: With two kinds of items, a better and a worse one, the weighted average is largest when the better kind sits on the positions with the largest weights.
 
-## 20. Positively homogeneous maps and cones (close to the real-input networks)
+## 23. Positively homogeneous maps and cones (close to the real-input networks)
 
 `MechLib/Homogeneous.lean`, 30 statements. A map is positively homogeneous when scaling its input by `c > 0` scales its output by `c`. A ReLU network without biases is. A cone is a set that keeps `c·x` whenever it keeps `x` and `c > 0`.
 
@@ -363,7 +408,7 @@ How to read this:
 - `order_invariant_smul`: So a decision that depends only on the order of the outputs (an argmax, a sort) does not change when the outputs are scaled by `c > 0`.
 - `isPosCone_setOf_eq`: If the network is positively homogeneous, its decision ignores scaling of the outputs, and the true label ignores scaling of the inputs, then the inputs it gets right form a cone.
 
-## 21. Normal inputs: symmetries, wedges and cones (close to the real-input networks)
+## 24. Normal inputs: symmetries, wedges and cones (close to the real-input networks)
 
 `MechLib/GaussianCones.lean`, 7 statements. Inputs: independent standard normal numbers. For nonzero `u, v`, `ρ_uv = Σ u_i v_i / (‖u‖·‖v‖)` is the cosine of the angle between them.
 
@@ -374,3 +419,15 @@ How to read this:
 - `stdGaussianPi_real_wedge`: Two half-spaces through the origin, in any dimension (Sheppard's formula): `P(u·x > 0 and v·x > 0) = (π − θ)/(2π)`, where `θ = arccos(ρ_uv)` is the angle between `u` and `v`.
 - `stdGaussianPi_real_wedge_arcsin`: The same written as `1/4 + arcsin(ρ_uv)/(2π)`.
 - `stdGaussianPi_real_three`: Three half-spaces through the origin: `P(u·x > 0, v·x > 0, w·x > 0) = 1/8 + (arcsin ρ_uv + arcsin ρ_uw + arcsin ρ_vw)/(4π)`. In three dimensions every pointed polyhedral cone is a union of such pieces, so with section 14 its probability can be computed or bounded exactly.
+
+## 25. The top two of exchangeable numbers (close to the real-input networks)
+
+`MechLib/OrderStatistics.lean`, 7 statements. Which two positions hold the largest values. Close to the networks whose label is a position by size, so `mechlib` leaves it out.
+
+- `IsTopTwo`: Definition: position `i` holds the largest coordinate and `j` the second largest, both strictly.
+- `isTopTwo_comp_perm`: Relabelling the positions relabels the top two.
+- `IsTopTwo.unique`: The top two are unique.
+- `exists_isTopTwo`: With no ties and at least two coordinates, the top two exist.
+- `measure_isTopTwo`: If shuffling the coordinates does not change the law and ties have probability 0, each ordered pair `i ≠ j` is the top two with probability `1/(n(n − 1))`.
+- `stdGaussianPi_tie_null`: For independent standard normal numbers, a tie `x_i = x_j` has probability 0.
+- `stdGaussianPi_isTopTwo`: So for them each ordered pair is the top two with probability `1/(n(n − 1))`: `1/6` for three numbers, `1/90` for ten.

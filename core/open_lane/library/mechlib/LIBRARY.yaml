@@ -9,8 +9,9 @@
 # arrangement that makes a weighted average largest (Rearrange, its sorting argument). Two carry the idea that
 # gives the exact accuracy of a bias-free ReLU network on normal inputs (10 December 2026): positively
 # homogeneous maps and cones (Homogeneous), and the probabilities of wedges and cones of directions under normal
-# inputs (GaussianCones). Every other file is served. The agent cannot search, read or import the five, and the
-# index it reads has no section for them. mechlib-plus is the whole library; a run offers one of the two
+# inputs (GaussianCones). One holds which two positions carry the largest values of exchangeable numbers and the
+# chance of each pair (OrderStatistics), close to the networks whose label is a position by size. Every other
+# file is served. The agent cannot search, read or import the six, and the index it reads has no section for them. mechlib-plus is the whole library; a run offers one of the two
 # (docs/decisions/libraries.md).
 title: MechLib
 # its files are in the Lean project itself, in the folder MechLib/
@@ -19,7 +20,7 @@ prefix: MechLib/
 # MechLib/INDEX.md lists every theorem with its statement (the Lean project writes it from the sources)
 suffixes: [.lean, .md]
 exclude: [MechLib/MeanDiff.lean, MechLib/RowSpread.lean, MechLib/Rearrange.lean, MechLib/Homogeneous.lean,
-  MechLib/GaussianCones.lean]
+  MechLib/GaussianCones.lean, MechLib/OrderStatistics.lean]
 # served without the sections of the files left out, its count of declarations counted again
 index: MechLib/INDEX.md
 # a proof may import a MechLib module only in a run that offers a view of MechLib, and only a file it serves
