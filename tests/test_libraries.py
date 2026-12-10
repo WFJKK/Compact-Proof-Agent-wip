@@ -612,7 +612,8 @@ def test_the_real_mechlib_without_its_eight_left_out_files(tmp_path, stand_in_su
                  "stdGaussianPi_real_sum_sq_ge_le", "mul_normalPdf_div_le_one_sub_normalCdf",
                  "stdGaussianPi_real_abs_le_mul_norm_le", "integral_mul_integral_le_integral_mul",
                  "gaussianReal_prod_sq_add_sq_le", "normalCdf_sub_le_mul_normalPdf",
-                 "gaussianReal_real_abs_add_le_anti", "volume_sum_sq_le"):
+                 "gaussianReal_real_abs_add_le_anti", "volume_sum_sq_le",
+                 "integral_exp_mul_sub_integral_le_of_lipschitz"):
         assert s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})["declarations"] == 1, name
 
 

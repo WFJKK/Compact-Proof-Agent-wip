@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 314 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/09642d5f46a773a37daa29552b9cc2a174190032/MechLib/INDEX.md) of the Lean project.
+All 334 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/36f33b2e9c60eec4828ef2f80ed610395356af6e/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component, and (sections 14 to 20) about probabilities of events, normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities. Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in three dimensions); section 28 about half-spaces that are positively correlated (Harris, Slepian).
+- The first 20 sections are building blocks: facts about one component, and (sections 14 to 20) about probabilities of events, normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities. Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Section 29 is a building block again: concentration of Lipschitz functions of normal inputs.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -42,7 +42,8 @@ How to read this:
 | 26. The top two of exchangeable numbers (close to the real-input networks) | `MechLib/OrderStatistics.lean` | 7 |
 | 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 12 |
 | 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 3 |
-| Total | 28 files | 314 |
+| 29. Concentration of Lipschitz functions under normal inputs | `MechLib/Concentration.lean` | 20 |
+| Total | 29 files | 334 |
 
 ## 1. ReLU
 
@@ -497,3 +498,28 @@ How to read this:
 - `stdGaussianPi_real_halfspace_mul_le_inter`: Harris along a direction: if a set `E` grows in the direction of a unit vector `u` (moving a point of `E` along `u` keeps it in `E`), then `P(b ≤ u·x)·P(E) ≤ P(b ≤ u·x and x ∈ E)`.
 - `stdGaussianPi_real_prod_le_forall`: Slepian's inequality for upper orthants (Pitt): if the directions `w_j` have pairwise nonnegative inner products, then `∏_j P(w_j·x ≥ b_j) ≤ P(w_j·x ≥ b_j for every j)`, for any thresholds. With all `b_j = 0` and nonzero `w_j`, a cone cut out by `k` such half-spaces has probability at least `2^(−k)`.
 - `stdGaussianPi_real_slab_mul_le_inter`: Šidák for two slabs: for a unit vector `u`, any direction `v` and any widths `a`, `c`: `P(|u·x| ≤ a)·P(|v·x| ≤ c) ≤ P(|u·x| ≤ a and |v·x| ≤ c)`, whatever the angle between `u` and `v`. Knowing that one weighted sum is small makes it no less likely that another is small.
+
+## 29. Concentration of Lipschitz functions under normal inputs
+
+`MechLib/Concentration.lean`, 20 statements. Independent standard normal inputs `x`, `n` of them, and `f` that is `L`-Lipschitz for the Euclidean distance: `|f(x) − f(y)| ≤ L‖x − y‖`. The last four statements are the result; the others are its steps, each usable alone.
+
+- `stdGaussianPi_prod_map_rotate`: A pair of independent standard normal vectors keeps its law under the rotation `(x, y) ↦ (x sin θ + y cos θ, x cos θ − y sin θ)`.
+- `integral_exp_sum_mul_stdGaussianPi`: `E[exp(Σ c_i y_i)] = exp(Σ c_i²/2)`.
+- `abs_fderiv_apply_le_of_lipschitz`: Where `f` is differentiable, `|Df(x) v| ≤ L‖v‖`.
+- `sum_sq_fderiv_le_of_lipschitz`: So the derivative's coefficients `c_i = Df(x) e_i` have `Σ c_i² ≤ L²`.
+- `lipschitzWith_of_lipschitz_euclidean`: `f` is Lipschitz for the largest coordinate too, with constant `L√n`.
+- `ae_differentiableAt_of_lipschitz`: Rademacher: `f` is differentiable at almost every normal input.
+- `integrable_exp_mul_of_lipschitz`: `E[exp(a f)]` is finite for every `a`.
+- `lipschitzWith_path`: Along the path `θ ↦ x sin θ + y cos θ`, `f` is Lipschitz in `θ`.
+- `sub_eq_integral_deriv_path`: `f(x) − f(y)` is the integral over `[0, π/2]` of the derivative along that path.
+- `hasDerivAt_path`: Where `f` is differentiable, that derivative is `Df(x sin θ + y cos θ)(x cos θ − y sin θ)`.
+- `ofReal_exp_mul_sub_le_path`: Jensen along the path: `exp(λ(f(x) − f(y)))` is at most the average over the angle of `exp(λ(π/2)·derivative)`.
+- `fderiv_apply_eq_sum`: A derivative in coordinates: `Df(x) v = Σ v_i Df(x) e_i`.
+- `measurable_fderiv_apply_prod`: `(x, v) ↦ Df(x) v` is measurable.
+- `lintegral_exp_fderiv_le`: For a normal `y` and any `x`: `E[exp(a Df(x) y)] ≤ exp(a²L²/2)`.
+- `lintegral_prod_exp_fderiv_le`: The same for an independent pair `(x, y)`.
+- `lintegral_exp_deriv_path_eq`: At each angle, the derivative along the path has the law of `Df(x) y`.
+- `integral_exp_mul_sub_integral_le_of_lipschitz`: Maurey and Pisier: `E[exp(λ(f − E f))] ≤ exp(λ²π²L²/8)` for every `λ`.
+- `stdGaussianPi_real_le_sub_integral_le_of_lipschitz`: The upper tail: `P(f − E f ≥ t) ≤ exp(−2t²/(π²L²))` for `t ≥ 0`. No dimension enters.
+- `stdGaussianPi_real_sub_integral_le_neg_le_of_lipschitz`: The lower tail, with the same bound.
+- `stdGaussianPi_real_le_abs_sub_integral_le_of_lipschitz`: Both tails: `P(|f − E f| ≥ t) ≤ 2 exp(−2t²/(π²L²))`. A network's output is Lipschitz with `L` at most the product of its layers' operator norms (section 10).

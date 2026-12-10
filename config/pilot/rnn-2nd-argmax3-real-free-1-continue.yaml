@@ -1,7 +1,7 @@
 # Continues run rnn-2nd-argmax3-real-free-fable52-g1-r3 (10 December 2026, the free workflow on
 # rnn-2nd-argmax3-real-k1024-s0, started with the Lean service at 876c0df and stopped during round 2, so round 1
-# is what it hands on) with the Lean service at 09642d5, which that run cannot resume with: MechLib holds 314
-# statements in place of 284 (docs/MECHLIB_THEOREMS.md). The continuation starts from round 1's accepted modules,
+# is what it hands on) with the Lean service at the lock's commit, which that run cannot resume with: MechLib
+# holds more statements than the 284 of 876c0df (docs/MECHLIB_THEOREMS.md). The continuation starts from round 1's accepted modules,
 # the last session's drafts and Python files, its notes and the research folder (docs/OPEN_LANE.md, "Continuing an
 # earlier run"), runs two proof rounds, so three in all as planned, and then the wrongness, supervisor, cost and
 # code-review sessions.

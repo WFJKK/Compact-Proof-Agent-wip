@@ -233,5 +233,18 @@ The recursion adds two independent coordinates whose squares follow the disk law
 dimensions is the cap in `d` dimensions minus one integral, which reduces to the volume of a ball and a
 Gaussian moment.
 
-Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), Gaussian
-concentration for Lipschitz functions, and the Gaussian correlation inequality.
+Then concentration of Lipschitz functions (20 statements in a new file; 334 in 29 files now). Plain words:
+section 29.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `Concentration.lean` (new) | for `f` `L`-Lipschitz for the Euclidean distance and normal inputs: `E[exp(λ (f - E f))] ≤ exp(λ² π² L² / 8)` and the tails `P(f - E f ≥ t) ≤ exp(-2t² / (π² L²))`, with no dimension in them (Maurey and Pisier); the steps: rotating a pair of normal vectors, the Gaussian moment generating function of a weighted sum, Rademacher's theorem under normal inputs, the fundamental theorem of calculus along the path `x sin θ + y cos θ`, and Jensen | both |
+
+It is served in both views: it holds for every Lipschitz function and names no cone, cap or ordering. It
+imports only served files and Mathlib; for the rotation of a pair it carries a private copy of the
+orthonormal-map lemma of `GaussianCones`, which `mechlib` leaves out. Rademacher's theorem brings 66 Mathlib
+modules (manifolds among them) that the cloud had not compiled; the Mac has all of Mathlib.
+
+Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
+constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
+inequality), and the Gaussian correlation inequality.
