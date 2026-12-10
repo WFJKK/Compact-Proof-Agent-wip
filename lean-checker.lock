@@ -1,6 +1,6 @@
 {
  "repository": "https://github.com/WFJKK/Compact-Proof-Checker",
- "commit": "ef33e33e9c648a0e54ba5e9833950a5d60fce6cf",
+ "commit": "b96b1e6febec2ba3c4c721b270f009bf185479d2",
  "receipt_schema": "open-lane-receipt-v1",
  "candidate_schema": "open-lane-candidate-v1",
  "note": "The Lean checker this pipeline version expects. preflight compares the project's HEAD with commit; update it with a commit that changes core/open_lane or the Lean project's protocol."

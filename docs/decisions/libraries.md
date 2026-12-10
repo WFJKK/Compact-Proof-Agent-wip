@@ -154,3 +154,21 @@ How the view is kept, all in the pipeline (the Lean service is unchanged):
 To the agent both views read the same (title MechLib, the same note); only the name in `search_library`'s
 `library` differs. The record of what a proof uses (above) works for both.
 
+## Probabilities under normal inputs (10 December 2026)
+
+Five files were added to MechLib (66 statements; 233 in 21 files now), all proved on the standard axioms and
+built against Mathlib alone. Plain-words list: `docs/MECHLIB_THEOREMS.md`, sections 14 to 16, 20 and 21.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `Events.lean` | pieces inside or outside an event, the union bound in the form a correctness proof uses, inclusion and exclusion for three sets, each ordering of exchangeable coordinates without ties has probability `1/n!` | both |
+| `GaussianLinear.lean` | a weighted sum of independent normal numbers is normal; half-spaces through `Φ`; hyperplanes have probability 0; `Φ(-x) = 1 - Φ(x)`; ReLU of a unit is 0 with probability `Φ(-b/‖w‖)`; orderings of normal numbers | both |
+| `Moments.lean` | Cantelli's one-sided bound and its form for a margin, variance through Lipschitz maps and ReLU, Jensen for ReLU | both |
+| `Homogeneous.lean` | positively homogeneous maps (bias-free ReLU networks) and cones; the inputs such a network gets right form a cone | `mechlib-plus` only |
+| `GaussianCones.lean` | sign and rotation invariance, the uniform angle in the plane, Sheppard's formula for two half-spaces, the formula for three | `mechlib-plus` only |
+
+The last two are the idea behind the exact accuracy of a bias-free ReLU network on normal inputs (the solid
+angles ARC used for the 3-number network), so `mechlib` leaves them out, as it leaves out the three files with
+the shortcuts of Gross et al.: a run on `mechlib` measures whether the agent finds that route by itself. The
+prepared runs name `mechlib-plus` and get all of it. Nothing else changed in the pipeline: `exclude` gained two
+paths, and the note the agent reads says "numbers, finite sums, functions, matrices and probability measures".

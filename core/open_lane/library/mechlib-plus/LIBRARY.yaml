@@ -1,8 +1,10 @@
 # The whole of MechLib, the Lean project's own library of general theorems (its docs/MECHLIB.md): what mechlib
-# serves, and the three files that carry the shortcuts of a published compact proof (Gross et al. 2024):
-# MeanDiff (the paper's mean+diff), RowSpread (its max row-diff) and Rearrange (its sorting argument). A run
-# that names it (open_lane.libraries: [mathlib, mechlib-plus]) gives the agent everything, as runs on Mathlib
-# give all of Mathlib. A run offers one of the two views (docs/decisions/libraries.md).
+# serves, and the five files close to a problem the runs pose: the three that carry the shortcuts of a published
+# compact proof (Gross et al. 2024): MeanDiff (the paper's mean+diff), RowSpread (its max row-diff) and Rearrange
+# (its sorting argument); and the two with the cones of directions behind the exact accuracy of a bias-free ReLU
+# network on normal inputs: Homogeneous and GaussianCones. A run that names it (open_lane.libraries: [mathlib,
+# mechlib-plus]) gives the agent everything, as runs on Mathlib give all of Mathlib. A run offers one of the two
+# views (docs/decisions/libraries.md).
 title: MechLib
 # its files are in the Lean project itself, in the folder MechLib/
 root: .
@@ -18,7 +20,7 @@ compiled: .lake/build/lib/lean
 # (library_uses.json beside the receipt; core/open_lane/libraries.py)
 namespace: MechLib
 note: >-
-  General theorems about numbers, finite sums, functions and matrices that Mathlib does not have, each with
-  its proof. MechLib/INDEX.md lists every one with its statement, file by file (read_file reads it). Your
+  General theorems about numbers, finite sums, functions, matrices and probability measures that Mathlib does
+  not have, each with its proof. MechLib/INDEX.md lists every one with its statement, file by file (read_file reads it). Your
   modules may import any file of it (MechLib/Margins.lean is `import MechLib.Margins`), and what it proves you
   need not prove again.

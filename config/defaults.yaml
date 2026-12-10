@@ -289,8 +289,9 @@ open_lane:
   # has it. They are the same for every network. None by default, as in every run before 4 December 2026:
   #   libraries: [mathlib]
   # MechLib, the Lean project's own library, comes in two views, of which a run names one: `mechlib-plus`, all of
-  # it, and `mechlib`, all but the three files that carry the shortcuts of Gross et al. 2024. A proof may import a
-  # MechLib file only in a run that offers it (docs/decisions/libraries.md):
+  # it, and `mechlib`, all but five files close to a problem the runs pose: the three that carry the shortcuts of
+  # Gross et al. 2024 and the two about cones of directions under normal inputs. A proof may import a MechLib file
+  # only in a run that offers it (docs/decisions/libraries.md):
   #   libraries: [mathlib, mechlib-plus]
   libraries: []
   # How the proof rounds are organised (docs/OPEN_LANE.md, "Choosing a workflow"; core/open_lane/workflow.py),

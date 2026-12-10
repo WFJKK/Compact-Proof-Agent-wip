@@ -1,15 +1,15 @@
 # MechLib in plain words
 
-All 167 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/cc4753f6a527c7e9980a6210fc4350e8a2da6e4a/MechLib/INDEX.md) of the Lean project.
+All 233 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/b96b1e6febec2ba3c4c721b270f009bf185479d2/MechLib/INDEX.md) of the Lean project.
 
-A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 14 to 16 (`[mathlib, mechlib]`), which it then cannot search, read or import.
+A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 17 to 21 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
 How to read this:
 
-- Every statement is about numbers, sums, functions or matrices. None is about a particular network.
+- Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 13 sections are building blocks: facts about one component. The last 3 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough.
+- The first 16 sections are building blocks: facts about one component, and (sections 14 to 16) about probabilities of events, normal inputs through a linear layer, and means and variances. Sections 17 to 19 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 20 and 21 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -27,10 +27,15 @@ How to read this:
 | 11. How well a low-rank map can approximate | `MechLib/LowRank.lean` | 2 |
 | 12. Symmetry and counting | `MechLib/Symmetry.lean` | 5 |
 | 13. Waves over a whole period | `MechLib/Fourier.lean` | 5 |
-| 14. Mean plus difference (a shortcut of Gross et al.) | `MechLib/MeanDiff.lean` | 12 |
-| 15. Row spread through a product (a shortcut of Gross et al.) | `MechLib/RowSpread.lean` | 7 |
-| 16. Which arrangement is the worst case (a shortcut of Gross et al.) | `MechLib/Rearrange.lean` | 7 |
-| Total | 16 files | 167 |
+| 14. Probabilities of events, through pieces | `MechLib/Events.lean` | 7 |
+| 15. Normal inputs through a linear layer | `MechLib/GaussianLinear.lean` | 15 |
+| 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 7 |
+| 17. Mean plus difference (a shortcut of Gross et al.) | `MechLib/MeanDiff.lean` | 12 |
+| 18. Row spread through a product (a shortcut of Gross et al.) | `MechLib/RowSpread.lean` | 7 |
+| 19. Which arrangement is the worst case (a shortcut of Gross et al.) | `MechLib/Rearrange.lean` | 7 |
+| 20. Positively homogeneous maps and cones (close to the real-input networks) | `MechLib/Homogeneous.lean` | 30 |
+| 21. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 7 |
+| Total | 21 files | 233 |
 
 ## 1. ReLU
 
@@ -238,7 +243,51 @@ How to read this:
 - `sin_mul_cos`: `sin x · cos y = (sin(x + y) + sin(x − y))/2`.
 - `sum_cos_sq_period`: `Σ_k cos²(2π·m·k/n + b) = n/2` when `n` does not divide `2m`.
 
-## 14. Mean plus difference (a shortcut of Gross et al.)
+## 14. Probabilities of events, through pieces
+
+`MechLib/Events.lean`, 7 statements. For any distribution. What a proof can say about the probability of an event from pieces it understands.
+
+- `sum_measure_le_of_subset`: Pieces inside an event: if non-overlapping measurable pieces each lie inside the event `A`, their probabilities add up to at most `P(A)`. `A` itself need not be measurable.
+- `measure_add_sum_measure_le_of_disjoint`: Pieces outside an event: if non-overlapping measurable pieces each miss `A`, then `P(A)` plus their probabilities is at most 1 (the total).
+- `measure_univ_le_add_sum_compl`: The union bound in the form a correctness proof uses: if all the conditions `A_j` together imply `C`, then `1 ≤ P(C) + Σ_j P(A_j fails)`.
+- `one_sub_sum_le_measureReal`: The same in real numbers: `P(C) ≥ 1 − Σ_j P(A_j fails)`. With `A_j` "the margin against competitor `j` is positive": the chance of a correct answer is at least one minus the chances of the single failures.
+- `measureReal_union_three`: Inclusion and exclusion for three sets: `P(A∪B∪C) = P(A)+P(B)+P(C) − P(A∩B) − P(A∩C) − P(B∩C) + P(A∩B∩C)`.
+- `map_comp_perm_pi`: Independent coordinates with one law: shuffling the coordinates does not change their joint law.
+- `measure_strictMono_comp_perm`: If shuffling does not change the law and ties have probability 0, each of the `n!` orderings of the coordinates has probability `1/n!`.
+
+## 15. Normal inputs through a linear layer
+
+`MechLib/GaussianLinear.lean`, 15 statements. Inputs `x_i` independent and normal, `x_i ~ N(m_i, v_i)`; standard means `m_i = 0`, `v_i = 1`. `Φ` is the standard normal distribution function of section 3, and `‖w‖ = √(Σ w_i²)`.
+
+- `hasLaw_sum_mul_gaussianReal`: A weighted sum of independent normal numbers is normal: `Σ w_i x_i ~ N(Σ w_i m_i, Σ w_i² v_i)` (over any set of coordinates).
+- `pi_gaussianReal_map_sum_mul`: The same over all coordinates, as an equality of laws.
+- `stdGaussianPi_map_sum_mul`: Standard inputs: `Σ w_i x_i ~ N(0, ‖w‖²)`.
+- `gaussianReal_real_Iic`: For `X ~ N(m, v)` with `v ≠ 0`: `P(X ≤ t) = Φ((t − m)/√v)`.
+- `pi_gaussianReal_real_sum_mul_le`: A half-space: `P(Σ w_i x_i ≤ t) = Φ((t − Σ w_i m_i)/√(Σ w_i² v_i))`, when that variance is not 0.
+- `sum_sq_ne_zero_of_ne_zero`: A vector `w ≠ 0` has `Σ w_i² ≠ 0`.
+- `stdGaussianPi_real_sum_mul_le`: Standard inputs and `w ≠ 0`: `P(Σ w_i x_i ≤ t) = Φ(t/‖w‖)`.
+- `pi_gaussianReal_sum_mul_eq`: A hyperplane `Σ w_i x_i = t` has probability 0 when the variance is not 0.
+- `stdGaussianPi_sum_mul_eq`: The same for standard inputs and `w ≠ 0`. So strict and non-strict inequalities give the same probabilities.
+- `normalCdf_neg`: `Φ(−x) = 1 − Φ(x)`.
+- `normalCdf_zero`: `Φ(0) = 1/2`.
+- `stdGaussianPi_real_lt_sum_mul`: The open side: `P(t < Σ w_i x_i) = 1 − Φ(t/‖w‖)`.
+- `stdGaussianPi_real_sum_mul_pos`: A half-space through the origin has probability 1/2.
+- `stdGaussianPi_real_relu_eq_zero`: A unit `ReLU(Σ w_i x_i + b)` is 0 with probability `Φ(−b/‖w‖)`.
+- `stdGaussianPi_strictMono_comp_perm`: Each of the `n!` orderings of `n` independent standard normal numbers has probability `1/n!`.
+
+## 16. Means, variances and one-sided tails
+
+`MechLib/Moments.lean`, 7 statements. For any distribution. A margin's mean and variance turn into a certified bound on the chance of an error.
+
+- `cantelli`: Cantelli's inequality: `P(X ≥ E[X] + t) ≤ Var(X)/(Var(X) + t²)` for `t > 0`. Sharper than Chebyshev for one side.
+- `cantelli_lower`: The lower tail: `P(X ≤ E[X] − t) ≤ Var(X)/(Var(X) + t²)`.
+- `measureReal_nonpos_le_of_integral_pos`: A margin `M` with `E[M] > 0` is at most 0 with probability at most `Var(M)/(Var(M) + E[M]²)`.
+- `variance_comp_le_of_lipschitzWith`: A function that stretches distances by at most `L` multiplies the variance by at most `L²`: `Var(f(X)) ≤ L²·Var(X)`.
+- `lipschitzWith_relu`: ReLU stretches distances by at most 1.
+- `variance_relu_le`: So `Var(ReLU(X)) ≤ Var(X)`.
+- `relu_integral_le_integral_relu`: Jensen for ReLU: `ReLU(E[X]) ≤ E[ReLU(X)]`.
+
+## 17. Mean plus difference (a shortcut of Gross et al.)
 
 `MechLib/MeanDiff.lean`, 12 statements. To bound `f(x,y) + g(y,z)` over all triples `(x,y,z)` you would need three nested loops. With a summary `h(y)` of `f`, such as its mean over `x`, two loops over pairs are enough.
 
@@ -255,7 +304,7 @@ How to read this:
 - `le_add_of_mean`: The first lemma with the summary chosen as the mean of `f` over `x`.
 - `add_le_add_of_mean`: The upper bound with the mean as the summary.
 
-## 15. Row spread through a product (a shortcut of Gross et al.)
+## 18. Row spread through a product (a shortcut of Gross et al.)
 
 `MechLib/RowSpread.lean`, 7 statements. The spread of a row is the largest difference between two of its entries. These bound the spread of a row of a product `A·B` without computing the product.
 
@@ -267,7 +316,7 @@ How to read this:
 - `spread_add`: The spread of a sum is at most the sum of the spreads.
 - `spread_smul`: Multiplying a row by `c` multiplies its spread by at most `|c|`.
 
-## 16. Which arrangement is the worst case (a shortcut of Gross et al.)
+## 19. Which arrangement is the worst case (a shortcut of Gross et al.)
 
 `MechLib/Rearrange.lean`, 7 statements. A weighted average `Σ p_k·v_k` with weights `p` on positions and values `v`. These say which arrangement of the values makes it largest or smallest, so that only extreme arrangements need checking.
 
@@ -278,3 +327,50 @@ How to read this:
 - `sum_le_sum_of_threshold`: Among all sets of positions of a given size, the set with the largest weights has the largest total weight.
 - `sum_ge_sum_of_threshold`: And the set with the smallest weights has the smallest total.
 - `twoKindAverage_le_of_threshold`: With two kinds of items, a better and a worse one, the weighted average is largest when the better kind sits on the positions with the largest weights.
+
+## 20. Positively homogeneous maps and cones (close to the real-input networks)
+
+`MechLib/Homogeneous.lean`, 30 statements. A map is positively homogeneous when scaling its input by `c > 0` scales its output by `c`. A ReLU network without biases is. A cone is a set that keeps `c·x` whenever it keeps `x` and `c > 0`.
+
+- `PosHomogeneous`: Definition: `f(c·x) = c·f(x)` for every `c > 0`.
+- `IsPosCone`: Definition: a set that contains `c·x` whenever it contains `x` and `c > 0`.
+- `posHomogeneous_linearMap`: Linear maps are positively homogeneous.
+- `posHomogeneous_id`: The identity is.
+- `posHomogeneous_zero`: The zero map is.
+- `PosHomogeneous.comp`: A composition of two such maps is.
+- `PosHomogeneous.add`: A sum of two is.
+- `PosHomogeneous.sub`: A difference of two is.
+- `PosHomogeneous.const_smul`: A constant multiple of one is.
+- `PosHomogeneous.sum`: A finite sum of them is.
+- `PosHomogeneous.pi`: Several such real functions side by side, as one vector-valued map, are.
+- `PosHomogeneous.apply`: One coordinate of such a vector-valued map is.
+- `posHomogeneous_relu`: ReLU is: `ReLU(c·x) = c·ReLU(x)` for `c > 0`.
+- `posHomogeneous_pi_relu`: ReLU on every coordinate is.
+- `PosHomogeneous.relu`: ReLU after such a map is.
+- `PosHomogeneous.max`: The larger of two such real functions is.
+- `PosHomogeneous.min`: The smaller of two is.
+- `isPosCone_univ`: The whole space is a cone.
+- `isPosCone_empty`: The empty set is a cone.
+- `IsPosCone.inter`: The intersection of two cones is a cone.
+- `IsPosCone.union`: The union of two cones is a cone.
+- `IsPosCone.iInter`: The intersection of any family of cones is a cone.
+- `IsPosCone.iUnion`: The union of any family of cones is a cone.
+- `IsPosCone.compl`: The complement of a cone is a cone.
+- `IsPosCone.preimage`: The inputs a positively homogeneous map sends into a cone form a cone.
+- `isPosCone_setOf_lt`: The inputs where one positively homogeneous real function is below another form a cone.
+- `isPosCone_setOf_le`: The same with "at most".
+- `smul_lt_smul_iff_of_pos`: Scaling by `c > 0` keeps which coordinate is larger than which.
+- `order_invariant_smul`: So a decision that depends only on the order of the outputs (an argmax, a sort) does not change when the outputs are scaled by `c > 0`.
+- `isPosCone_setOf_eq`: If the network is positively homogeneous, its decision ignores scaling of the outputs, and the true label ignores scaling of the inputs, then the inputs it gets right form a cone.
+
+## 21. Normal inputs: symmetries, wedges and cones (close to the real-input networks)
+
+`MechLib/GaussianCones.lean`, 7 statements. Inputs: independent standard normal numbers. For nonzero `u, v`, `ρ_uv = Σ u_i v_i / (‖u‖·‖v‖)` is the cosine of the angle between them.
+
+- `pi_gaussianReal_map_neg`: Flipping the sign of every coordinate does not change the law (centred normal coordinates).
+- `stdGaussianPi_map_orthonormal`: Projections of the input on orthonormal directions are again independent standard normal numbers. With as many directions as coordinates, this is invariance under rotations.
+- `gaussianReal_prod_cone`: In the plane the direction of a standard normal point is uniform: a set that, seen from the origin, takes the directions with angle in `I` has probability `length(I)/(2π)`.
+- `gaussianReal_prod_wedge`: A wedge of opening `π − α` (for `0 ≤ α ≤ π`) has probability `(π − α)/(2π)`.
+- `stdGaussianPi_real_wedge`: Two half-spaces through the origin, in any dimension (Sheppard's formula): `P(u·x > 0 and v·x > 0) = (π − θ)/(2π)`, where `θ = arccos(ρ_uv)` is the angle between `u` and `v`.
+- `stdGaussianPi_real_wedge_arcsin`: The same written as `1/4 + arcsin(ρ_uv)/(2π)`.
+- `stdGaussianPi_real_three`: Three half-spaces through the origin: `P(u·x > 0, v·x > 0, w·x > 0) = 1/8 + (arcsin ρ_uv + arcsin ρ_uw + arcsin ρ_vw)/(4π)`. In three dimensions every pointed polyhedral cone is a union of such pieces, so with section 14 its probability can be computed or bounded exactly.
