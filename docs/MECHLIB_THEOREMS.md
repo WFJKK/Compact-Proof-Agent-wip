@@ -1,15 +1,15 @@
 # MechLib in plain words
 
-All 284 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/876c0df46e1f2a15eb491fea9d7ad2f504db5aff/MechLib/INDEX.md) of the Lean project.
+All 299 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/6589c903283de8fa476656504b6782d5c75a27e8/MechLib/INDEX.md) of the Lean project.
 
-A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 27 (`[mathlib, mechlib]`), which it then cannot search, read or import.
+A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
 How to read this:
 
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component, and (sections 14 to 20) about probabilities of events, normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities. Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size, and section 27 about when a cap of directions lies inside a cone.
+- The first 20 sections are building blocks: facts about one component, and (sections 14 to 20) about probabilities of events, normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities. Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in three dimensions); section 28 about half-spaces that are positively correlated (Harris, Slepian).
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -29,19 +29,20 @@ How to read this:
 | 13. Waves over a whole period | `MechLib/Fourier.lean` | 5 |
 | 14. Probabilities of events, through pieces | `MechLib/Events.lean` | 7 |
 | 15. Normal inputs through a linear layer | `MechLib/GaussianLinear.lean` | 15 |
-| 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 7 |
-| 17. The normal density, moments through ReLU and brackets for Φ | `MechLib/NormalDensity.lean` | 25 |
+| 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 9 |
+| 17. The normal density, moments through ReLU and brackets for Φ | `MechLib/NormalDensity.lean` | 31 |
 | 18. Thin slabs and near ties under normal inputs | `MechLib/GaussianSlabs.lean` | 5 |
 | 19. Rational brackets for arcsin, sine, cosine and √(2π) | `MechLib/TrigBounds.lean` | 5 |
-| 20. The size of a normal vector | `MechLib/ChiSquare.lean` | 6 |
+| 20. The size of a normal vector | `MechLib/ChiSquare.lean` | 9 |
 | 21. Mean plus difference (a shortcut of Gross et al.) | `MechLib/MeanDiff.lean` | 12 |
 | 22. Row spread through a product (a shortcut of Gross et al.) | `MechLib/RowSpread.lean` | 7 |
 | 23. Which arrangement is the worst case (a shortcut of Gross et al.) | `MechLib/Rearrange.lean` | 7 |
 | 24. Positively homogeneous maps and cones (close to the real-input networks) | `MechLib/Homogeneous.lean` | 30 |
 | 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 7 |
 | 26. The top two of exchangeable numbers (close to the real-input networks) | `MechLib/OrderStatistics.lean` | 7 |
-| 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 3 |
-| Total | 27 files | 284 |
+| 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 5 |
+| 28. Half-spaces positively correlated: Harris and Slepian (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 2 |
+| Total | 28 files | 299 |
 
 ## 1. ReLU
 
@@ -283,7 +284,7 @@ How to read this:
 
 ## 16. Means, variances and one-sided tails
 
-`MechLib/Moments.lean`, 7 statements. For any distribution. A margin's mean and variance turn into a certified bound on the chance of an error.
+`MechLib/Moments.lean`, 9 statements. For any distribution. A margin's mean and variance turn into a certified bound on the chance of an error.
 
 - `cantelli`: Cantelli's inequality: `P(X ≥ E[X] + t) ≤ Var(X)/(Var(X) + t²)` for `t > 0`. Sharper than Chebyshev for one side.
 - `cantelli_lower`: The lower tail: `P(X ≤ E[X] − t) ≤ Var(X)/(Var(X) + t²)`.
@@ -292,10 +293,12 @@ How to read this:
 - `lipschitzWith_relu`: ReLU stretches distances by at most 1.
 - `variance_relu_le`: So `Var(ReLU(X)) ≤ Var(X)`.
 - `relu_integral_le_integral_relu`: Jensen for ReLU: `ReLU(E[X]) ≤ E[ReLU(X)]`.
+- `integral_mul_integral_le_integral_mul`: Chebyshev's integral inequality: two bounded functions ordered alike (both increasing, both decreasing, or both decreasing in `|x|`) have `E[f]·E[g] ≤ E[f g]`.
+- `measureReal_prod_eq_integral`: The probability of a set under a product of two laws is the mean probability of its slices.
 
 ## 17. The normal density, moments through ReLU and brackets for Φ
 
-`MechLib/NormalDensity.lean`, 25 statements. `φ(z) = exp(−z²/2)/√(2π)` is the standard normal density and `Φ` its distribution function (section 3).
+`MechLib/NormalDensity.lean`, 31 statements. `φ(z) = exp(−z²/2)/√(2π)` is the standard normal density and `Φ` its distribution function (section 3).
 
 - `gaussianPDFReal_le`: The density is at most `1/√(2π)`.
 - `normalCdf_sub_le`: So `Φ` grows slowly: `Φ(b) − Φ(a) ≤ (b − a)/√(2π)` for `a ≤ b`.
@@ -322,6 +325,12 @@ How to read this:
 - `normalCdf_le_taylor`: The upper bracket: `Φ(t) ≤ 1/2 + (t − t³/6 + t⁵/40) φ(0)` for `t ≥ 0`. With `√(2π)` bracketed (section 19), both sides are rational.
 - `one_sub_normalCdf_le_normalPdf_div`: Mills: the tail beyond `t > 0` has probability at most `φ(t)/t`.
 - `mul_normalPdf_div_le_one_sub_normalCdf`: Gordon: the tail beyond `t > 0` has probability at least `t φ(t)/(1 + t²)`. With Mills' bound it brackets the tail for every `t > 0`.
+- `normalCdf_sub_eq_integral`: `Φ(b) − Φ(a)` is the integral of `φ` from `a` to `b`.
+- `normalPdf_le_normalPdf`: `φ` decreases on `[0, ∞)`.
+- `normalCdf_sub_le_mul_normalPdf`: On `[a, b]` with `a ≥ 0`: `Φ(b) − Φ(a) ≤ (b − a)·φ(a)`.
+- `mul_normalPdf_le_normalCdf_sub`: and `(b − a)·φ(b) ≤ Φ(b) − Φ(a)`. Cutting an interval into pieces brackets `Φ` anywhere by rationals, given rational brackets for `exp` (Mathlib's `Real.exp_bound`).
+- `normalCdf_sub_le_mul_normalPdf_of_nonpos`: On `[a, b]` with `b ≤ 0`: `Φ(b) − Φ(a) ≤ (b − a)·φ(b)`.
+- `mul_normalPdf_le_normalCdf_sub_of_nonpos`: and `(b − a)·φ(a) ≤ Φ(b) − Φ(a)`.
 
 ## 18. Thin slabs and near ties under normal inputs
 
@@ -345,7 +354,7 @@ How to read this:
 
 ## 20. The size of a normal vector
 
-`MechLib/ChiSquare.lean`, 6 statements. Independent standard normal inputs, `n` of them. `‖x‖² = Σ x_i²` has the chi-square law with `n` degrees of freedom; its mean is `n`.
+`MechLib/ChiSquare.lean`, 9 statements. Independent standard normal inputs, `n` of them. `‖x‖² = Σ x_i²` has the chi-square law with `n` degrees of freedom; its mean is `n`.
 
 - `integrable_exp_mul_sq_gaussianReal`: For a standard normal `Z` and `l < 1/2`, `exp(l Z²)` has a finite mean.
 - `integral_exp_mul_sq_gaussianReal`: That mean is `1/√(1 − 2l)`.
@@ -353,6 +362,9 @@ How to read this:
 - `integral_exp_mul_sum_sq_stdGaussianPi`: Its mean is `(1/√(1 − 2l))ⁿ`.
 - `stdGaussianPi_real_sum_sq_ge_le`: The upper tail: `P(‖x‖² ≥ ns) ≤ (√(s e^(1−s)))ⁿ` for `s ≥ 1`. For `n = 10`: `P(‖x‖² ≥ 30) ≤ 0.0111`.
 - `stdGaussianPi_real_sum_sq_le_le`: The lower tail: `P(‖x‖² ≤ ns) ≤ (√(s e^(1−s)))ⁿ` for `0 < s ≤ 1`.
+- `gaussianReal_prod_sq_add_sq_le`: In two dimensions exactly: `P(x₁² + x₂² ≤ s) = 1 − e^(−s/2)` for `s ≥ 0`.
+- `setIntegral_Ici_exp_neg_mul_sq_gaussianReal`: For a standard normal `Z` and `k ≥ 0`: `E[e^(−kZ²); Z ≥ 0] = 1/(2√(1 + 2k))`.
+- `gaussianReal_real_Ici_zero`: `P(Z ≥ 0) = 1/2`.
 
 ## 21. Mean plus difference (a shortcut of Gross et al.)
 
@@ -456,8 +468,17 @@ How to read this:
 
 ## 27. Caps of directions inside cones (close to the real-input networks)
 
-`MechLib/GaussianCaps.lean`, 3 statements. For a unit vector `u` and `0 < c`, the cap is the set of `x ≠ 0` with `c‖x‖ ≤ u·x`: the directions within the angle `arccos c` of `u`. If a cap lies inside the inputs a network gets right, the cap's probability bounds the accuracy from below.
+`MechLib/GaussianCaps.lean`, 5 statements. For a unit vector `u` and `0 < c`, the cap is the set of `x ≠ 0` with `c‖x‖ ≤ u·x`: the directions within the angle `arccos c` of `u`. If a cap lies inside the inputs a network gets right, the cap's probability bounds the accuracy from below; in three dimensions that probability is `(1 − c)/2`.
 
 - `sq_sum_mul_le_of_unit`: Cauchy and Schwarz with a unit vector: `(w·u)² ≤ ‖w‖²`.
 - `sum_mul_pos_of_mem_cap`: The cap lies in the half-space `w·x > 0` when `w·u > 0` and `(1 − c²)‖w‖² < (w·u)²`. Both conditions are rational in `u`, `w` and `c²`.
 - `cap_subset_setOf_forall_pos`: So it lies in the cone where `w_k·x > 0` for every `k`, when each `w_k` meets the two conditions.
+- `stdGaussianPi_fin_three_cap`: In three dimensions, around the first axis: `P(c‖x‖ ≤ x₀) = (1 − c)/2` for `0 < c ≤ 1` (Archimedes: on the sphere, the height is uniform on `[−1, 1]`).
+- `stdGaussianPi_fin_three_cap_unit`: The same around any unit vector `u`: `P(c‖x‖ ≤ u·x) = (1 − c)/2`.
+
+## 28. Half-spaces positively correlated: Harris and Slepian (close to the real-input networks)
+
+`MechLib/GaussianOrthants.lean`, 2 statements. Independent standard normal inputs.
+
+- `stdGaussianPi_real_halfspace_mul_le_inter`: Harris along a direction: if a set `E` grows in the direction of a unit vector `u` (moving a point of `E` along `u` keeps it in `E`), then `P(b ≤ u·x)·P(E) ≤ P(b ≤ u·x and x ∈ E)`.
+- `stdGaussianPi_real_prod_le_forall`: Slepian's inequality for upper orthants (Pitt): if the directions `w_j` have pairwise nonnegative inner products, then `∏_j P(w_j·x ≥ b_j) ≤ P(w_j·x ≥ b_j for every j)`, for any thresholds. With all `b_j = 0` and nonzero `w_j`, a cone cut out by `k` such half-spaces has probability at least `2^(−k)`.

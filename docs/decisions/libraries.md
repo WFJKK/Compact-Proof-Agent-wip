@@ -198,4 +198,20 @@ and 27.
 | `GaussianCaps.lean` (new) | when a cap of directions around a unit vector lies in a half-space through the origin, and so in a cone cut out by such half-spaces | `mechlib-plus` only |
 
 `GaussianCaps` belongs with the cone files, so `mechlib` leaves it out: seven files now. The exact probability of
-a cap is a regularized incomplete beta function of `c²`; it is not in the library yet.
+a cap is a regularized incomplete beta function of `c²`; it is not in the library yet (in three dimensions it now
+is, see below).
+
+A fourth batch followed (15 statements; 299 in 28 files now). Plain words: sections 16, 17, 20, 27 and 28.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `NormalDensity.lean` | `Φ(b) - Φ(a)` as the integral of `φ`; `φ` decreasing on `[0, ∞)`; `(b - a) φ(b) ≤ Φ(b) - Φ(a) ≤ (b - a) φ(a)` on `[0, ∞)` and the mirrored forms, so `Φ` can be bracketed anywhere by cutting an interval into pieces | both |
+| `ChiSquare.lean` | `P(x₁² + x₂² ≤ s) = 1 - e^(-s/2)`; `E[e^(-kZ²); Z ≥ 0] = 1/(2√(1 + 2k))`; `P(Z ≥ 0) = 1/2` | both |
+| `Moments.lean` | Chebyshev's integral inequality for functions ordered alike; a product measure of a set as the mean of its slices | both |
+| `GaussianCaps.lean` | the cap in three dimensions: `P(c‖x‖ ≤ u·x) = (1 - c)/2` for every unit vector `u` (Archimedes), through a completed orthonormal basis | `mechlib-plus` only |
+| `GaussianOrthants.lean` (new) | Harris along a direction; Slepian's inequality for upper orthants (Pitt): half-spaces with pairwise nonnegative inner products are positively correlated, for any thresholds, so such a cone has probability at least `2^(-k)` | `mechlib-plus` only |
+
+`GaussianOrthants` gives lower bounds for cones, so it goes with the cone files: `mechlib` leaves out eight files
+now. Still not formalized: the cap in ten dimensions (an incomplete beta function), Šidák's inequality for slabs
+(two slabs need a one-dimensional unimodality argument on top of this machinery; more slabs need Anderson's
+theorem), Gaussian concentration for Lipschitz functions, and the Gaussian correlation inequality.

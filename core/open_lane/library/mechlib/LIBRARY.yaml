@@ -6,14 +6,15 @@
 # This view leaves out the files close to a problem the runs pose. Three carry the shortcuts of a published
 # compact proof (Gross et al. 2024): bounding a sum of two terms that share a variable one variable at a time
 # (MeanDiff, the paper's mean+diff), the spread of a row through a product (RowSpread, its max row-diff) and the
-# arrangement that makes a weighted average largest (Rearrange, its sorting argument). Two carry the idea that
-# gives the exact accuracy of a bias-free ReLU network on normal inputs (10 December 2026): positively
-# homogeneous maps and cones (Homogeneous), and the probabilities of wedges and cones of directions under normal
-# inputs (GaussianCones); a third says when a cap of directions lies inside such a cone (GaussianCaps). One holds
-# which two positions carry the largest values of exchangeable numbers and the chance of each pair
-# (OrderStatistics), close to the networks whose label is a position by size. Every other file is served. The
-# agent cannot search, read or import the seven, and the index it reads has no section for them. mechlib-plus is the whole library; a run offers one of the two
-# (docs/decisions/libraries.md).
+# arrangement that makes a weighted average largest (Rearrange, its sorting argument). Four carry the cone route
+# to the accuracy of a bias-free ReLU network on normal inputs (10 December 2026): positively homogeneous maps
+# and cones (Homogeneous); the probabilities of wedges and cones of directions (GaussianCones); when a cap of
+# directions lies inside such a cone, and its probability in three dimensions (GaussianCaps); and that
+# half-spaces at nonnegative angles are positively correlated, so such a cone has probability at least 2^(-k)
+# (GaussianOrthants). One holds which two positions carry the largest values of exchangeable numbers and the
+# chance of each pair (OrderStatistics), close to the networks whose label is a position by size. Every other
+# file is served. The agent cannot search, read or import the eight, and the index it reads has no section for
+# them. mechlib-plus is the whole library; a run offers one of the two (docs/decisions/libraries.md).
 title: MechLib
 # its files are in the Lean project itself, in the folder MechLib/
 root: .
@@ -21,7 +22,8 @@ prefix: MechLib/
 # MechLib/INDEX.md lists every theorem with its statement (the Lean project writes it from the sources)
 suffixes: [.lean, .md]
 exclude: [MechLib/MeanDiff.lean, MechLib/RowSpread.lean, MechLib/Rearrange.lean, MechLib/Homogeneous.lean,
-  MechLib/GaussianCones.lean, MechLib/OrderStatistics.lean, MechLib/GaussianCaps.lean]
+  MechLib/GaussianCones.lean, MechLib/OrderStatistics.lean, MechLib/GaussianCaps.lean,
+  MechLib/GaussianOrthants.lean]
 # served without the sections of the files left out, its count of declarations counted again
 index: MechLib/INDEX.md
 # a proof may import a MechLib module only in a run that offers a view of MechLib, and only a file it serves
