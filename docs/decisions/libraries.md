@@ -221,6 +221,17 @@ Then Šidák's inequality for two slabs (4 statements; 303 in 28 files now). Pla
 | `NormalDensity.lean` | `φ` larger nearer 0; a window `[-c, c]` shifted by `m` catches less of `N(0, v)` as `|m|` grows | both |
 | `GaussianOrthants.lean` | Šidák for two slabs: `P(|u·x| ≤ a) P(|v·x| ≤ c) ≤ P(both)`, for any directions and widths; the proof rotates `u` onto a coordinate, slices, and applies Chebyshev's integral inequality | `mechlib-plus` only |
 
-Still not formalized: the cap in ten dimensions (an incomplete beta function), Šidák's inequality for more than
-two slabs (it needs Anderson's theorem), Gaussian concentration for Lipschitz functions, and the Gaussian
-correlation inequality.
+Then caps in every dimension (11 statements; 314 in 28 files now). Plain words: sections 19, 20 and 27.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `TrigBounds.lean` | on `(-π, π)`, `c ≤ cos θ` exactly when `-arccos c ≤ θ ≤ arccos c` | both |
+| `ChiSquare.lean` | normal coordinates have the product density; the volume of a ball; `Γ(j + 1/2) / Γ(j + 1)` | both |
+| `GaussianCaps.lean` | the cap in two dimensions (`arccos c / π`); two dimensions up through one integral over the cap; closed forms in odd and in even dimensions; ten dimensions written out; any unit vector | `mechlib-plus` only |
+
+The recursion adds two independent coordinates whose squares follow the disk law, so the cap in `d + 2`
+dimensions is the cap in `d` dimensions minus one integral, which reduces to the volume of a ball and a
+Gaussian moment.
+
+Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), Gaussian
+concentration for Lipschitz functions, and the Gaussian correlation inequality.

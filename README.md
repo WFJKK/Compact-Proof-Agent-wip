@@ -99,7 +99,7 @@ Besides what its prompt and the figure show, every agent can search, read and im
 general mathematics:
 
 - **Mathlib**: about 190,000 theorems.
-- **MechLib**, the project's own: 303 definitions and theorems on weighted sums, softmax, ReLU, boxes, margins,
+- **MechLib**, the project's own: 314 definitions and theorems on weighted sums, softmax, ReLU, boxes, margins,
   sizes of matrix products, and probabilities under normal inputs (half-spaces, thin slabs, wedges, cones, caps,
   orthants, pairs of slabs, the top two, the size of a normal vector, moments through ReLU, rational brackets for
   `Φ` and arcsin).
@@ -108,7 +108,7 @@ general mathematics:
   Gross et al. 2024, the four about cones of directions under normal inputs and the one about the top two of
   exchangeable numbers.
 
-[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/8ea68277144dad9b94ba07fb28c4075bdfe0e1c6/MechLib/INDEX.md
+[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/09642d5f46a773a37daa29552b9cc2a174190032/MechLib/INDEX.md
 
 ### The prompts
 

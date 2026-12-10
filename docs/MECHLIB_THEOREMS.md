@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 303 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/8ea68277144dad9b94ba07fb28c4075bdfe0e1c6/MechLib/INDEX.md) of the Lean project.
+All 314 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/09642d5f46a773a37daa29552b9cc2a174190032/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -32,17 +32,17 @@ How to read this:
 | 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 9 |
 | 17. The normal density, moments through ReLU and brackets for Φ | `MechLib/NormalDensity.lean` | 34 |
 | 18. Thin slabs and near ties under normal inputs | `MechLib/GaussianSlabs.lean` | 5 |
-| 19. Rational brackets for arcsin, sine, cosine and √(2π) | `MechLib/TrigBounds.lean` | 5 |
-| 20. The size of a normal vector | `MechLib/ChiSquare.lean` | 9 |
+| 19. Rational brackets for arcsin, sine, cosine and √(2π) | `MechLib/TrigBounds.lean` | 6 |
+| 20. The size of a normal vector | `MechLib/ChiSquare.lean` | 12 |
 | 21. Mean plus difference (a shortcut of Gross et al.) | `MechLib/MeanDiff.lean` | 12 |
 | 22. Row spread through a product (a shortcut of Gross et al.) | `MechLib/RowSpread.lean` | 7 |
 | 23. Which arrangement is the worst case (a shortcut of Gross et al.) | `MechLib/Rearrange.lean` | 7 |
 | 24. Positively homogeneous maps and cones (close to the real-input networks) | `MechLib/Homogeneous.lean` | 30 |
 | 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 7 |
 | 26. The top two of exchangeable numbers (close to the real-input networks) | `MechLib/OrderStatistics.lean` | 7 |
-| 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 5 |
+| 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 12 |
 | 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 3 |
-| Total | 28 files | 303 |
+| Total | 28 files | 314 |
 
 ## 1. ReLU
 
@@ -347,17 +347,18 @@ How to read this:
 
 ## 19. Rational brackets for arcsin, sine, cosine and √(2π)
 
-`MechLib/TrigBounds.lean`, 5 statements. A checker computes with rationals, so it needs rational bounds on these. Exact probabilities of wedges and cones (section 25) are arcsines over `π`. Mathlib brackets `π` itself (`Real.pi_gt_d6`, `Real.pi_lt_d6` and finer).
+`MechLib/TrigBounds.lean`, 6 statements. A checker computes with rationals, so it needs rational bounds on these. Exact probabilities of wedges and cones (section 25) are arcsines over `π`. Mathlib brackets `π` itself (`Real.pi_gt_d6`, `Real.pi_lt_d6` and finer).
 
 - `cos_le_one_sub_sq_div_two_add`: `cos x ≤ 1 − x²/2 + x⁴/24`.
 - `sin_le_sub_cube_add`: `sin x ≤ x − x³/6 + x⁵/120` for `x ≥ 0`.
 - `le_arcsin_of_poly_le`: A rational lower bound for an arcsine: if `0 ≤ r ≤ 3/2` and `r − r³/6 + r⁵/120 ≤ x ≤ 1`, then `r ≤ arcsin x`.
 - `arcsin_le_of_le_poly`: An upper bound: if `0 ≤ r ≤ 3/2` and `−1 ≤ x ≤ r − r³/6`, then `arcsin x ≤ r`.
 - `sqrt_two_pi_bounds`: `2.5066 < √(2π) < 2.5067`.
+- `le_cos_iff_mem_Icc_arccos`: For `0 < c ≤ 1` and an angle `θ` between `−π` and `π`: `cos θ ≥ c` exactly when `|θ| ≤ arccos c`.
 
 ## 20. The size of a normal vector
 
-`MechLib/ChiSquare.lean`, 9 statements. Independent standard normal inputs, `n` of them. `‖x‖² = Σ x_i²` has the chi-square law with `n` degrees of freedom; its mean is `n`.
+`MechLib/ChiSquare.lean`, 12 statements. Independent standard normal inputs, `n` of them. `‖x‖² = Σ x_i²` has the chi-square law with `n` degrees of freedom; its mean is `n`.
 
 - `integrable_exp_mul_sq_gaussianReal`: For a standard normal `Z` and `l < 1/2`, `exp(l Z²)` has a finite mean.
 - `integral_exp_mul_sq_gaussianReal`: That mean is `1/√(1 − 2l)`.
@@ -368,6 +369,9 @@ How to read this:
 - `gaussianReal_prod_sq_add_sq_le`: In two dimensions exactly: `P(x₁² + x₂² ≤ s) = 1 − e^(−s/2)` for `s ≥ 0`.
 - `setIntegral_Ici_exp_neg_mul_sq_gaussianReal`: For a standard normal `Z` and `k ≥ 0`: `E[e^(−kZ²); Z ≥ 0] = 1/(2√(1 + 2k))`.
 - `gaussianReal_real_Ici_zero`: `P(Z ≥ 0) = 1/2`.
+- `stdGaussianPi_eq_withDensity`: Independent standard normal coordinates have the density `∏ φ(x_i)` with respect to volume.
+- `volume_sum_sq_le`: The ball `Σ x_i² ≤ s` in `n` dimensions has volume `(√s)ⁿ π^(n/2) / Γ(n/2 + 1)`.
+- `Gamma_add_half_div_Gamma_add_one`: `Γ(j + 1/2) / Γ(j + 1) = √π · C(2j, j) / 4^j`.
 
 ## 21. Mean plus difference (a shortcut of Gross et al.)
 
@@ -471,13 +475,20 @@ How to read this:
 
 ## 27. Caps of directions inside cones (close to the real-input networks)
 
-`MechLib/GaussianCaps.lean`, 5 statements. For a unit vector `u` and `0 < c`, the cap is the set of `x ≠ 0` with `c‖x‖ ≤ u·x`: the directions within the angle `arccos c` of `u`. If a cap lies inside the inputs a network gets right, the cap's probability bounds the accuracy from below; in three dimensions that probability is `(1 − c)/2`.
+`MechLib/GaussianCaps.lean`, 12 statements. For a unit vector `u` and `0 < c`, the cap is the set of `x ≠ 0` with `c‖x‖ ≤ u·x`: the directions within the angle `arccos c` of `u`. If a cap lies inside the inputs a network gets right, the cap's probability bounds the accuracy from below. Below, `P_d(c)` is that probability in `d` dimensions, under independent standard normal coordinates, for `0 < c ≤ 1`; in three dimensions it is `(1 − c)/2`.
 
 - `sq_sum_mul_le_of_unit`: Cauchy and Schwarz with a unit vector: `(w·u)² ≤ ‖w‖²`.
 - `sum_mul_pos_of_mem_cap`: The cap lies in the half-space `w·x > 0` when `w·u > 0` and `(1 − c²)‖w‖² < (w·u)²`. Both conditions are rational in `u`, `w` and `c²`.
 - `cap_subset_setOf_forall_pos`: So it lies in the cone where `w_k·x > 0` for every `k`, when each `w_k` meets the two conditions.
 - `stdGaussianPi_fin_three_cap`: In three dimensions, around the first axis: `P(c‖x‖ ≤ x₀) = (1 − c)/2` for `0 < c ≤ 1` (Archimedes: on the sphere, the height is uniform on `[−1, 1]`).
 - `stdGaussianPi_fin_three_cap_unit`: The same around any unit vector `u`: `P(c‖x‖ ≤ u·x) = (1 − c)/2`.
+- `lintegral_cap_exp_eq`: The integral that links caps two dimensions apart (a step of the next statement).
+- `stdGaussianPi_real_cap_add_two`: Two dimensions up, for `d ≥ 2`: `P_(d+2)(c) = P_d(c) − c (1 − c²)^((d−1)/2) Γ(d/2) / (2√π Γ((d+1)/2))`.
+- `stdGaussianPi_fin_two_cap`: In two dimensions: `P_2(c) = arccos(c)/π`.
+- `stdGaussianPi_real_fin_odd_cap`: Odd dimensions `d = 2m + 3`: `P_d(c) = 1/2 − (c/2) Σ_(j ≤ m) C(2j, j)/4^j · (1 − c²)^j`.
+- `stdGaussianPi_real_fin_even_cap`: Even dimensions `d = 2m + 2`: `P_d(c) = arccos(c)/π − (c/π) Σ_(j < m) 4^j/((2j + 1) C(2j, j)) · (1 − c²)^(j + 1/2)`.
+- `stdGaussianPi_cap_unit_eq`: In any dimension, the cap around a unit vector `u` has the probability of the cap around the first axis.
+- `stdGaussianPi_real_fin_ten_cap`: Ten dimensions written out, with `s = 1 − c²`: `P_10(c) = arccos(c)/π − (c/π)(√s + (2/3)s√s + (8/15)s²√s + (16/35)s³√s)`. With rational brackets for arccos and square roots, every term can be bracketed by rationals.
 
 ## 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks)
 
