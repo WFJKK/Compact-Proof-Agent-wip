@@ -59,11 +59,14 @@ CORRECT = "An input is correct when the logit of its target label strictly excee
 WHAT_TO_PROVE = {
     False: (CORRECT + " Prove that for any weights, certificate, and optional plan, if your checker returns C, then "
             "C ≤ numCorrect graph w task. On the supplied weights this certifies accuracy of at least C/T."),
-    True: (CORRECT + " Counts are of cells: a cell is one bin per position, and a cell counts only if every real input in "
-           "it is correct. Prove that for any weights whose table of cut-point bounds is right, any certificate, and "
-           "optional plan, if your checker returns C, then CellsBound C graph w task, which says C/T ≤ P(correct). The "
-           "usual way is to prove C ≤ numCellsRight graph w task and end with cellsBound_of_le. On the supplied weights "
-           "this certifies a probability of a correct answer of at least C/T."),
+    # the statement first, then one way to it (the owner, 10 December 2026: the claim is a probability, and the
+    # prompt names no method as the usual one)
+    True: (CORRECT + " Prove that for any weights whose table of cut-point bounds is right, any certificate, and optional "
+           "plan, if your checker returns C, then CellsBound C graph w task, which says C/T ≤ P(correct): the network "
+           "answers its random input correctly with probability at least C/T. Any proof of this statement is accepted. "
+           "Counting cells is one way: a cell is one bin per position and has probability 1/T, so C cells on which every "
+           "real input is correct give the bound; prove C ≤ numCellsRight graph w task and end with cellsBound_of_le. On "
+           "the supplied weights this certifies a probability of a correct answer of at least C/T."),
 }
 SPEC_FILES = {
     False: "CompactCheck/Spec.lean (the network's computation over the rationals and the reals, and what correct means)",

@@ -211,11 +211,13 @@ WRONG_STATEMENTS = (
     "  CostM.exec (D p Interp.counting) ⟨w, c⟩ = some (n, cost) → n ≤ numWrong graph w task")
 # on a network that reads real numbers the count is of cells, and the claim an upper bound on the probability of a
 # correct answer (the Lean service's policy v25, CompactCheck/SpecWrongReal.lean)
-WHAT_TO_PROVE_WRONG_REAL = ("A cell is wrong when every real input in it is wrong: some competing logit equals or exceeds "
-                            "the logit of that input's target label. Counts are of cells. Prove that for any weights whose "
-                            "table of cut-point bounds is right, any certificate, and optional plan, if your checker returns "
-                            "W, then WrongCellsBound W graph w task, which says P(correct) ≤ 1 − W/T. The usual way is to "
-                            "prove W ≤ numCellsWrong graph w task and end with wrongCellsBound_of_le.")
+WHAT_TO_PROVE_WRONG_REAL = ("A real input is wrong when some competing logit equals or exceeds the logit of its target "
+                            "label. Prove that for any weights whose table of cut-point bounds is right, any certificate, "
+                            "and optional plan, if your checker returns W, then WrongCellsBound W graph w task, which says "
+                            "P(correct) ≤ 1 − W/T: the network answers its random input correctly with probability at most "
+                            "1 − W/T. Any proof of this statement is accepted. Counting cells is one way: W cells on which "
+                            "every real input is wrong give the bound; prove W ≤ numCellsWrong graph w task and end with "
+                            "wrongCellsBound_of_le.")
 WRONG_STATEMENTS_REAL = (
     "∀ (w : Weights ℚ) (c : Cert) (n : Nat) (cost : Cost),\n"
     "  QuantileBounds task.bins w →\n"
