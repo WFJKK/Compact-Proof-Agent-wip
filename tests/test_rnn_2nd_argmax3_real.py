@@ -279,3 +279,90 @@ def test_an_accuracy_measured_on_drawn_inputs_is_stated_as_sampled():
     assert sampled_note(None) == "" and sampled_note({}) == ""
     e = [x for x in json.loads((MODEL / "zoo" / "manifest.json").read_text())["networks"] if x["id"] == RUN][0]
     assert sampled_note(e["real_sample"]) == " (sampled: 16,777,216 drawn inputs, standard error 0.003%)"
+
+
+WRONG_PROBE = """import Protected.N_model
+import CompactCheck.SpecWrongReal
+import CompactCheck.CountedOps
+
+namespace Candidate.WrongProbe
+
+open CompactCheck Protected.N_model
+
+def D : Checker := fun I => pure I.nzero
+
+theorem D_sound : ∀ (w : Weights ℚ) (c : Cert) (n : Nat) (cost : Cost),
+    QuantileBounds task.bins w →
+    CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → WrongCellsBound n graph w task := by
+  intro w c n cost hq h
+  have h' : (pure Interp.counting.nzero : CostM Nat).run ⟨w, c⟩ [] = some (n, cost) := h
+  simp only [CostM.run_pure, Option.some.injEq, Prod.mk.injEq] at h'
+  have h0 : n = 0 := h'.1.symm
+  exact wrongCellsBound_of_le hq (by omega)
+
+end Candidate.WrongProbe
+"""
+
+
+def test_the_free_run_takes_a_proof_of_wrong_cells_from_the_real_service(tmp_path):
+    """The free run's own config through its wrongness round, with a scripted stand-in for the agents and the real
+    Lean service (no API call; the Lean service's policy v25): the wrongness agent submits a proof of wrong cells on
+    a checker that counts none, and the service asks its theorem for WrongCellsBound under the table, accepts it,
+    and says so in the receipt. The prompt, the tools and the run's log say cells."""
+    import json
+
+    import yaml
+
+    from tests.test_surface import BUILT, LEAN, PROJECT
+
+    if LEAN is None or PROJECT is None or not {"CompactCheck.SpecReal", "CompactCheck.SpecWrongReal"} <= set(BUILT) \
+            or not (PROJECT / ".lake" / "build" / "bin" / "acceptcheck").is_file():
+        pytest.skip("needs the Lean project built with proofs of wrong cells (policy v25) and its acceptcheck")
+    from core import loop
+    from core.open_lane import stages
+    from core.run_config import read_run_config_file
+
+    def call(tool, **args):
+        return {"tool": tool, "args": args}
+
+    scripts = [
+        {"calls": [], "response": "CLAIM: nothing yet.\nWHY IT HELPS: -\nNOTES: none."},
+        {"calls": [call("lean_check", path="Candidate/WrongProbe.lean", source=WRONG_PROBE, network="model",
+                        checker="Candidate.WrongProbe.D", certificate=[]),
+                   call("submit_candidate", network="model", modules=["Candidate/WrongProbe.lean"],
+                        scored={"checker": "Candidate.WrongProbe.D", "sound": "Candidate.WrongProbe.D_sound", "certificate": []})],
+         "response": "CLAIM: no cell proved wrong yet.\nWHY IT HELPS: the statement.\nNOTES: none."},
+        {"calls": [call("read_file", path="Run/round_002/answer.md")],
+         "response": "REVIEW: nothing proved.\nIDEA: none.\nRESULT: nothing new.\nOPEN: everything."},
+    ]
+    paths = []
+    for i, sc in enumerate(scripts):
+        p = tmp_path / f"s{i}.json"
+        p.write_text(json.dumps(sc))
+        paths.append(str(p))
+    raw = read_run_config_file(REPO / "config" / "pilot" / "rnn-2nd-argmax3-real-free-1.yaml")
+    raw.update(backend="fake", runs_dir=str(tmp_path / "runs"), sandbox="auto", model=str(MODEL), rounds_max=1)
+    raw["open_lane"] = {**raw["open_lane"], "lean_project": str(PROJECT), "work_dir": str(tmp_path / "work"), "fake_scripts": paths,
+                        "wrongness": 1, "supervisor": 1, "cost": False, "code_review": False}
+    path = tmp_path / "run.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    lines: list[str] = []
+    ctx = loop.start(path, log=lines.append)
+    loop.drive(ctx)
+    run = ctx.run
+    assert run.done_rounds() == [0, 1, 2, 3], lines
+    p2 = run.read(2, "prompt.md")
+    assert "then WrongCellsBound W graph w task, which says P(correct) ≤ 1 − W/T" in p2 and "numWrong" not in p2
+    assert "a module of yours imports CompactCheck.SpecWrongReal" in p2 and "ROUND 1 OF 1 for wrong cells." in p2
+    wrong = [r for r in run.read_archive() if r["round"] == 2 and r.get("status") not in (None, "no_submission")]
+    assert len(wrong) == 1 and wrong[0]["stage"] == "wrongness" and wrong[0]["claim"] == "wrong", wrong
+    assert wrong[0]["status"] == "ok" and wrong[0]["certified"] == 0
+    receipt = json.loads((stages.submission_dir(run, wrong[0]) / "receipt.json").read_text())
+    assert receipt["claim"] == "wrong" and receipt["policy_version"] == "open-lane-policy-v25"
+    tools = json.loads((run.round_path(2) / "attempt_0" / "open_lane" / "session.json").read_text())["role"]
+    assert tools == {"name": "wrongness", "claim": "wrong", "cells": True}
+    assert any(line.strip().startswith("proofs of wrong cells (round 2): none scored (1 submission(s))") for line in lines), lines
+    # the supervisor may submit either claim, and is told the one on cells
+    p3 = run.read(3, "prompt.md")
+    assert "A proof of wrong cells is submitted with \"claim\": \"wrong\" in its scored block, and its module imports " \
+        "CompactCheck.SpecWrongReal." in p3

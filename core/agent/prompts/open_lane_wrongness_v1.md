@@ -18,7 +18,7 @@ F_w = L_w + γ × c × max(0, R − W)
 Score = c × R / best F_w, starting with brute force on the rest at F_w = c × R
 
 R = T − C is the number of {UNITS} the proof of correct {UNITS} left open, c the cost of brute force on one {UNIT}, and γ the weight of each {UNIT} still open. Lean checks soundness and computes the count and bill. Use receipts for scored results; label estimates and previews as provisional.
-Evaluator values: T={T}, C={C}, R={R}, K_w={K_W} (reference count of wrong {UNITS}), E={E}, c={C_UNIT}, γ={GAMMA}.
+Evaluator values: T={T}, C={C}, R={R}, K_w={K_W} ({K_W_KIND}), E={E}, c={C_UNIT}, γ={GAMMA}.
 Exact Lean definitions and Python arithmetic:
 {WRONG_DEFINITIONS}
 

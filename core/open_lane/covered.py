@@ -37,8 +37,9 @@ A proof of wrong inputs has the same kind of file (`wrong=True` throughout):
 
 True where that proof proves the input wrong; checked the same way, with the count of wrong inputs the proof
 certifies, and every marked input must be one the network answers wrongly. With both files the inputs no proof
-settles are code too: those neither function marks (core.open_lane.roles, the supervisor). Proofs of wrong
-inputs are taken on token networks only, so this second file is too.
+settles are code too: those neither function marks (core.open_lane.roles, the supervisor). On real inputs (the
+Lean service's policy v25, 10 December 2026) the rows are cells and the proof counts cells wrong at every point:
+a marked cell is tested at points drawn inside it, and one point answered correctly settles that it is not wrong.
 """
 
 from __future__ import annotations
@@ -125,13 +126,18 @@ def make_proof(weights, info, knob):
 def prompt_line(real: bool, space: list[int], wrong: bool = False) -> str:
     """The workspace line of a free run's prompt about py/covered.py, or (wrong) about py/covered_wrong.py."""
     if wrong:
-        where = "every input" if math.prod(int(v) for v in space) <= FULL else "inputs drawn at random"
-        return (f"- py/{WRONG_NAME}: keep it in line with your best scored proof of wrong inputs. It defines "
-                "covered_wrong(inputs): rows of inputs (one token per position) in, one True or False per row out, True where "
-                "that proof proves the input wrong. `weights`, `info` and `np` are defined in it as in run_python, and it may "
-                "import your other py/ files. submit_candidate saves it with a scored proof of wrong inputs. Afterwards it "
-                f"is run on {where} and compared with the proof's count and with the network's answers. It describes the "
-                "proof for the sessions after yours; it is not part of the score.")
+        if real:
+            rows = f"rows of cells (one bin index per position, 0 to {int(space[0]) - 1:,})"
+            unit, many, where = "cell", "cells", "cells drawn at random"
+        else:
+            rows, unit, many = "rows of inputs (one token per position)", "input", "inputs"
+            where = "every input" if math.prod(int(v) for v in space) <= FULL else "inputs drawn at random"
+        return (f"- py/{WRONG_NAME}: keep it in line with your best scored proof of wrong {many}. It defines "
+                f"covered_wrong(inputs): {rows} in, one True or False per row out, True where that proof proves the {unit} "
+                "wrong. `weights`, `info` and `np` are defined in it as in run_python, and it may import your other py/ files. "
+                f"submit_candidate saves it with a scored proof of wrong {many}. Afterwards it is run on {where} and compared "
+                "with the proof's count and with the network's answers. It describes the proof for the sessions after yours; "
+                "it is not part of the score.")
     if real:
         rows = f"rows of cells (one bin index per position, 0 to {int(space[0]) - 1:,})"
         unit, where = "cell", "cells drawn at random"
@@ -285,8 +291,6 @@ def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_d
     space = [int(v) for v in folder.input_space(entry["setting"])]
     total = math.prod(space)
     real = folder.task.ENCODING == "real"
-    if wrong and real:  # no proof of wrong inputs is taken there (core.open_lane.surface.wrong_inputs)
-        return {**out, "why": "a proof of wrong inputs is for a network on tokens"}
     exact = total <= full and not real
     rows = None if exact else drawn_rows(space, drawn, seed)
     marks, error = run(cfg, folder, entry, source, py_dir, rows, sandbox_dir, run_path, wrong=wrong)
@@ -313,7 +317,14 @@ def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_d
         out["estimate"] = round(marked / len(marks) * total)
         out["count_agrees"] = abs(marked / len(marks) - p) <= SIGMAS * math.sqrt(max(p * (1 - p), 1 / len(marks)) / len(marks))
         chosen = rows[marks]
-        if wrong:
+        if wrong and real:  # a cell is wrong only if every point of it is: points drawn inside each marked cell
+            keep = chosen[: max(1, drawn // (4 * POINTS))]
+            right_cells = np.zeros(0, dtype=bool)
+            if len(keep):
+                x = points_in(keep, space[0], POINTS, seed + 1)
+                right_cells = right_on(folder, entry, x).reshape(len(keep), POINTS).any(axis=1)
+            out["marked_right"], out["tested"] = int(right_cells.sum()), int(len(keep))
+        elif wrong:
             out["marked_right"], out["tested"] = int(right_on(folder, entry, chosen).sum()) if len(chosen) else 0, int(len(chosen))
         elif real:  # a cell is right only if every point of it is: points drawn inside each marked cell
             keep = chosen[: max(1, drawn // (4 * POINTS))]
@@ -343,7 +354,7 @@ def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_d
 def line(verdict: dict | None, unit: str = "input") -> str:
     """One line of a verdict, for a log, a report or a prompt."""
     wrong = bool(verdict) and verdict.get("kind") == "wrong"
-    fn = "function of the wrong inputs" if wrong else "covered function"
+    fn = f"function of the wrong {unit}s" if wrong else "covered function"
     if not verdict:
         return "the covered function was not checked"
     if verdict["status"] != "ok":

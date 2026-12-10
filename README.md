@@ -76,7 +76,7 @@ the Lean service accepts it.
 - **Proof agent**, 5 rounds: finds how the network computes and submits a checker with a Lean proof that the
   checker never counts more inputs than the network gets right, which bounds the accuracy from below.
 - **Wrongness agent**, 2 rounds: proves inputs wrong in what the best proof left open, which bounds the
-  accuracy from above (networks on tokens so far).
+  accuracy from above (on real inputs: cells wrong at every point).
 - **Supervisor**, 2 rounds: a fresh agent that reads the whole record of the run, reviews it as a senior
   researcher would and works on what the run left open: a better proof first, then the inputs that are neither
   certified correct nor proved wrong, from either side.

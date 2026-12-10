@@ -267,7 +267,7 @@ open_lane:
   neutral_names: false
   # After the proof rounds of a free run, in this order (core/open_lane/stages.py, core/open_lane/roles.py):
   #   wrongness   rounds of an agent that proves inputs wrong in what the best proof left open, which bounds the
-  #               accuracy from above (the Lean service's policy v24; networks on tokens so far). 0: none.
+  #               accuracy from above (the Lean service's policy v24; on real inputs cells, policy v25). 0: none.
   #   supervisor  a fresh agent that reads the run's whole record, reviews it and tries one better idea; its proofs
   #               are scored like any other and reported as the supervisor's. true: one session; a number: that
   #               many rounds, the later ones going on from its own. It is told which inputs no proof settles

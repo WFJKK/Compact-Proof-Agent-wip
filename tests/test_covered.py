@@ -111,11 +111,30 @@ def test_the_function_of_a_proof_of_wrong_inputs_is_checked_the_same_way(tmp_pat
     v = covered.checked(cfg, folder, entry, sub, 5, wrong=True)
     assert v["status"] == "missing" and covered.line(v) == "no usable function of the wrong inputs: no covered_wrong.py was saved with the proof"
     assert json.loads((sub / "covered_wrong_check.json").read_text()) == v and not (sub / "covered_check.json").exists()
-    # a network on real inputs takes no proof of wrong inputs, so nothing is run there
-    cfg, folder, entry = _network(tmp_path / "real", "tests/rnn2nd_real_tiny", RNN)
-    (sub / covered.WRONG_NAME).write_text("def covered_wrong(inputs):\n    return 1 / 0\n")
-    assert covered.check(cfg, folder, entry, sub, 5, wrong=True)["why"] == "a proof of wrong inputs is for a network on tokens"
     assert "covered_wrong(inputs)" in covered.prompt_line(False, [4, 4, 4], wrong=True) and covered.name_of(True) == "covered_wrong.py"
+
+
+def test_cells_proved_wrong_are_tested_at_points_inside_them(tmp_path):
+    """On a network that reads real numbers a proof of wrong inputs counts cells wrong at every point (the Lean
+    service's policy v25): covered_wrong.py marks cells, and a marked cell is tested at points drawn inside it, where
+    one point the network answers correctly settles that the cell is not wrong."""
+    cfg, folder, entry = _network(tmp_path, "tests/rnn2nd_real_tiny", RNN)
+    space = folder.input_space(entry["setting"])
+    line = covered.prompt_line(True, space, wrong=True)
+    assert "covered_wrong(inputs): rows of cells (one bin index per position, 0 to 7)" in line and "proves the cell wrong" in line
+    sub = tmp_path / "submission"
+    sub.mkdir()
+    # every cell marked wrong: the network answers some points of them correctly
+    (sub / covered.WRONG_NAME).write_text("def covered_wrong(cells):\n    return np.ones(len(cells), dtype=bool)\n")
+    v = covered.check(cfg, folder, entry, sub, int(np.prod(space)), drawn=4000, wrong=True)
+    assert v["status"] == "ok" and v["kind"] == "wrong" and v["how"] == "drawn" and v["count_agrees"] is True
+    assert v["tested"] == 250 and 0 < v["marked_right"] <= 250 and v["describes"] is False
+    assert "of the 250 marked ones tested are answered correctly by the network" in covered.line(v, "cell")
+    # none marked, and none proved: it describes the proof
+    (sub / covered.WRONG_NAME).write_text("def covered_wrong(cells):\n    return np.zeros(len(cells), dtype=bool)\n")
+    v = covered.check(cfg, folder, entry, sub, 0, drawn=4000, wrong=True)
+    assert v["describes"] is True and (v["tested"], v["marked_right"]) == (0, 0)
+    assert covered.line(v, "cell").startswith("the function of the wrong cells describes the proof (run on 4,000 drawn cells)")
 
 
 def test_a_function_that_fails_or_is_missing_is_said_so_and_decides_nothing(tmp_path):

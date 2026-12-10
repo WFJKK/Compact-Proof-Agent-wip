@@ -209,6 +209,34 @@ WRONG_STATEMENTS = (
     "  CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → n ≤ numWrong graph w task",
     "∀ (p : List Nat) (w : Weights ℚ) (c : Cert) (n : Nat) (cost : Cost),\n"
     "  CostM.exec (D p Interp.counting) ⟨w, c⟩ = some (n, cost) → n ≤ numWrong graph w task")
+# on a network that reads real numbers the count is of cells, and the claim an upper bound on the probability of a
+# correct answer (the Lean service's policy v25, CompactCheck/SpecWrongReal.lean)
+WHAT_TO_PROVE_WRONG_REAL = ("A cell is wrong when every real input in it is wrong: some competing logit equals or exceeds "
+                            "the logit of that input's target label. Counts are of cells. Prove that for any weights whose "
+                            "table of cut-point bounds is right, any certificate, and optional plan, if your checker returns "
+                            "W, then WrongCellsBound W graph w task, which says P(correct) ≤ 1 − W/T. The usual way is to "
+                            "prove W ≤ numCellsWrong graph w task and end with wrongCellsBound_of_le.")
+WRONG_STATEMENTS_REAL = (
+    "∀ (w : Weights ℚ) (c : Cert) (n : Nat) (cost : Cost),\n"
+    "  QuantileBounds task.bins w →\n"
+    "  CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → WrongCellsBound n graph w task",
+    "∀ (p : List Nat) (w : Weights ℚ) (c : Cert) (n : Nat) (cost : Cost),\n"
+    "  QuantileBounds task.bins w →\n"
+    "  CostM.exec (D p Interp.counting) ⟨w, c⟩ = some (n, cost) → WrongCellsBound n graph w task")
+WRONG_IMPORT = {False: "CompactCheck.SpecWrong", True: "CompactCheck.SpecWrongReal"}  # the module a proof imports
+
+
+def what_to_prove_wrong(cfg: dict) -> str:
+    return WHAT_TO_PROVE_WRONG_REAL if free_prompt.is_real(cfg) else WHAT_TO_PROVE_WRONG
+
+
+def wrong_reference_kind(cfg: dict) -> str:
+    """What K_w is: the reference count of wrong inputs on tokens; on real inputs an estimate, which no count
+    of wrong cells reaches."""
+    if free_prompt.is_real(cfg):
+        return ("an estimate: T times the sampled probability of a wrong answer; no count of wrong cells reaches it, "
+                "since a cell that the network's errors cut through is neither right nor wrong at every point")
+    return "reference count of wrong inputs"
 
 
 def lean_block(text: str) -> str:
@@ -220,9 +248,11 @@ def wrong_definitions(cfg: dict) -> str:
     from . import surface as surfaces
 
     surface = surfaces.of_run(cfg)
-    spec = _read(free_prompt._project(cfg), surfaces.WRONG_SPEC, surface)
-    plain, planned = WRONG_STATEMENTS
-    return (f"Lean, from {surfaces.WRONG_SPEC} (a module of yours imports CompactCheck.SpecWrong):\n{lean_block(spec)}\n"
+    real = free_prompt.is_real(cfg)
+    spec_file = surfaces.wrong_spec(cfg["open_lane"])
+    spec = _read(free_prompt._project(cfg), spec_file, surface)
+    plain, planned = WRONG_STATEMENTS_REAL if real else WRONG_STATEMENTS
+    return (f"Lean, from {spec_file} (a module of yours imports {WRONG_IMPORT[real]}):\n{lean_block(spec)}\n"
             "The statement the service builds for your checker D, which your soundness theorem must match exactly:\n"
             f"{lean_block(plain)}\nand for a checker with a plan, D : List Nat → Checker:\n{lean_block(planned)}\n"
             "Python, from a receipt's count W, its bill and its certificate:\n"
@@ -317,7 +347,7 @@ def _shared(cfg: dict, folder, entries: list[dict], records: list[dict], role: s
     if role == SUPERVISOR:
         lines.append(covered.prompt_line(free_prompt.is_real(cfg), space))
     if wrong and role in (WRONGNESS, SUPERVISOR):
-        lines.append(covered.prompt_line(False, space, wrong=True))
+        lines.append(covered.prompt_line(free_prompt.is_real(cfg), space, wrong=True))
     return free_prompt.static_values(cfg, folder, entries, records, covered_line="\n".join(lines) if lines else False)
 
 
@@ -366,7 +396,8 @@ def wrongness_values(cfg: dict, folder, entry: dict, records: list[dict], verdic
     values = {**_shared(cfg, folder, [entry], records, WRONGNESS),
               "C": f"{ev['C']:,}", "T": f"{ev['T']:,}", "R": f"{ev['R']:,}", "K_W": f"{ev['K_w']:,}", "E": f"{ev['E']:,}",
               "C_UNIT": f"{ev['c']:.10g}", "GAMMA": f"{ev['gamma']:g}", "REST_ACCESS": rest_access(verdict, cfg),
-              "WHAT_TO_PROVE_WRONG": WHAT_TO_PROVE_WRONG, "WRONG_DEFINITIONS": wrong_definitions(cfg)}
+              "K_W_KIND": wrong_reference_kind(cfg), "WHAT_TO_PROVE_WRONG": what_to_prove_wrong(cfg),
+              "WRONG_DEFINITIONS": wrong_definitions(cfg)}
     return values, ev
 
 
@@ -377,7 +408,7 @@ def build_wrongness(cfg: dict, folder, entries: list[dict], run: RunDir, k: int,
     part1_t, part2_t = template(TEMPLATE[WRONGNESS])
     values, ev = wrongness_values(cfg, folder, entry, records, verdict)
     part1 = _checked(fill(part1_t, values), folder)
-    session = _session(cfg, run, k, entries, {"name": WRONGNESS, "claim": "wrong"})
+    session = _session(cfg, run, k, entries, {"name": WRONGNESS, "claim": "wrong", "cells": free_prompt.is_real(cfg)})
     session.set_evaluator(ev)
     _give_covered(session, run, entry, records, verdict)
     i = rounds.index(k) + 1
@@ -486,15 +517,17 @@ def build_supervisor(cfg: dict, folder, entries: list[dict], run: RunDir, k: int
     part1_t, part2_t = template(TEMPLATE[SUPERVISOR])
     real = free_prompt.is_real(cfg)
     wrong = surfaces.wrong_inputs(cfg["open_lane"])
-    session = _session(cfg, run, k, entries, {"name": SUPERVISOR, "claim": "either" if wrong else None, "record": True})
+    session = _session(cfg, run, k, entries, {"name": SUPERVISOR, "claim": "either" if wrong else None, "record": True,
+                                               "cells": real})
     ev = free_prompt.evaluator(cfg, entry, records)  # its receipts are the ordinary ones: the run's own score
     _, best_F = free_prompt.incumbent(cfg, entry, [r for r in records if not r.get("stage")], ev)
     session.set_evaluator({**{key: ev[key] for key in ("T", "K", "E", "B", "c", "gamma")}, "best_F": best_F, "network": entry["id"]})
     _give_covered(session, run, entry, records, verdict, wrong_verdict)
     values = {**_shared(cfg, folder, [entry], records, SUPERVISOR),
               "WHAT_TO_PROVE": free_prompt.WHAT_TO_PROVE[real],
-              "WHAT_TO_PROVE_WRONG": ((WHAT_TO_PROVE_WRONG + " A proof of wrong inputs is submitted with \"claim\": \"wrong\" in "
-                                       "its scored block, and its module imports CompactCheck.SpecWrong.") if wrong else ""),
+              "WHAT_TO_PROVE_WRONG": ((what_to_prove_wrong(cfg) + f" A proof of wrong {units(cfg)[1]} is submitted with "
+                                       "\"claim\": \"wrong\" in its scored block, and its module imports "
+                                       f"{WRONG_IMPORT[real]}.") if wrong else ""),
               "RECORD_MAP": record.map_text(run.path, k),
               "TRY_ORDER": try_order(cfg, wrong)}
     part1 = _checked(fill(part1_t, values), folder)

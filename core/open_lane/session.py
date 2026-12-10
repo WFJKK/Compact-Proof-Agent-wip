@@ -711,14 +711,17 @@ class Session:
                 import copy
 
                 made = copy.deepcopy(made)
+                # on a network that reads real numbers the count is of cells (the Lean service's policy v25)
+                many, asked = (("cells", "WrongCellsBound n graph w task") if role.get("cells") else
+                               ("inputs", "n ≤ numWrong graph w task"))
                 if role.get("claim") == "wrong":
                     made["submit_candidate"]["description"] += (
-                        " In this session a scored submission is a proof of wrong inputs: the service asks for "
-                        "n ≤ numWrong graph w task, and the receipt's count is of wrong inputs.")
+                        f" In this session a scored submission is a proof of wrong {many}: the service asks for "
+                        f"{asked}, and the receipt's count is of wrong {many}.")
                 elif role.get("claim") == "either":
                     made["submit_candidate"]["description"] += (
-                        " A scored submission is a proof of correct inputs unless its scored block says \"claim\": \"wrong\": "
-                        "then the service asks for n ≤ numWrong graph w task, and the receipt's count is of wrong inputs.")
+                        f" A scored submission is a proof of correct {many} unless its scored block says \"claim\": \"wrong\": "
+                        f"then the service asks for {asked}, and the receipt's count is of wrong {many}.")
                 if role.get("record"):
                     made["read_file"]["description"] += (" Also the run's record, read-only: a path under Run/, as the "
                                                          "prompt lists them.")

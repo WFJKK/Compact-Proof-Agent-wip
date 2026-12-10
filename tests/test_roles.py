@@ -55,12 +55,13 @@ def test_the_agents_after_the_proof_agent_are_settings_of_a_free_run(tmp_path):
             _load(tmp_path, _cfg(tmp_path, **bad))
     with pytest.raises(RunConfigError, match="open_lane.supervisor is for a free run"):
         _load(tmp_path, _cfg(tmp_path, workflow_mode="python_then_lean", discovery_rounds=1, neutral_names=False, supervisor=True))
-    with pytest.raises(RunConfigError, match="open_lane.wrongness is for networks on tokens so far"):
-        _load(tmp_path, _cfg(tmp_path, "tests/rnn2nd_real_tiny", wrongness=1))
-    # the prepared free runs: wrongness on the two networks on tokens, the supervisor and the cost round on all four
+    # on a network that reads real numbers too, where the count is of cells (the Lean service's policy v25)
+    real = _load(tmp_path, _cfg(tmp_path, "tests/rnn2nd_real_tiny", wrongness=1))
+    assert real["open_lane"]["wrongness"] == 1 and surfaces.wrong_spec(real["open_lane"]) == surfaces.WRONG_SPEC_REAL
+    # the prepared free runs: wrongness, the supervisor and the cost round on all four
     for name in FREE_RUNS:
         ol = load_run_config(REPO_ROOT / "config" / "pilot" / f"{name}.yaml")["open_lane"]
-        assert ol["wrongness"] == (0 if "real" in name else 2) and ol["supervisor"] == 2 and ol["cost"] is True and ol["code_review"] is True
+        assert ol["wrongness"] == 2 and ol["supervisor"] == 2 and ol["cost"] is True and ol["code_review"] is True
     # a run that may prove inputs wrong is shown what a wrong answer is; another is not
     assert surfaces.WRONG_SPEC in surfaces.of_run(full)["files"] and surfaces.WRONG_SPEC not in surfaces.of_run(cfg)["files"]
 
@@ -95,6 +96,37 @@ def test_every_agents_prompt_takes_the_model_and_the_tools_from_the_proof_agents
     # the code review's text, for a reader who did not write the proof
     text = roles.review_text((REPO_ROOT / "core" / "agent" / "prompts" / "open_lane_code_review.md").read_text())
     assert "The best of its scored proofs" in text and "raising a score" not in text and "your scored proofs" not in text
+
+
+def test_a_run_on_real_inputs_proves_cells_wrong(tmp_path):
+    """On a network that reads real numbers the wrongness rounds count cells wrong at every point (the Lean
+    service's policy v25, CompactCheck/SpecWrongReal.lean): the run shows that file in place of SpecWrong.lean, and
+    the wrongness agent's prompt states the claim on cells, under the table of cut-point bounds, with K_w as the
+    estimate it is there."""
+    from core.agent.build_prompt import fill
+
+    cfg = _load(tmp_path, _cfg(tmp_path, "tests/rnn2nd_real_tiny", wrongness=2, supervisor=2))
+    ol = cfg["open_lane"]
+    assert surfaces.wrong_inputs(ol) and surfaces.wrong_spec(ol) == surfaces.WRONG_SPEC_REAL
+    (Path(ol["lean_project"]) / surfaces.WRONG_SPEC_REAL).write_text("-- a stand-in for SpecWrongReal.lean\n")
+    files = surfaces.of_run(cfg)["files"]
+    assert surfaces.WRONG_SPEC_REAL in files and surfaces.WRONG_SPEC not in files
+    folder = load_model_folder(resolve(cfg["model"]))
+    entry = loop.select_networks(folder, cfg)[0]
+    T, K = int(entry["n_inputs"]), int(entry["real_correct"])
+    right = {"record_id": "x/r001/a0/n/open000", "round": 1, "attempt": 0, "submission": 0, "lane": "open", "status": "ok",
+             "network": entry["id"], "certified": 100, "length": 5000}
+    values, ev = roles.wrongness_values(cfg, folder, entry, [right], None)
+    assert (ev["C"], ev["R"], ev["K_w"]) == (100, T - 100, T - K)
+    part1_t, _ = roles.template(roles.TEMPLATE[roles.WRONGNESS])
+    p1 = fill(part1_t, values)
+    assert f"The best proof of correct cells certifies C = 100 of T = {T:,}." in p1
+    assert "Every wrong cell lies in this rest, because a certified cell is correct." in p1
+    assert "if your checker returns W, then WrongCellsBound W graph w task, which says P(correct) ≤ 1 − W/T" in p1
+    assert "  QuantileBounds task.bins w →\n  CostM.exec (D Interp.counting) ⟨w, c⟩ = some (n, cost) → WrongCellsBound n graph w task" in p1
+    assert "a module of yours imports CompactCheck.SpecWrongReal" in p1 and "a stand-in for SpecWrongReal.lean" in p1
+    assert f"K_w={T - K:,} (an estimate: T times the sampled probability of a wrong answer" in p1 and "numWrong" not in p1
+    assert "covered_wrong(inputs): rows of cells (one bin index per position, 0 to 7)" in p1
 
 
 def test_a_proof_of_wrong_inputs_is_scored_on_what_the_best_proof_left():

@@ -10,6 +10,6 @@ open_lane:
   workflow_mode: free
   neutral_names: true  # the agent is shown the network as `model` (core/open_lane/neutral.py)
   # the agents after the proof agent, in this order (core/open_lane/roles.py); the code review is the base's
-  wrongness: 0       # the Lean service takes no proof of wrong inputs on real inputs yet
+  wrongness: 2       # two rounds: cells wrong at every point, in what the best proof left open (Lean service v25)
   supervisor: 2      # two rounds: it reads the run's record, reviews it and works on what no proof settles
   cost: true         # one session: the locked checker's cost in the sizes, counted in Python and proved in Lean

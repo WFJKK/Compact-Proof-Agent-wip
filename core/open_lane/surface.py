@@ -103,12 +103,19 @@ def definition(knowledge: str, _seen: tuple = ()) -> dict:
 
 
 WRONG_SPEC = "CompactCheck/SpecWrong.lean"
+WRONG_SPEC_REAL = "CompactCheck/SpecWrongReal.lean"  # wrong cells, on a network that reads real numbers (service v25)
+
+
+def wrong_spec(ol: dict) -> str:
+    """The file that says what a proof of wrong inputs claims: wrong inputs on tokens, wrong cells on real
+    inputs."""
+    return WRONG_SPEC_REAL if ol.get("inputs") == "real" else WRONG_SPEC
 
 
 def wrong_inputs(ol: dict) -> bool:
-    """Whether a run has sessions that may prove inputs wrong (the wrongness rounds, the supervisor): such a run
-    shows the specification of a wrong answer beside that of a correct one."""
-    return bool(ol.get("wrongness") or ol.get("supervisor")) and ol.get("inputs") != "real"  # tokens only so far
+    """Whether a run has sessions that may prove inputs (cells) wrong (the wrongness rounds, the supervisor): such
+    a run shows the specification of a wrong answer beside that of a correct one."""
+    return bool(ol.get("wrongness") or ol.get("supervisor"))
 
 
 def examples(ol: dict) -> list[str]:
@@ -152,8 +159,8 @@ def of_run(cfg: dict) -> dict:
         prefixes += [f for f in example_folders(ol) if not f.startswith(tuple(prefixes))]
     files = {rel: str(project / rel) for rel in d["whole"] + ([] if prefixes else examples(ol))}
     files.update({rel: str(Path(d["excerpt_dirs"][rel]) / rel) for rel in d["excerpts"]})
-    if wrong_inputs(ol):  # a run with sessions that may prove inputs wrong: what a wrong answer is (the service's v24)
-        files[WRONG_SPEC] = str(project / WRONG_SPEC)
+    if wrong_inputs(ol):  # sessions that may prove inputs wrong: what a wrong answer is (the service's v24; cells: v25)
+        files[wrong_spec(ol)] = str(project / wrong_spec(ol))
     return {"knowledge": d["knowledge"], "files": dict(sorted(files.items())), "excerpts": d["excerpts"],
             "prefixes": prefixes, "forbidden": d["forbidden"], "library": d["library"], "probes": d["probes"],
             "pasted": d["pasted"], "pasted_note": d["pasted_note"]}

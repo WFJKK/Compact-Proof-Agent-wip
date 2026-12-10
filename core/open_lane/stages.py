@@ -398,7 +398,7 @@ def covered_wrong_verdict(cfg: dict, folder, run: RunDir, entry: dict, records: 
     verdict = covered.checked(cfg, folder, entry, sub, best[0]["certified"], sub.parent.parent / "py", run_path=run.path, wrong=True)
     state["covered_wrong"] = {"record_id": best[0]["record_id"], "verdict": verdict}
     if log:
-        log(f"  {best[0]['record_id']}: " + covered.line(verdict))
+        log(f"  {best[0]['record_id']}: " + covered.line(verdict, "cell" if folder.task.ENCODING == "real" else "input"))
 
 
 def wrongness_result(cfg: dict, entry: dict, records: list[dict], rounds: list[int]) -> dict:
@@ -413,7 +413,9 @@ def wrongness_result(cfg: dict, entry: dict, records: list[dict], rounds: list[i
     most = roles.wrong_proofs(mine, entry)
     return {"rounds": rounds, "submissions": len([r for r in mine if r.get("status") != "no_submission"]),
             "scored": len(most), "T": ev["T"], "C": ev["C"], "R": ev["R"], "K_w": ev["K_w"], "best": best,
-            "most_wrong": most[0]["certified"] if most else 0}
+            "most_wrong": most[0]["certified"] if most else 0,
+            # on real inputs the counts are of cells, and K_w an estimate no count of wrong cells reaches
+            "units": roles.units(cfg)[1], "estimate": roles.units(cfg)[0] == "cell"}
 
 
 def supervisor_result(cfg: dict, run: RunDir, entry: dict, records: list[dict], rounds: list[int]) -> dict:
@@ -574,15 +576,17 @@ def wrongness_line(state: dict) -> str:
         return ""
     res, rounds = st.get("result"), rounds_of(st)
     where = f"rounds {rounds[0]} to {rounds[-1]}" if len(rounds) > 1 else f"round {rounds[0]}"
+    many = (res or {}).get("units", "inputs")
     if res is None:
-        return f"proofs of wrong inputs ({where}): not done yet"
+        return f"proofs of wrong {many} ({where}): not done yet"
     if not res["best"]:
-        return (f"proofs of wrong inputs ({where}): none scored ({res['submissions']} submission(s)); the accuracy has no "
+        return (f"proofs of wrong {many} ({where}): none scored ({res['submissions']} submission(s)); the accuracy has no "
                 "certified upper bound")
     T, W = res["T"], res["most_wrong"]
-    return (f"proofs of wrong inputs ({where}): {res['scored']} scored; the most wrong inputs certified {W:,} of the "
-            f"{res['K_w']:,} there are by the reference count, so the accuracy is at most {100 * (1 - W / T):.4f}%; "
-            f"the best score on the rest {res['best']['score']:.3f}")
+    against = (f"against about {res['K_w']:,} by the sampled accuracy" if res.get("estimate") else
+               f"of the {res['K_w']:,} there are by the reference count")
+    return (f"proofs of wrong {many} ({where}): {res['scored']} scored; the most wrong {many} certified {W:,} {against}, "
+            f"so the accuracy is at most {100 * (1 - W / T):.4f}%; the best score on the rest {res['best']['score']:.3f}")
 
 
 def supervisor_line(state: dict) -> str:
@@ -651,15 +655,20 @@ def before_lock_report(state: dict) -> list[str]:
     wrong = state["stages"].get(roles.WRONGNESS)
     if wrong:
         res, rounds = wrong.get("result"), rounds_of(wrong)
-        lines += ["### Proofs of wrong inputs", ""]
+        many = (res or {}).get("units", "inputs")
+        lines += [f"### Proofs of wrong {many}", ""]
         if res is None:
             lines += [f"Not done yet (rounds {rounds[0]} to {rounds[-1]}).", ""]
         else:
             T, C, W = res["T"], res["C"], res["most_wrong"]
-            lines += [f"An agent had {len(rounds)} round(s) to prove inputs wrong, on the {res['R']:,} inputs the best proof of "
-                      f"correct inputs (C = {C:,} of T = {T:,}) left open. By the reference count {res['K_w']:,} inputs are wrong.", ""]
+            reference = (f"By the sampled accuracy about {res['K_w']:,} {many}' worth of the probability is wrong; a cell that "
+                         "the network's errors cut through can be proved neither right nor wrong." if res.get("estimate") else
+                         f"By the reference count {res['K_w']:,} {many} are wrong.")
+            lines += [f"An agent had {len(rounds)} round(s) to prove {many} wrong, on the {res['R']:,} {many} the best proof of "
+                      f"correct {many} (C = {C:,} of T = {T:,}) left open. {reference}", ""]
             if res["best"]:
-                lines += [f"- Wrong inputs certified: {W:,} ({100 * W / max(1, res['K_w']):.2f}% of the wrong ones).",
+                share = "of that estimate" if res.get("estimate") else "of the wrong ones"
+                lines += [f"- Wrong {many} certified: {W:,} ({100 * W / max(1, res['K_w']):.2f}% {share}).",
                           f"- Accuracy certified: between {100 * C / T:.4f}% and {100 * (1 - W / T):.4f}% (C / T and 1 - W / T).",
                           f"- Best proof on the rest: `{res['best']['record_id']}`, {res['best']['wrong']:,} wrong at length "
                           f"{res['best']['length']:,}, a score of {res['best']['score']:.3f} against brute force on the rest."]

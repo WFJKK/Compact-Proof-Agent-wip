@@ -415,9 +415,6 @@ def workflow_errors(cfg: dict, ol: dict) -> list[str]:
     if asked and mode != "free":
         errors.append(f"open_lane.{asked[0]} is for a free run (open_lane.workflow_mode free): its session is given the "
                       "free prompt's description of the model and the tools")
-    if wrongness and ol.get("inputs") == "real":
-        errors.append("open_lane.wrongness is for networks on tokens so far: the Lean service takes no proof of wrong inputs "
-                      "on a network that reads real numbers")
     if "probe_seconds" in ol:
         _number(ol, "probe_seconds", errors, minimum=0)
     for key in ("research_workspace_mb", "research_workspace_files"):

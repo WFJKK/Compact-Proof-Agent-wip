@@ -119,8 +119,6 @@ and is off in the prepared runs.
 
 ## What is not built
 
-- Wrong inputs on networks that read real numbers: the service refuses the claim there, and a run on such a
-  network has no wrongness rounds.
 - A ready-made rule for a wrong input. The library gives the statement and two lemmas where such a proof ends
   (`wrong_of_output`, `wrong_of_singleOk_false`); what leads there is the proof's own work. Brute force on the
   rest is a price in the score, not a proof the agent is handed.
@@ -128,3 +126,22 @@ and is off in the prepared runs.
   checker on a network of another size needs a plan for that network.
 - A transfer test of the locked checker on the model's other seeds without an agent (proposed, not decided).
 - A Lean theorem that a covered function marks exactly the inputs its proof counts (above).
+
+## Wrong cells on networks that read real numbers (10 December 2026)
+
+The owner: "we definitely want wrongness rounds. of course for infinite input we can only claim that for the
+space we are looking at". So on a network that reads real numbers the wrongness rounds count cells, as the proof
+rounds do, and the claim is about the grid of cells:
+
+- A cell is wrong when the network answers every real input in it wrongly. A proof with the count W claims
+  `WrongCellsBound W`: the probability of a correct answer is at most 1 - W / T (the Lean service's policy v25,
+  `CompactCheck/SpecWrongReal.lean`, with `wrongCellsBound_of_le` where a proof ends, as `cellsBound_of_le` on the
+  other side). The statement is asked under the same table of cut-point bounds.
+- A cell that the network's errors cut through is neither right nor wrong at every point: no proof counts it, so
+  the two bounds leave a gap on any grid (on the 3-number network about 1.7% of the cells at 1,024 bins).
+- The prompt, the tools and the run's log and report say cells there. K_w is shown as what it is there: an
+  estimate (T times the sampled probability of a wrong answer), which no count of wrong cells reaches.
+- covered_wrong.py marks cells; the pipeline tests a marked cell at points drawn inside it, and one point the
+  network answers correctly settles that the cell is not wrong.
+- Both prepared free runs on real inputs now have two wrongness rounds.
+
