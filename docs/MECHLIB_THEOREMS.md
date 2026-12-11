@@ -1,15 +1,15 @@
 # MechLib in plain words
 
-All 586 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/7e16c772ff8ced28c942d66f2be68c2bfc300514/MechLib/INDEX.md) of the Lean project.
+All 610 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/d15d4dc0b51fa7f8497efe22e385cbc9d9cf014e/MechLib/INDEX.md) of the Lean project.
 
-A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28, 37, 39, 42, 46 and 49 (`[mathlib, mechlib]`), the thirteen files close to a problem the runs pose, which it then cannot search, read or import.
+A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28, 37, 39, 42, 46, 49, 51 and 52 (`[mathlib, mechlib]`), the fifteen files close to a problem the runs pose, which it then cannot search, read or import.
 
 How to read this:
 
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality. Section 36 brackets sine and cosine and bounds arcsines on all of [-1, 1]; section 37 goes with sections 24 and 25: cones of three dimensions given by their rays, their probabilities from certificates, and sums of disjoint cones below a set's probability. Sections 38 to 41: independent coordinates (conditioning on some, signs, the law of the maximum), the top values and the ranks of exchangeable numbers (close to the networks whose label is a position by size), integrals bracketed bin by bin, and the cross-entropy loss bounded from the logits, which carries over to every model trained with cross-entropy, language models included. Sections 42 to 44: bounds on a cone from its rays that pass through ReLU where units switch on and off (close to the real-input networks), the expected loss over regions and from linear margins under normal inputs, and step-by-step bounds for networks that read independent inputs one at a time. Section 45 carries errors through a stack of layers (a model and its simplified stand-in, layer by layer); section 46 is about sorted values (close to the real-input networks); section 47 carries the errors coordinate by coordinate (recurrent networks included); section 48 is about the loss and accuracy on a finite set of examples, as a language model is judged; section 49 shows that the radius of a normal vector is independent of every cone, for the losses of networks without biases (close to the real-input networks).
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality. Section 36 brackets sine and cosine and bounds arcsines on all of [-1, 1]; section 37 goes with sections 24 and 25: cones of three dimensions given by their rays, their probabilities from certificates, and sums of disjoint cones below a set's probability. Sections 38 to 41: independent coordinates (conditioning on some, signs, the law of the maximum), the top values and the ranks of exchangeable numbers (close to the networks whose label is a position by size), integrals bracketed bin by bin, and the cross-entropy loss bounded from the logits, which carries over to every model trained with cross-entropy, language models included. Sections 42 to 44: bounds on a cone from its rays that pass through ReLU where units switch on and off (close to the real-input networks), the expected loss over regions and from linear margins under normal inputs, and step-by-step bounds for networks that read independent inputs one at a time. Section 45 carries errors through a stack of layers (a model and its simplified stand-in, layer by layer); section 46 is about sorted values (close to the real-input networks); section 47 carries the errors coordinate by coordinate (recurrent networks included); section 48 is about the loss and accuracy on a finite set of examples, as a language model is judged; section 49 shows that the radius of a normal vector is independent of every cone, for the losses of networks without biases (close to the real-input networks); section 50 is the binomial law of how many coordinates satisfy a condition; sections 51 and 52 give the law of sorted values and brackets by products for ranks and top values in given intervals (close to the real-input networks); section 53 follows sets of states (boxes, zonotopes) through a stack.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -63,7 +63,11 @@ How to read this:
 | 47. Errors through a stack of layers, coordinate by coordinate | `MechLib/CoordinateErrors.lean` | 15 |
 | 48. Loss and accuracy on a finite set of examples | `MechLib/DatasetLoss.lean` | 6 |
 | 49. The radius of a normal vector is independent of every cone (close to the real-input networks) | `MechLib/GaussianRadius.lean` | 14 |
-| Total | 49 files | 586 |
+| 50. How many coordinates satisfy a condition: the binomial law | `MechLib/ThresholdCounts.lean` | 10 |
+| 51. The law of the sorted values (close to the real-input networks) | `MechLib/SortedLaw.lean` | 3 |
+| 52. Ranks and top values in given intervals, bracketed by products (close to the real-input networks) | `MechLib/RankIntervals.lean` | 7 |
+| 53. Sets of states through a stack of layers | `MechLib/StateSets.lean` | 4 |
+| Total | 53 files | 610 |
 
 ## 1. ReLU
 
@@ -825,3 +829,41 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `setLIntegral_cone_sum_sq`: `E[‖x‖² ; C] = n · P(C)`.
 - `setLIntegral_le_of_le_comp_sum_sq`: A quantity at most `g(‖x‖²)` on a cone has mean there at most `P(C) · E[g(‖x‖²)]` (a loss bounded through a margin that grows with `‖x‖`, say).
 - `setLIntegral_le_mul_card_mul`: A squared error at most `K ‖x‖²` on a cone costs at most `K · n · P(C)` in the mean.
+
+## 50. How many coordinates satisfy a condition: the binomial law
+
+`MechLib/ThresholdCounts.lean`, 10 statements. For independent coordinates with one law `ν`, and a measurable condition `P` with probability `p = ν{P}`.
+
+- `setOf_forall_iff_mem_eq_pi`, `measurableSet_forall_iff_mem`, `pi_forall_iff_mem_eq`: Exactly the coordinates of a set `T` satisfy `P`: a box, with probability `p^|T| (1 − p)^(n − |T|)`.
+- `setOf_card_filter_eq_biUnion`, `measurableSet_card_filter_eq`: Exactly `k` coordinates satisfy `P`: the union of those boxes over the sets `T` of size `k`.
+- `pi_card_filter_eq`: **The binomial law**: exactly `k` coordinates satisfy `P` with probability `C(n, k) pᵏ (1 − p)ⁿ⁻ᵏ`.
+- `pi_card_filter_le_eq`: At most `k` of them: the sum of those terms up to `k`.
+- `pi_card_filter_lt_eq`: How many of `n` independent numbers lie above `t`: `C(n, k) ν(t, ∞)ᵏ ν(−∞, t]ⁿ⁻ᵏ`.
+- `gaussianReal_Ioi`: A standard normal number is above `t` with probability `1 − Φ(t)`.
+- `stdGaussianPi_card_filter_lt_eq`: How many of `n` standard normal numbers lie above `t`: `C(n, k) (1 − Φ(t))ᵏ Φ(t)ⁿ⁻ᵏ`.
+
+## 51. The law of the sorted values (close to the real-input networks)
+
+`MechLib/SortedLaw.lean`, 3 statements. `sorted x k`, the `k`-th smallest (section 46): the median of `2m + 1` numbers is `sorted x m`, the second largest of `n` is `sorted x (n − 2)`.
+
+- `sorted_le_iff_le_card`: The `k`-th smallest is at most `t` exactly when at least `k + 1` coordinates are.
+- `pi_sorted_le_eq`: For independent coordinates: `P(sorted x k ≤ t) = Σ_{j = k+1}^{n} C(n, j) ν(−∞, t]ʲ ν(t, ∞)ⁿ⁻ʲ`.
+- `stdGaussianPi_real_sorted_le_eq`: For standard normal numbers, as a real number: `Σ_{j = k+1}^{n} C(n, j) Φ(t)ʲ (1 − Φ(t))ⁿ⁻ʲ` (the median's distribution function, say).
+
+## 52. Ranks and top values in given intervals, bracketed by products (close to the real-input networks)
+
+`MechLib/RankIntervals.lean`, 7 statements. The laws of section 39 are integrals; when the value in question is only known to lie in an interval `[a, b]` (a bin), they are bracketed by products, rational for bins of equal probability.
+
+- `pi_above_ge`, `pi_above_le`: Coordinate `i` in `A ⊆ [a, b]` with exactly the coordinates of `U` above it: between `ν(b, ∞)^|U| ν(−∞, a]^m ν(A)` and `ν(a, ∞)^|U| ν(−∞, b]^m ν(A)`, `m = n − 1 − |U|`.
+- `pi_rankAbove_ge`, `pi_rankAbove_le`: The same for rank `r`, with the factor `C(n − 1, r)`.
+- `pi_top_box_eq`: Given coordinates in given sets and every other coordinate in `J`: probability `Π ν(I_a) · ν(J)ⁿ⁻ᵏ`.
+- `pi_top_ge`, `pi_top_le`: Given coordinates in given sets and every other coordinate below all of them: at least `Π ν(I_a) · ν(−∞, c)ⁿ⁻ᵏ` with `c` below every set, at most `Π ν(I_a) · ν(−∞, d)ⁿ⁻ᵏ` with `d` above one set.
+
+## 53. Sets of states through a stack of layers
+
+`MechLib/StateSets.lean`, 4 statements. A proof about a recurrent network often follows a set of states through the steps: a box or a zonotope (a centre plus generators times numbers in `[−1, 1]`).
+
+- `stack_mem_of_forall`: If every layer maps its set into the next one, the stack maps the first set into the last.
+- `relu_affine_mem_Icc`: A ReLU unit on a box lies between the ReLUs of the smallest and largest values of its input.
+- `mul_le_relu_le_add`: The ReLU of `z` in `[l, u]` with `l < 0 < u` lies between `λz` and `λz + μ`, `λ = u / (u − l)`, `μ = −λl`.
+- `exists_relu_eq_zonotope`: So it is `λz + μ/2 + eμ/2` for one new number `e` in `[−1, 1]`: the zonotope step of a ReLU layer.

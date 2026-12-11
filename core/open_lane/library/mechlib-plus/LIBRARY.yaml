@@ -1,12 +1,13 @@
 # The whole of MechLib, the Lean project's own library of general theorems (its docs/MECHLIB.md): what mechlib
-# serves, and the thirteen files close to a problem the runs pose: the three that carry the shortcuts of a published
-# compact proof (Gross et al. 2024): MeanDiff (the paper's mean+diff), RowSpread (its max row-diff) and Rearrange
-# (its sorting argument); the seven with the cones of directions behind the exact accuracy of a bias-free ReLU
-# network on normal inputs: Homogeneous, GaussianCones, GaussianCaps, GaussianOrthants, SimplicialCones,
-# ConeBounds and GaussianRadius; and the three close to the networks whose label is a position by size: OrderStatistics and
-# TopValues, which positions hold the largest of exchangeable numbers, and SortedValues, the values at given
-# ranks. A run that names it (open_lane.libraries: [mathlib, mechlib-plus]) gives the agent everything, as runs
-# on Mathlib give all of Mathlib. A run offers one of the two views (docs/decisions/libraries.md).
+# serves, and the fifteen files close to a problem the runs pose: the three that carry the shortcuts of a
+# published compact proof (Gross et al. 2024): MeanDiff (the paper's mean+diff), RowSpread (its max row-diff) and
+# Rearrange (its sorting argument); the seven with the cones of directions behind the exact accuracy of a
+# bias-free ReLU network on normal inputs: Homogeneous, GaussianCones, GaussianCaps, GaussianOrthants,
+# SimplicialCones, ConeBounds and GaussianRadius; and the five close to the networks whose label is a position by
+# size: OrderStatistics and TopValues, which positions hold the largest of exchangeable numbers, SortedValues and
+# SortedLaw, the values at given ranks and their law, and RankIntervals, ranks and top values in given intervals.
+# A run that names it (open_lane.libraries: [mathlib, mechlib-plus]) gives the agent everything, as runs on
+# Mathlib give all of Mathlib. A run offers one of the two views (docs/decisions/libraries.md).
 title: MechLib
 # its files are in the Lean project itself, in the folder MechLib/
 root: .

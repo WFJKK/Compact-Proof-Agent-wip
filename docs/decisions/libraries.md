@@ -368,6 +368,17 @@ Then one more: 14 statements, 586 in 49 files now. Plain words: section 49.
 
 It says that the regions of a network without biases are cones, the idea the cone files carry, so it goes with them: `mechlib` leaves out thirteen files now.
 
+Then four more, for all of AlgZoo's families: 24 statements, 610 in 53 files now. Plain words: sections 50 to 53.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `ThresholdCounts.lean` (new) | the binomial law of how many independent coordinates satisfy a condition; how many lie above a threshold, with `Φ` | both |
+| `SortedLaw.lean` (new) | the law of a sorted value (the median's distribution function) as a sum of binomial terms | `mechlib-plus` only |
+| `RankIntervals.lean` (new) | ranks and top values with values in given intervals, bracketed by products (rational for bins of equal probability) | `mechlib-plus` only |
+| `StateSets.lean` (new) | sets of states through a stack; a ReLU unit on a box; the zonotope step of a ReLU | both |
+
+The two in `mechlib-plus` only go with the order statistics: `mechlib` leaves out fifteen files now.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
