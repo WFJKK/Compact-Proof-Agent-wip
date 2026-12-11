@@ -132,6 +132,13 @@ def test_a_run_on_real_inputs_proves_cells_wrong(tmp_path):
     assert "a module of yours imports CompactCheck.SpecWrongReal" in p1 and "a stand-in for SpecWrongReal.lean" in p1
     assert f"K_w={T - K:,} (an estimate: T times the sampled probability of a wrong answer" in p1 and "numWrong" not in p1
     assert "covered_wrong(inputs): rows of cells (one bin index per position, 0 to 7)" in p1
+    # the supervisor is told that an open cell can be neither correct nor wrong (the owner's, 11 December 2026)
+    wrong = {**right, "record_id": "x/r002/a0/n/open000", "round": 2, "claim": "wrong", "certified": 7, "length": 900}
+    rest = roles.remaining_space(cfg, entry, [right, wrong], None, None)
+    assert f"R = T − C = {T - 100:,} cells are not certified correct; of them 7 are certified wrong" in rest
+    assert ("Each open cell is correct and not yet certified, wrong and not yet proved wrong, or neither: on real inputs "
+            "a cell can hold both right and wrong inputs, and then no count of cells settles it, on either side.") in rest
+    assert "not limited to whole cells" in rest and "either correct and not yet certified, or wrong" not in rest
 
 
 def test_a_proof_of_wrong_inputs_is_scored_on_what_the_best_proof_left():

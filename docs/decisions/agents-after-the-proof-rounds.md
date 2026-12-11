@@ -76,9 +76,12 @@ on the wrong inputs and improves the proof of wrong inputs.
 
 Three parts, and the supervisor's two rounds (the owner's, 8 December 2026). After the wrongness rounds the T
 inputs split into certified correct (C), proved wrong (W) and open (T − C − W). An open input is either correct
-and not yet certified, or wrong and not yet proved wrong. The agent that works on the open part has to have
-read everything before it, and that is the supervisor, so it is no sixth agent: the supervisor gets this brief
-and two rounds in place of one (`open_lane.supervisor: 2`; `true` is still one round).
+and not yet certified, or wrong and not yet proved wrong. On real inputs a cell can also be neither: it can hold
+both right and wrong inputs, and then no count of cells settles it, on either side (the owner's, 11 December
+2026; the prompt said otherwise until then, against `SpecWrongReal.lean`). There the prompt says so, and that a
+proof that bounds the probability another way is not limited to whole cells. The agent that works on the open
+part has to have read everything before it, and that is the supervisor, so it is no sixth agent: the supervisor
+gets this brief and two rounds in place of one (`open_lane.supervisor: 2`; `true` is still one round).
 
 - Its prompt gives the three parts with their counts and says how to reach the open one as code: `py/covered.py`
   and `py/covered_wrong.py` are in its workspace as the pipeline checked them, and an input is open where

@@ -472,8 +472,19 @@ def remaining_space(cfg: dict, entry: dict, records: list[dict], verdict: dict |
     if rng["W"] is None:
         return said + ". " + rest_access(verdict, cfg)
     said += f"; of them {rng['W']:,} are certified wrong and {R - rng['W']:,} are open"
-    return (said + ". " + rest_access(verdict, cfg) + " " + open_access(wrong_verdict, cfg)
-            + f" Each open {unit} is either correct and not yet certified, or wrong and not yet proved wrong: settle as many "
+    return (said + ". " + rest_access(verdict, cfg) + " " + open_access(wrong_verdict, cfg) + " " + open_kinds(cfg))
+
+
+def open_kinds(cfg: dict) -> str:
+    """What an open unit can be. An input on tokens is correct or wrong. A cell on real inputs can be neither (the
+    owner's, 11 December 2026: the sentence said every open cell is correct or wrong, against SpecWrongReal.lean),
+    so a count of cells has a ceiling on both sides."""
+    if free_prompt.is_real(cfg):
+        return ("Each open cell is correct and not yet certified, wrong and not yet proved wrong, or neither: on real "
+                "inputs a cell can hold both right and wrong inputs, and then no count of cells settles it, on either "
+                "side. A proof that bounds the probability another way is not limited to whole cells. Settle as much "
+                "of the open part as you can, from either side.")
+    return ("Each open input is either correct and not yet certified, or wrong and not yet proved wrong: settle as many "
             "as you can, from either side.")
 
 
