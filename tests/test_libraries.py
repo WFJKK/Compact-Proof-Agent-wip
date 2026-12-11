@@ -619,7 +619,8 @@ def test_the_real_mechlib_without_its_eight_left_out_files(tmp_path, stand_in_su
                  "forall_pos_iff_of_comb", "card_filter_eq_sum_card_image",
                  "measure_eq_factorial_mul_measure_inter_strictMono", "le_arcsin_of_cert",
                  "div_four_pi_ge", "div_le_measureReal_pos_of_moments", "sum_sq_layerNorm_sub_le",
-                 "abs_softmaxAverage_sub_le", "sum_sq_mulVec_le_of_ldl"):
+                 "abs_softmaxAverage_sub_le", "sum_sq_mulVec_le_of_ldl", "pairDot_rope",
+                 "sum_sq_conv1_le"):
         assert s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})["declarations"] == 1, name
 
 

@@ -282,6 +282,14 @@ words: sections 4, 10 and 30. All in both views: they hold for any vector, any s
 | `Softmax.lean` | weights under scores moved by `δ`: a factor between `e^(-2δ)` and `e^(2δ)`, at most `e^(2δ) - 1` in total; attention under moved scores and values | both |
 | `Norms.lean` | `LDLᵀ` certificates: the quadratic form as a weighted sum of squares, nonnegative for `D ≥ 0`, and `σ₁(A)² ≤ λ` from `λI - AᵀA = LDLᵀ` | both |
 
+Then rotary position embeddings and convolutions (16 statements in two new files; 410 in 32 files now),
+both in both views. Plain words: sections 31 and 32.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `Rotary.lean` (new) | RoPE as turns of pairs of coordinates: the score depends on the positions through their difference alone, and sizes are kept | both |
+| `Convolution.lean` (new) | a one-dimensional convolution with a finite filter: shifts commute with it, it is linear, outputs are bounded by the filter's absolute sum, and Young's inequality on a window | both |
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.

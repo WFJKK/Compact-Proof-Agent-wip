@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 394 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/3e70060790436d6aeb9bf76d81b796028bf64baa/MechLib/INDEX.md) of the Lean project.
+All 410 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eb08b04ab7b0b2cfb841843f47e93fca1a9dbaf5/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 and 30 are building blocks again: concentration of Lipschitz functions of normal inputs, and LayerNorm and RMSNorm.
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 32 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, and convolutions.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -44,7 +44,9 @@ How to read this:
 | 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 3 |
 | 29. Concentration of Lipschitz functions under normal inputs | `MechLib/Concentration.lean` | 20 |
 | 30. LayerNorm and RMSNorm | `MechLib/Normalization.lean` | 19 |
-| Total | 30 files | 394 |
+| 31. Rotary position embeddings (RoPE) | `MechLib/Rotary.lean` | 10 |
+| 32. Convolutions | `MechLib/Convolution.lean` | 6 |
+| Total | 32 files | 410 |
 
 ## 1. ReLU
 
@@ -592,3 +594,29 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `sum_sq_rmsNorm_sub_le`: RMSNorm moves by at most `1/√ε` times its input, in Euclidean distance: `Σ (RMSNorm(x)_i − RMSNorm(y)_i)² ≤ Σ (x_i − y_i)²/ε`.
 - `sum_sq_center_sub_le`: Centring does not increase distances.
 - `sum_sq_layerNorm_sub_le`: So LayerNorm moves by at most `1/√ε` times its input too.
+
+## 31. Rotary position embeddings (RoPE)
+
+`MechLib/Rotary.lean`, 10 statements. A query or key is a list of pairs of coordinates; RoPE at position `m` turns the `k`-th pair by the angle `m·θ_k`.
+
+- `rot`: Definition of the turn of the plane by an angle.
+- `dot2`: Definition of the dot product of two points of the plane.
+- `rope`: Definition of RoPE at a position, with frequencies `θ`.
+- `pairDot`: Definition of a score: the sum of the dot products of the pairs.
+- `dot2_rot_rot`: In the plane: `⟨turn_α u, turn_β v⟩ = ⟨turn_(α−β) u, v⟩`.
+- `dot2_rot_self`: A turn keeps lengths.
+- `pairDot_rope`: The score depends on the two positions through their difference alone: `⟨RoPE_m q, RoPE_n k⟩ = ⟨RoPE_(m−n) q, k⟩`.
+- `pairDot_rope_add`: Moving both positions by the same amount does not change the score.
+- `pairDot_rope_self`: RoPE keeps the size of a query or key.
+- `pairDot_rope_same`: At equal positions RoPE changes no score.
+
+## 32. Convolutions
+
+`MechLib/Convolution.lean`, 6 statements. A one-dimensional convolution with a filter `w` on finitely many offsets: `(w ⋆ x)_i = Σ_j w_j·x_(i−j)`, for a signal `x` on the integers.
+
+- `conv1`: Definition of the convolution.
+- `conv1_shift`: Shifting the input shifts the output by the same amount.
+- `conv1_add`: The convolution of a sum is the sum of the convolutions.
+- `conv1_smul`: Scaling the input scales the output.
+- `abs_conv1_le`: An output is at most the filter's absolute sum times the largest input.
+- `sum_sq_conv1_le`: Young's inequality on a window: for an input that is zero outside a finite set, the squares of the outputs on any finite window sum to at most `(Σ_j |w_j|)²` times the input's sum of squares.
