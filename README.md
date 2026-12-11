@@ -99,7 +99,7 @@ Besides what its prompt and the figure show, every agent can search, read and im
 general mathematics:
 
 - **Mathlib**: about 190,000 theorems.
-- **MechLib**, the project's own: 572 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
+- **MechLib**, the project's own: 586 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
   RMSNorm, rotary position embeddings, convolutions, boxes, dual certificates, margins, counting by symmetry, sizes
   of matrix products (also from `LDLᵀ` certificates), and probabilities under normal inputs (half-spaces, thin
   slabs, wedges, cones, caps, orthants, pairs of slabs, the top two, the size of a normal vector, moments through
@@ -113,10 +113,10 @@ general mathematics:
   one distance or coordinate by coordinate (recurrent networks included), and the cross-entropy loss bounded
   from the logits and, under normal inputs, from linear margins, for any model trained with cross-entropy,
   language models included, with its total and accuracy on a finite set of examples and the floor for
-  predictors that see only a feature.
+  predictors that see only a feature, and the radius of a normal vector independent of every cone.
   [The list of its theorems, in plain words](docs/MECHLIB_THEOREMS.md); their [Lean statements][mechlib-index].
-  A run offers all of it, or all but twelve files close to a problem: the three that carry the proof ideas of
-  Gross et al. 2024, the six about cones and the three about the top values, ranks and sorted values of
+  A run offers all of it, or all but thirteen files close to a problem: the three that carry the proof ideas of
+  Gross et al. 2024, the seven about cones and the three about the top values, ranks and sorted values of
   exchangeable numbers.
 
 A run can also offer the **checker kit** (`open_lane.kit: true`; off by default): `CompactCheck/Kit/` in the

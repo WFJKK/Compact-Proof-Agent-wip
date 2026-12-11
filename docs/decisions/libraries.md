@@ -360,6 +360,14 @@ Then two more, both views: 21 statements, 572 in 48 files now. Plain words: sect
 | `CoordinateErrors.lean` (new) | errors through a stack, one per coordinate, passed on through a nonnegative matrix (a ReLU layer: `|W|`); recurrent ReLU networks on two input sequences; read-outs | both |
 | `DatasetLoss.lean` (new) | the loss and accuracy on a finite set of examples: at most `(total loss) / log 2` wrong, totals under moved logits and cell by cell, the floor for predictors that see only a feature | both |
 
+Then one more: 14 statements, 586 in 49 files now. Plain words: section 49.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `GaussianRadius.lean` (new) | the radius of a normal vector is independent of every cone: `∫_C g(‖x‖²) = P(C) E[g(‖x‖²)]`, `E[‖x‖² ; C] = n P(C)`, for the losses of networks without biases | `mechlib-plus` only |
+
+It says that the regions of a network without biases are cones, the idea the cone files carry, so it goes with them: `mechlib` leaves out thirteen files now.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.

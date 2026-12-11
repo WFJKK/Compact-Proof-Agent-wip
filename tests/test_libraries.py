@@ -283,10 +283,11 @@ def test_what_a_library_adds_to_the_prompt_matches_nothing_the_surfaces_forbid()
         assert surfaces.matches(added, surfaces.definition(name)["forbidden"]) == [], name
 
 
-# two views of MechLib: mechlib leaves out twelve files, mechlib-plus is all of it -------------------------
-# the three with the shortcuts of Gross et al. 2024, the six with the cones and the three with the top values,
+# two views of MechLib: mechlib leaves out thirteen files, mechlib-plus is all of it -----------------------
+# the three with the shortcuts of Gross et al. 2024, the seven with the cones and the three with the top values,
 # ranks and sorted values of exchangeable numbers
 LEFT_OUT = ["MechLib/ConeBounds.lean", "MechLib/GaussianCaps.lean", "MechLib/GaussianCones.lean", "MechLib/GaussianOrthants.lean",
+            "MechLib/GaussianRadius.lean",
             "MechLib/Homogeneous.lean", "MechLib/MeanDiff.lean", "MechLib/OrderStatistics.lean",
             "MechLib/Rearrange.lean", "MechLib/RowSpread.lean", "MechLib/SimplicialCones.lean",
             "MechLib/SortedValues.lean", "MechLib/TopValues.lean"]
@@ -294,7 +295,7 @@ INDEX = """# MechLib: general theorems
 
 Import one with `import MechLib.<File>`.
 
-15 declarations in 14 files.
+16 declarations in 15 files.
 
 ## `MechLib/ConeBounds.lean`: Bounds from rays
 
@@ -311,6 +312,10 @@ Import one with `import MechLib.<File>`.
 ## `MechLib/GaussianOrthants.lean`: Orthants
 
 - `orthant_prod`: `: True`
+
+## `MechLib/GaussianRadius.lean`: The radius
+
+- `radius_cone`: `: True`
 
 ## `MechLib/Homogeneous.lean`: Cones
 
@@ -356,7 +361,7 @@ Import one with `import MechLib.<File>`.
 
 
 def mechlib_stand_in(project: Path) -> Path:
-    """A MechLib of fifteen files in a stand-in Lean project, with its index: twelve of the files are the ones mechlib
+    """A MechLib of sixteen files in a stand-in Lean project, with its index: thirteen of the files are the ones mechlib
     leaves out, and each of them declares what the index lists for it."""
     files = {"MechLib/Basic.lean": "import Mathlib.Order.Basic\n\ntheorem basic_fact : True := trivial\n",
              "MechLib/Margins.lean": "import MechLib.Basic\n\ntheorem lt_of_margin : True := trivial\n",
@@ -374,6 +379,7 @@ def mechlib_stand_in(project: Path) -> Path:
              "MechLib/TopValues.lean": "import MechLib.OrderStatistics\n\ntheorem top_values_law : True := trivial\n",
              "MechLib/ConeBounds.lean": "import MechLib.Basic\n\ntheorem ray_bound : True := trivial\n",
              "MechLib/SortedValues.lean": "import MechLib.Basic\n\ntheorem sorted_lip : True := trivial\n",
+             "MechLib/GaussianRadius.lean": "import MechLib.Basic\n\ntheorem radius_cone : True := trivial\n",
              "MechLib/INDEX.md": INDEX, "MechLib.lean": "import MechLib.Margins\nimport MechLib.MeanDiff\n"}
     for rel, text in files.items():
         (project / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -409,12 +415,12 @@ def test_a_library_file_says_what_it_leaves_out_and_is_refused_when_that_is_not_
     assert (kit["exclude"], kit["index"], kit["imports"]) == (["Kit/A.lean", "Kit/B.lean"], "Kit/I.md", "always")
 
 
-def test_mechlib_leaves_out_its_twelve_files_from_the_listing_the_search_the_reads_and_the_index(tmp_path):
+def test_mechlib_leaves_out_its_thirteen_files_from_the_listing_the_search_the_reads_and_the_index(tmp_path):
     project = mechlib_stand_in(fake_project(tmp_path))
     base, plus = libraries.definition("mechlib"), libraries.definition("mechlib-plus")
     assert [rel for rel, _ in libraries.files(base, project)] == ["MechLib/Basic.lean", "MechLib/INDEX.md", "MechLib/Margins.lean",
                                                                   "MechLib/Softmax.lean"]
-    assert len(libraries.files(plus, project)) == 16
+    assert len(libraries.files(plus, project)) == 17
     # no spelling of a left-out file reaches it; mechlib-plus serves it by its own path only
     for path in LEFT_OUT + ["MechLib/./MeanDiff.lean", "MechLib//MeanDiff.lean", "MechLib/meandiff.lean", "MechLib/MEANDIFF.lean"]:
         assert libraries.served([base], project, path) is None and libraries.served_text([base], project, path) is None, path
@@ -422,15 +428,16 @@ def test_mechlib_leaves_out_its_twelve_files_from_the_listing_the_search_the_rea
     assert libraries.served([plus], project, "MechLib/./MeanDiff.lean") is None
     # the index without their sections, the count of what it lists counted again; the whole index in mechlib-plus
     index = libraries.served_text([base], project, "MechLib/INDEX.md")
-    assert "2 declarations in 2 files." in index and "15 declarations" not in index
+    assert "2 declarations in 2 files." in index and "16 declarations" not in index
     assert [line for line in index.splitlines() if line.startswith("## ")] == ["## `MechLib/Margins.lean`: Margins",
                                                                               "## `MechLib/Softmax.lean`: Softmax"]
     for name in ("MeanDiff", "Rearrange", "RowSpread", "Homogeneous", "GaussianCones", "OrderStatistics", "GaussianCaps",
-                 "GaussianOrthants", "SimplicialCones", "TopValues", "ConeBounds", "SortedValues", "le_add_of_summary",
+                 "GaussianOrthants", "SimplicialCones", "TopValues", "ConeBounds", "SortedValues", "GaussianRadius",
+                 "le_add_of_summary",
                  "mean_diff_bound",
                  "sum_mul_swap_sub",
                  "sum_mul_sub_le_sum_abs_mul", "cone_of_homogeneous", "wedge_prob", "top_two_prob", "cap_in_cone",
-                 "orthant_prod", "fan_prob", "top_values_law", "ray_bound", "sorted_lip"):
+                 "orthant_prod", "fan_prob", "top_values_law", "ray_bound", "sorted_lip", "radius_cone"):
         assert name not in index, name
     assert index.startswith("# MechLib: general theorems\n\nImport one with") and index.endswith("- `softmax_pos`: `: True`\n")
     assert libraries.served_text([plus], project, "MechLib/INDEX.md") == INDEX
@@ -449,7 +456,7 @@ def test_a_run_offering_mechlib_starts_only_where_the_files_it_leaves_out_are_th
     assert (s["files"], s["modules"], s["left_out"]) == (4, 3, LEFT_OUT)
     assert libraries.status_line(s).startswith("MechLib: 4 source files the agent can search and read (as mechlib, which leaves out "
                                                "MechLib/ConeBounds.lean, MechLib/GaussianCaps.lean, MechLib/GaussianCones.lean, "
-                                               "MechLib/GaussianOrthants.lean, MechLib/Homogeneous.lean, "
+                                               "MechLib/GaussianOrthants.lean, MechLib/GaussianRadius.lean, MechLib/Homogeneous.lean, "
                                                "MechLib/MeanDiff.lean, MechLib/OrderStatistics.lean, MechLib/Rearrange.lean, "
                                                "MechLib/RowSpread.lean, MechLib/SimplicialCones.lean, "
                                                "MechLib/SortedValues.lean, MechLib/TopValues.lean)")
@@ -479,7 +486,8 @@ def test_a_proof_imports_a_mechlib_file_only_where_the_run_offers_it(tmp_path, s
                                                               "MechLib.GaussianCones", "MechLib.OrderStatistics",
                                                               "MechLib.GaussianCaps", "MechLib.GaussianOrthants",
                                                               "MechLib.SimplicialCones", "MechLib.TopValues",
-                                                              "MechLib.ConeBounds", "MechLib.SortedValues"}
+                                                              "MechLib.ConeBounds", "MechLib.SortedValues",
+                                                              "MechLib.GaussianRadius"}
     for name, only_mathlib, with_base, with_plus in (
             ("MechLib.Margins", "is not importable in this run", None, None),
             ("MechLib.MeanDiff", "is not importable in this run", "is not a module of MechLib as this run offers it", None),
@@ -493,7 +501,7 @@ def test_a_proof_imports_a_mechlib_file_only_where_the_run_offers_it(tmp_path, s
     said = libraries.refused_import([mathlib, base], project, "MechLib.Margins2")
     assert all(n not in said for n in ("MeanDiff", "Rearrange", "RowSpread", "Homogeneous", "GaussianCones", "OrderStatistics",
                                        "GaussianCaps", "GaussianOrthants", "SimplicialCones", "TopValues", "ConeBounds",
-                                       "SortedValues", "plus"))
+                                       "SortedValues", "GaussianRadius", "plus"))
     # a run names one view: the setting is refused before the run starts
     with pytest.raises(RunConfigError, match="names mechlib and mechlib-plus, two views of the same files: name one"):
         merge(_cfg(tmp_path, project, libraries=["mathlib", "mechlib", "mechlib-plus"]))
@@ -634,7 +642,7 @@ def test_the_real_mechlib_without_its_eight_left_out_files(tmp_path, stand_in_su
                  "stdGaussianPi_cone_eq_volume_div", "le_stdGaussianPi_real_three_rat",
                  "integral_relu_mul_relu_stdGaussianPi_mem",
                  "pairwise_disjoint_fan", "pi_isTopValues_lintegral", "relu_sum_le",
-                 "abs_sorted_sub_le"):  # one of each left-out file, and new ones
+                 "abs_sorted_sub_le", "setLIntegral_cone_comp_sum_sq"):  # one of each left-out file, and new ones
         assert s.call("search_library", {"query": rf"\b{name}\b", "library": "mechlib"})["text"] == "(no match)", name
         assert libraries.search(plus, PROJECT, re.compile(rf"theorem {name}\b"), 5)["declarations"] == 1, name
     for name in ("relu_le_chord", "sum_sq_mulVec_le_of_gram", "softmax_ge_of_gap", "cantelli",
