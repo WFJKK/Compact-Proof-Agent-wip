@@ -344,7 +344,14 @@ def checker_references(cfg: dict, surface: dict) -> str:
         "- CompactCheck/CountedOps.lean and CompactCheck/Counted.lean: the interface a checker is written against and the "
         "counting interpreter, with every operation's price.",
         example,
-    ])
+    ] + ([KIT_LINE] if surfaces.kit(ol) else []))
+
+
+# The checker kit's line among the references for checkers, in a run that offers it (open_lane.kit).
+KIT_LINE = ("- CompactCheck/Kit.lean and CompactCheck/Kit/: what a soundness proof needs before it can say anything about "
+            "the network, proved once: what each counted operation returns and charges, rules for do blocks, if and for "
+            "loops, and the step from a checker's count to a count of inputs. Import CompactCheck.Kit; "
+            "CompactCheck/Kit/Example.lean shows two loops proved with it.")
 
 
 def _served(cfg: dict, surface: dict, rel: str) -> bool:

@@ -102,6 +102,19 @@ def definition(knowledge: str, _seen: tuple = ()) -> dict:
     return out
 
 
+# The checker kit (open_lane.kit; docs/decisions/checker-kit.md): what a soundness proof of a checker needs before it
+# can say anything about the network, proved once in the Lean service. Shown whole in a run that offers it, and
+# in no other: a proof that uses it in a run that does not is not counted (core.open_lane.offered), as with any
+# constant of the library the run does not show.
+KIT_FILES = ("CompactCheck/Kit.lean", "CompactCheck/Kit/Logic.lean", "CompactCheck/Kit/Counting.lean",
+             "CompactCheck/Kit/Example.lean")
+
+
+def kit(ol: dict) -> bool:
+    """Whether a run offers the checker kit."""
+    return bool(ol.get("kit"))
+
+
 WRONG_SPEC = "CompactCheck/SpecWrong.lean"
 WRONG_SPEC_REAL = "CompactCheck/SpecWrongReal.lean"  # wrong cells, on a network that reads real numbers (service v25)
 
@@ -161,6 +174,12 @@ def of_run(cfg: dict) -> dict:
     files.update({rel: str(Path(d["excerpt_dirs"][rel]) / rel) for rel in d["excerpts"]})
     if wrong_inputs(ol):  # sessions that may prove inputs wrong: what a wrong answer is (the service's v24; cells: v25)
         files[wrong_spec(ol)] = str(project / wrong_spec(ol))
+    if kit(ol):
+        missing = [rel for rel in KIT_FILES if not (project / rel).is_file()]
+        if missing:
+            raise SurfaceError(f"open_lane.kit: the Lean project at {project} has no {', '.join(missing)}: the checker kit "
+                               "came with the Lean service's commit of 11 December 2026")
+        files.update({rel: str(project / rel) for rel in KIT_FILES})
     return {"knowledge": d["knowledge"], "files": dict(sorted(files.items())), "excerpts": d["excerpts"],
             "prefixes": prefixes, "forbidden": d["forbidden"], "library": d["library"], "probes": d["probes"],
             "pasted": d["pasted"], "pasted_note": d["pasted_note"]}

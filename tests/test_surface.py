@@ -1034,3 +1034,35 @@ def test_a_surface_may_paste_only_what_it_shows(tmp_path, monkeypatch):
     monkeypatch.setattr(surface, "SURFACES", tmp_path)
     with pytest.raises(surface.SurfaceError, match="not a file this surface shows"):
         surface.definition("odd")
+
+
+@needs_project
+def test_the_checker_kit_is_shown_only_in_a_run_that_offers_it(tmp_path):
+    """docs/decisions/checker-kit.md: open_lane.kit shows CompactCheck/Kit/ whole and names it among the references
+    for checkers; without it nothing of the kit is shown or named, and the run shows what it showed before. The kit
+    names no method: no file of it matches an expression the surface forbids."""
+    from core.open_lane import free_prompt
+    from core.run_config import open_lane_errors
+
+    cfg = pilot_config(PROJECT, tmp_path)
+    off = surface.of_run(cfg)
+    assert not any(rel.startswith("CompactCheck/Kit") for rel in off["files"])
+    assert free_prompt.KIT_LINE not in free_prompt.checker_references(cfg, off)
+    on_cfg = {**cfg, "open_lane": {**cfg["open_lane"], "kit": True}}
+    on = surface.of_run(on_cfg)
+    assert set(on["files"]) - set(off["files"]) == set(surface.KIT_FILES)
+    assert surface.digest(off, PROJECT) != surface.digest(on, PROJECT)
+    lines = surface.shown_lines(on, PROJECT)
+    assert all(lines[rel[:-len(".lean")].replace("/", ".")] is None for rel in surface.KIT_FILES)  # whole
+    for rel in surface.KIT_FILES:
+        assert not surface.matches((PROJECT / rel).read_text(), on["forbidden"]), rel
+    refs = free_prompt.checker_references(on_cfg, on)
+    assert refs.endswith(free_prompt.KIT_LINE) and "Import CompactCheck.Kit" in refs
+    # the option is a truth value; a Lean project from before the kit does not start a run that asks for it
+    assert open_lane_errors({**cfg, "open_lane": {**cfg["open_lane"], "kit": "yes"}}) == [
+        "open_lane.kit must be true or false (the checker kit, CompactCheck/Kit/, offered or not)"]
+    assert open_lane_errors(on_cfg) == [] and open_lane_errors(cfg) == []
+    old = tmp_path / "old-project"
+    (old / "CompactCheck").mkdir(parents=True)
+    with pytest.raises(surface.SurfaceError, match="open_lane.kit: the Lean project at .* has no CompactCheck/Kit.lean"):
+        surface.of_run({**on_cfg, "open_lane": {**on_cfg["open_lane"], "lean_project": str(old)}})

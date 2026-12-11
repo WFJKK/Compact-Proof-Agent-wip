@@ -1,0 +1,46 @@
+# A run can offer the checker kit, and none does unless asked (11 December 2026)
+
+## What happened
+
+The user asked what the agents build every time, and to build that once. The final proofs of seven runs
+(linear-max4, attn-max4 and the 3-number network, free and ptl runs: 1,478 theorems and 857 definitions)
+were sorted by kind. Almost none of it is about the network:
+
+- A program logic for the counted language, rebuilt in every run. Three runs defined the same two
+  predicates under different names: every result satisfies `P` (`Sat`, `Spec`) and the bill grows by at
+  most `k` (`Bd`, `Bill`, `BdE`). Each then proved rules for `pure`, `>>=` and `if`, one rule per
+  operation, and rules for its own loops: 90 to 230 lemmas per run. The 3-number runs pushed run
+  equations through by hand instead.
+- The same small loops with value and bill proofs: sums and dot products, the least or greatest of a list,
+  "all of these hold", reading a row of weights.
+- The step from the checker's count to a count of inputs (`vol_le_cnt`, `cnt_split`, `count_eq`,
+  `countP_flatMap_range`, ...).
+
+None of the runs imported MechLib, which has nothing for this: it is about mathematics, not about the
+counted language.
+
+## The decision
+
+1. The Lean service has a checker kit, `CompactCheck/Kit.lean` and `CompactCheck/Kit/` (its
+   `docs/KIT.md`): `Sat` and `Bill` with their rules, `for` loops over lists, what every operation of the
+   counting interpreter returns and charges, and the step from a sum of verdicts to a `countP`, with two
+   worked examples. Theorems only, so what a checker may call, what it is charged and the trusted base do
+   not change. Nothing about a network, a task or groups of inputs: it is the same for brute force and for
+   any cleverer checker, and no file of it matches an expression the minimal surface forbids.
+2. A run offers it only with `open_lane.kit: true`. Then the surface shows its four files whole and the
+   references for checkers say, in a line of their own:
+
+   > CompactCheck/Kit.lean and CompactCheck/Kit/: what a soundness proof needs before it can say anything
+   > about the network, proved once: what each counted operation returns and charges, rules for do blocks,
+   > if and for loops, and the step from a checker's count to a count of inputs. Import CompactCheck.Kit;
+   > CompactCheck/Kit/Example.lean shows two loops proved with it.
+
+   Without the option nothing changes: the surface, its digest and the prompt are what they were, so a run
+   stays comparable with the runs before it. A proof that uses the kit in such a run is not counted (the
+   `offered` check), as with any constant of the library the run does not show.
+3. A run that asks for the kit on a Lean project without it does not start.
+
+## Not decided here
+
+Whether the next runs turn it on. Turning it on changes what the agent is given, so a run with it is not
+comparable with one without it on the time and budget it spends on infrastructure.

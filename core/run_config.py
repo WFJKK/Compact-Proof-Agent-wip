@@ -324,7 +324,7 @@ OPEN_LANE_KEYS = {"enabled", "lean_project", "work_dir", "python", "compile_call
                   "seed_check", "scaling", "code_review", "split_example", "workflow_mode", "discovery_rounds", "libraries", "probe_compile_calls",
                   "probe_auxiliary_submissions", "probe_seconds", "research_workspace_mb", "research_workspace_files",
                   "continue_from", "continue_note", "carried_replace", "instance", "start_drafts", "scaling_steps", "scaling_names",
-                  "inputs", "neutral_names", "wrongness", "supervisor", "cost"}
+                  "inputs", "neutral_names", "wrongness", "supervisor", "cost", "kit"}
 # The scaling proofs after a run (core/open_lane/scaling). A step is the session for the general checker, the
 # sessions for every size of the network (one each), or the session for one size, named by its symbol.
 SCALING_GENERAL = "general"
@@ -518,6 +518,8 @@ def open_lane_errors(cfg: dict) -> list[str]:
         errors.append("open_lane.split_example must be null or a path under examples/ in the Lean project")
     if not isinstance(ol.get("notes", ""), str):
         errors.append("open_lane.notes must be text")
+    if ol.get("kit") is not None and not isinstance(ol["kit"], bool):
+        errors.append("open_lane.kit must be true or false (the checker kit, CompactCheck/Kit/, offered or not)")
     if ol.get("continue_from") is not None and (not isinstance(ol["continue_from"], str) or not ol["continue_from"].strip()):
         errors.append("open_lane.continue_from must be null, a run id under runs_dir or the path of a run's folder")
     if not isinstance(ol.get("continue_note") or "", str):

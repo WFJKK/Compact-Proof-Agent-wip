@@ -109,6 +109,12 @@ general mathematics:
   Gross et al. 2024, the four about cones of directions under normal inputs and the one about the top two of
   exchangeable numbers.
 
+A run can also offer the **checker kit** (`open_lane.kit: true`; off by default): `CompactCheck/Kit/` in the
+Lean service, the tools every accepted proof built for itself before it could say anything about its network.
+It holds what each counted operation returns and charges, rules for `do` blocks, `if` and `for` loops, and the
+step from a checker's count to a count of inputs. Theorems only, and nothing about a network or groups of
+inputs ([why, and what the agents rebuilt](docs/decisions/checker-kit.md)).
+
 [mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/7717c5c495bc623d0b72b846437a9d8df66a32f8/MechLib/INDEX.md
 
 ### The prompts
