@@ -272,6 +272,16 @@ no square root, arcsine or `π` in it, gives a bound on an exact probability or 
 
 The statements in `GaussianCones` stay in `mechlib-plus` only, with the cones and the kernel they bound.
 
+Then the first items of the list of 11 December: LayerNorm and RMSNorm, softmax and attention under moved
+scores, and `LDLᵀ` certificates (26 statements, a new file and two existing ones; 394 in 30 files now). Plain
+words: sections 4, 10 and 30. All in both views: they hold for any vector, any scores and any matrix.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `Normalization.lean` (new) | RMSNorm and LayerNorm (no gain or bias): what they keep and forget, sizes of their outputs, Lipschitz bounds in Euclidean distance, the scale between rationals without a square root | both |
+| `Softmax.lean` | weights under scores moved by `δ`: a factor between `e^(-2δ)` and `e^(2δ)`, at most `e^(2δ) - 1` in total; attention under moved scores and values | both |
+| `Norms.lean` | `LDLᵀ` certificates: the quadratic form as a weighted sum of squares, nonnegative for `D ≥ 0`, and `σ₁(A)² ≤ λ` from `λI - AᵀA = LDLᵀ` | both |
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.

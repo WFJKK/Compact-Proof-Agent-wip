@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 368 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/cf956b2f6822180a49c7195fd20203821c688411/MechLib/INDEX.md) of the Lean project.
+All 394 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/3e70060790436d6aeb9bf76d81b796028bf64baa/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Section 29 is a building block again: concentration of Lipschitz functions of normal inputs.
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 and 30 are building blocks again: concentration of Lipschitz functions of normal inputs, and LayerNorm and RMSNorm.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -17,13 +17,13 @@ How to read this:
 | 1. ReLU | `MechLib/ReLU.lean` | 21 |
 | 2. Sigmoid, tanh and SiLU | `MechLib/Activations.lean` | 16 |
 | 3. The normal distribution and GELU | `MechLib/Gaussian.lean` | 12 |
-| 4. Softmax | `MechLib/Softmax.lean` | 24 |
+| 4. Softmax | `MechLib/Softmax.lean` | 28 |
 | 5. Weighted sums and averages | `MechLib/WeightedAverage.lean` | 9 |
 | 6. A linear function over a box | `MechLib/Boxes.lean` | 18 |
 | 7. A quantity known as a formula plus an error | `MechLib/Affine.lean` | 7 |
 | 8. Convex functions on ranges and boxes | `MechLib/Convexity.lean` | 6 |
 | 9. Margins: when the winning output stays the winner | `MechLib/Margins.lean` | 6 |
-| 10. Sizes of matrix-vector products | `MechLib/Norms.lean` | 19 |
+| 10. Sizes of matrix-vector products | `MechLib/Norms.lean` | 22 |
 | 11. How well a low-rank map can approximate | `MechLib/LowRank.lean` | 2 |
 | 12. Symmetry and counting | `MechLib/Symmetry.lean` | 8 |
 | 13. Waves over a whole period | `MechLib/Fourier.lean` | 5 |
@@ -43,7 +43,8 @@ How to read this:
 | 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 12 |
 | 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 3 |
 | 29. Concentration of Lipschitz functions under normal inputs | `MechLib/Concentration.lean` | 20 |
-| Total | 29 files | 368 |
+| 30. LayerNorm and RMSNorm | `MechLib/Normalization.lean` | 19 |
+| Total | 30 files | 394 |
 
 ## 1. ReLU
 
@@ -111,7 +112,7 @@ How to read this:
 
 ## 4. Softmax
 
-`MechLib/Softmax.lean`, 24 statements. Scores `z_1 … z_n` become weights `softmax_i = e^(z_i) / Σ_j e^(z_j)`. `LSE(z) = log Σ_j e^(z_j)` is log-sum-exp.
+`MechLib/Softmax.lean`, 28 statements. Scores `z_1 … z_n` become weights `softmax_i = e^(z_i) / Σ_j e^(z_j)`. `LSE(z) = log Σ_j e^(z_j)` is log-sum-exp.
 
 - `softmax`: Definition of the softmax weight of index `i`.
 - `softmax_def`: The same as a formula to rewrite with.
@@ -137,6 +138,10 @@ How to read this:
 - `le_logSumExp`: `z_i ≤ LSE(z)`: log-sum-exp is at least every score.
 - `logSumExp_le`: If every score is at most `M` then `LSE(z) ≤ M + log n`.
 - `softmax_eq_exp_sub_logSumExp`: `softmax_i = e^(z_i − LSE(z))`.
+- `softmax_le_exp_mul_softmax`: Scores moved by at most `δ` each move a weight by a factor of at most `e^(2δ)`: `softmax_i(z') ≤ e^(2δ)·softmax_i(z)`.
+- `exp_neg_mul_softmax_le`: And from below: `e^(−2δ)·softmax_i(z) ≤ softmax_i(z')`.
+- `sum_abs_softmax_sub_le`: All the weights together move by at most `e^(2δ) − 1`: `Σ |softmax_i(z') − softmax_i(z)| ≤ e^(2δ) − 1`.
+- `abs_softmaxAverage_sub_le`: Attention under moved scores and values: with scores within `δ`, values within `η`, and every old value at most `V` in size, the output moves by at most `(e^(2δ) − 1)·V + η`.
 
 ## 5. Weighted sums and averages
 
@@ -214,7 +219,7 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 
 ## 10. Sizes of matrix-vector products
 
-`MechLib/Norms.lean`, 19 statements. `‖x‖² = Σ x_j²`. These bound `‖Ax‖` using only sums of entries of `A`, which a checker can compute exactly, with no eigenvalues.
+`MechLib/Norms.lean`, 22 statements. `‖x‖² = Σ x_j²`. These bound `‖Ax‖` using only sums of entries of `A`, which a checker can compute exactly, with no eigenvalues.
 
 - `sq_sum_mul_le`: Cauchy-Schwarz: `(Σ a_j·x_j)² ≤ (Σ a_j²)·(Σ x_j²)`.
 - `abs_sum_mul_le_of_abs_le`: If `|x_j| ≤ c` for every `j`: `|Σ a_j·x_j| ≤ (Σ |a_j|)·c`.
@@ -235,6 +240,9 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `sum_sq_add_le_of_le`: If `‖b‖² ≤ β²·N` and `‖e‖² ≤ η²·N` then `‖b + e‖² ≤ (β + η)²·N`.
 - `sum_add_mul`: `Σ (b_j + e_j)·x_j = Σ b_j·x_j + Σ e_j·x_j`: a matrix split into a main part and an error part acts as the sum of the two.
 - `sub_le_of_split`: If an output is a main part plus an error part, `y = yb + ye`, and `Σ ye_p² ≤ N`: `y_i − y_l ≤ (yb_i − yb_l) + √(2N)`.
+- `quadForm_eq_of_ldl`: A factorization `A = L·D·Lᵀ` writes the quadratic form as `xᵀAx = Σ_q D_q·(Σ_j L_jq·x_j)²`.
+- `quadForm_nonneg_of_ldl`: So `D ≥ 0` makes it nonnegative: an `LDLᵀ` factorization computed offline is a certificate a checker verifies entry by entry with products and sums.
+- `sum_sq_mulVec_le_of_ldl`: The size of a product from such a certificate: if `λI − AᵀA = L·D·Lᵀ` with `D ≥ 0`, then `‖Ax‖² ≤ λ·‖x‖²`, that is `σ₁(A)² ≤ λ`. Tighter than the sums of entries above when the factorization is exact.
 
 ## 11. How well a low-rank map can approximate
 
@@ -560,3 +568,27 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `stdGaussianPi_real_le_sub_integral_le_of_lipschitz`: The upper tail: `P(f − E f ≥ t) ≤ exp(−2t²/(π²L²))` for `t ≥ 0`. No dimension enters.
 - `stdGaussianPi_real_sub_integral_le_neg_le_of_lipschitz`: The lower tail, with the same bound.
 - `stdGaussianPi_real_le_abs_sub_integral_le_of_lipschitz`: Both tails: `P(|f − E f| ≥ t) ≤ 2 exp(−2t²/(π²L²))`. A network's output is Lipschitz with `L` at most the product of its layers' operator norms (section 10).
+
+## 30. LayerNorm and RMSNorm
+
+`MechLib/Normalization.lean`, 19 statements. For a vector `x` of `n` numbers: `RMSNorm(x)_i = x_i / √(m + ε)` with `m` the mean of the squares, and `LayerNorm(x)_i = (x_i − c)/√(v + ε)` with `c` the mean and `v` the mean of the squared deviations (no gain or bias).
+
+- `rmsNorm`: Definition of RMSNorm.
+- `layerNorm`: Definition of LayerNorm.
+- `rmsNorm_def`: The definition as an equation.
+- `layerNorm_eq_rmsNorm`: LayerNorm is RMSNorm of the centred vector `x − c`.
+- `sum_center_eq_zero`: The centred vector sums to zero.
+- `sum_layerNorm`: LayerNorm's outputs sum to zero.
+- `layerNorm_add_const`: Adding the same number to every input does not change LayerNorm.
+- `rmsNorm_mul_left`: With `ε = 0`, scaling the input by `a > 0` does not change RMSNorm.
+- `layerNorm_mul_left`: The same for LayerNorm.
+- `sum_sq_rmsNorm_le`: For `ε ≥ 0`, the squares of RMSNorm's outputs sum to at most `n`.
+- `abs_rmsNorm_le`: So each output of RMSNorm is at most `√n` in size.
+- `card_mul_sq_le_of_sum_eq_zero`: For numbers that sum to zero, each square is at most `(n − 1)/n` of the sum of the squares.
+- `abs_layerNorm_le`: So each output of LayerNorm is at most `√(n − 1)` in size (`ε ≥ 0`).
+- `le_inv_sqrt_of_sq_mul_le`: The scale `1/√a` from below with no square root: `0 ≤ q` and `q²·a ≤ 1` give `q ≤ 1/√a`.
+- `inv_sqrt_le_of_le_sq_mul`: And from above: `0 ≤ q` and `1 ≤ q²·a` give `1/√a ≤ q`.
+- `abs_div_sqrt_sub_le`: The size of the output, `t/√(t²/n + ε)`, moves by at most `1/√ε` times the size of the input (`ε > 0`).
+- `sum_sq_rmsNorm_sub_le`: RMSNorm moves by at most `1/√ε` times its input, in Euclidean distance: `Σ (RMSNorm(x)_i − RMSNorm(y)_i)² ≤ Σ (x_i − y_i)²/ε`.
+- `sum_sq_center_sub_le`: Centring does not increase distances.
+- `sum_sq_layerNorm_sub_le`: So LayerNorm moves by at most `1/√ε` times its input too.
