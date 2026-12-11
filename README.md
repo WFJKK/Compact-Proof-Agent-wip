@@ -99,13 +99,14 @@ Besides what its prompt and the figure show, every agent can search, read and im
 general mathematics:
 
 - **Mathlib**: about 190,000 theorems.
-- **MechLib**, the project's own: 410 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
+- **MechLib**, the project's own: 419 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
   RMSNorm, rotary position embeddings, convolutions, boxes, dual certificates, margins, counting by symmetry,
   sizes of matrix products (also from `LDLᵀ` certificates), and probabilities under normal inputs
   (half-spaces, thin slabs, wedges, cones, caps, orthants, pairs of slabs, the top two, the size of a normal vector,
-  moments through ReLU, rational brackets for `Φ` and arcsin, concentration of Lipschitz functions, the arc-cosine
-  kernel, cones as shares of the ball, and certified rational bounds for three half-spaces, the kernel and the
-  chance that a margin is positive).
+  moments through ReLU, rational brackets for `Φ` and arcsin, concentration and the Poincaré inequality for
+  Lipschitz functions, random projections (Johnson–Lindenstrauss), the arc-cosine kernel, cones as shares of
+  the ball, and certified rational bounds for three half-spaces, the kernel and the chance that a margin is
+  positive).
   [The list of its theorems, in plain words](docs/MECHLIB_THEOREMS.md); their [Lean statements][mechlib-index].
   A run offers all of it, or all but eight files close to a problem: the three that carry the proof ideas of
   Gross et al. 2024, the four about cones of directions under normal inputs and the one about the top two of
@@ -117,7 +118,7 @@ It holds what each counted operation returns and charges, rules for `do` blocks,
 step from a checker's count to a count of inputs. Theorems only, and nothing about a network or groups of
 inputs ([why, and what the agents rebuilt](docs/decisions/checker-kit.md)).
 
-[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/eb08b04ab7b0b2cfb841843f47e93fca1a9dbaf5/MechLib/INDEX.md
+[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/9e4c72435a6b60fa86c7b022b75c580e353dc407/MechLib/INDEX.md
 
 ### The prompts
 

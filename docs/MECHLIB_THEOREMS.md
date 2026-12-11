@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 410 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/eb08b04ab7b0b2cfb841843f47e93fca1a9dbaf5/MechLib/INDEX.md) of the Lean project.
+All 419 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/9e4c72435a6b60fa86c7b022b75c580e353dc407/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 32 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, and convolutions.
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 34 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, and random projections.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -46,7 +46,9 @@ How to read this:
 | 30. LayerNorm and RMSNorm | `MechLib/Normalization.lean` | 19 |
 | 31. Rotary position embeddings (RoPE) | `MechLib/Rotary.lean` | 10 |
 | 32. Convolutions | `MechLib/Convolution.lean` | 6 |
-| Total | 32 files | 410 |
+| 33. The variance of a Lipschitz function of normal inputs (Poincaré) | `MechLib/Poincare.lean` | 6 |
+| 34. Random projections (Johnson–Lindenstrauss) | `MechLib/RandomProjection.lean` | 3 |
+| Total | 34 files | 419 |
 
 ## 1. ReLU
 
@@ -620,3 +622,22 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `conv1_smul`: Scaling the input scales the output.
 - `abs_conv1_le`: An output is at most the filter's absolute sum times the largest input.
 - `sum_sq_conv1_le`: Young's inequality on a window: for an input that is zero outside a finite set, the squares of the outputs on any finite window sum to at most `(Σ_j |w_j|)²` times the input's sum of squares.
+
+## 33. The variance of a Lipschitz function of normal inputs (Poincaré)
+
+`MechLib/Poincare.lean`, 6 statements. Inputs: independent standard normal numbers; `f` is `L`-Lipschitz for the Euclidean distance.
+
+- `lintegral_sq_sum_mul_stdGaussianPi`: The second moment of a linear form: `E[(Σ c_i·y_i)²] = Σ c_i²`.
+- `lintegral_sq_fderiv_stdGaussianPi`: So the derivative at `x` applied to a normal `y` has `E[(Df(x)·y)²] = Σ_i (∂_i f(x))²`.
+- `lintegral_comp_deriv_path_eq`: Along the path `θ ↦ x sin θ + y cos θ`, at each angle the derivative has the law of `Df(x)·y` for an independent pair, for any function of it.
+- `ofReal_sq_sub_le_path`: Jensen along the path for the square: `(f(x) − f(y))² ≤ (π/2)·∫ over [0, π/2] of the squared derivative along the path`.
+- `variance_le_pi_sq_div_eight_mul_integral_sum_sq_fderiv`: The Poincaré inequality with constant `π²/8`: `Var f ≤ (π²/8)·E[Σ_i (∂_i f)²]`. (The best constant is 1.)
+- `variance_le_of_lipschitz`: So `Var f ≤ π²L²/8`. Sharper by a factor 2 than what the concentration bound of section 29 gives for the variance.
+
+## 34. Random projections (Johnson–Lindenstrauss)
+
+`MechLib/RandomProjection.lean`, 3 statements. `G` is a `k × d` matrix of independent standard normal entries, `x ≠ 0` a vector.
+
+- `stdGaussianMatrix_map_mulVec`: `G` applied to a unit vector gives `k` independent standard normal numbers, so `‖Gx‖²/‖x‖²` has the chi-square law with `k` degrees (section 20).
+- `stdGaussianMatrix_real_le_sum_sq_mulVec_le`: The upper tail: `P(‖Gx‖² ≥ (1 + ε)·k·‖x‖²) ≤ (√((1 + ε)·e^(−ε)))^k` for `ε ≥ 0`.
+- `stdGaussianMatrix_real_sum_sq_mulVec_le_le`: The lower tail: `P(‖Gx‖² ≤ (1 − ε)·k·‖x‖²) ≤ (√((1 − ε)·e^ε))^k` for `0 ≤ ε < 1`. Both are about `e^(−kε²/4)`; with the union bound over the differences of `n` points, `G/√k` keeps all their distances within `1 ± ε` once `k` is of order `log n/ε²`.

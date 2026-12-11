@@ -290,6 +290,15 @@ both in both views. Plain words: sections 31 and 32.
 | `Rotary.lean` (new) | RoPE as turns of pairs of coordinates: the score depends on the positions through their difference alone, and sizes are kept | both |
 | `Convolution.lean` (new) | a one-dimensional convolution with a finite filter: shifts commute with it, it is linear, outputs are bounded by the filter's absolute sum, and Young's inequality on a window | both |
 
+Then the Gaussian Poincaré inequality with constant `π²/8` and the tails of random projections
+(Johnson–Lindenstrauss): 9 statements in two new files, 419 in 34 files now, both in both views. Plain
+words: sections 33 and 34.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `Poincare.lean` (new) | `Var f ≤ (π²/8) E[Σ (∂ᵢ f)²]` for `f` Lipschitz under normal inputs, and `Var f ≤ π² L²/8`, from the path of Maurey and Pisier with Jensen for the square | both |
+| `RandomProjection.lean` (new) | a Gaussian matrix applied to a unit vector gives independent standard normal entries; the two tails of `‖G x‖²` from the chi-square tails | both |
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
