@@ -332,6 +332,18 @@ llms"). 53 statements in four new files, 517 in 41 files now. Plain words: secti
 `TopValues` carries `OrderStatistics` further, so it goes with it: `mechlib` leaves out ten files now. The other
 three are general probability, numerics and the loss, and go to both views.
 
+Then three more on the same request: 18 statements in three new files, 535 in 44 files now. Plain words: sections
+42 to 44.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `ConeBounds.lean` (new) | bounds linear in a cone's coefficients through affine maps and ReLU, ray by ray; a margin positive at every ray is positive on the cone, also where units switch on and off inside it | `mechlib-plus` only |
+| `MarginLoss.lean` (new) | the expected loss over a cover of regions; under normal inputs `E[exp(−w·x); w·x ≥ 0] ≤ 1/(|w| √(2π))`, so a region where every margin is at least a nonnegative linear form costs at most `Σ_j 1/(|w_j| √(2π))` in expected loss | both |
+| `Sequential.lean` (new) | step-by-step bounds on independent inputs read one at a time: all steps hold with probability at least the product of each step's | both |
+
+`ConeBounds` carries the cone route further, so it goes with the cone files: `mechlib` leaves out eleven files
+now.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
