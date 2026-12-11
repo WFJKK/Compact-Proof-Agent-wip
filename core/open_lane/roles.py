@@ -40,7 +40,7 @@ from pathlib import Path
 from ..agent.build_prompt import CHARS_PER_TOKEN, Prompt, PromptError, TEMPLATES, fill, forbidden, load_template
 from ..archive import RunDir
 from ..scoring import fallback_cost_per_input, gamma_of
-from . import covered, free_prompt, record, workflow
+from . import covered, free_prompt, libraries, record, workflow
 
 WRONGNESS, SUPERVISOR, COST, CODE_REVIEW = "wrongness", "supervisor", "cost", "code_review"
 PRE = (WRONGNESS, SUPERVISOR)  # before the lock: they go on from the run's workspace and may submit scored proofs
@@ -531,7 +531,8 @@ def build_supervisor(cfg: dict, folder, entries: list[dict], run: RunDir, k: int
                                        "\"claim\": \"wrong\" in its scored block, and its module imports "
                                        f"{WRONG_IMPORT[real]}.") if wrong else ""),
               "RECORD_MAP": record.map_text(run.path, k),
-              "TRY_ORDER": try_order(cfg, wrong)}
+              "TRY_ORDER": try_order(cfg, wrong),
+              "LIBRARY_IDEAS": free_prompt.library_ideas(libraries.of_run(cfg))}
     part1 = _checked(fill(part1_t, values), folder)
     rng = accuracy_range(entry, records)
     planned = bool(cfg["open_lane"].get("wrongness"))

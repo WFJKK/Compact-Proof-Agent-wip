@@ -133,9 +133,10 @@ score. Only a scored receipt can establish a new best result.
 
 The message. Part 1 is the same in every round and part 2 is rebuilt from the run's archive. The two PART
 lines are not sent. `{LIBRARY_USE}` is, in a run that offers the two libraries: "The libraries hold general
-mathematics, proved once. Use them freely for the steps of your argument. They know nothing about this network,
-so do not build your proof from them alone. Study how this network computes, form ideas of your own from its
-weights, and use the libraries to prove them."
+mathematics, proved once. Use them freely for the steps of your argument. They know nothing about this network:
+the ideas must come from its weights, and the libraries may prove them cheaply. Study how this network computes,
+form ideas of your own from its weights, and use the libraries to prove them." (The third sentence since
+11 December; before, "They know nothing about this network, so do not build your proof from them alone.")
 
 ```text
 PART 1: SENT EVERY ROUND
@@ -299,7 +300,9 @@ If you get none, use your idea on the wrong inputs instead and improve the proof
 only inside one proof: to certify more inputs, extend the best proof's checker so that one proof certifies them
 all; a second proof for the rest alone adds nothing to it. The same holds for the wrong inputs." On a network
 where no proof of wrong inputs is taken yet, only its first sentence and the one on counts.
-`{LIBRARY_USE}` is the sentence on the libraries, as in the proof agent's message.
+`{LIBRARY_USE}` is the sentence on the libraries, as in the proof agent's message. `{LIBRARY_IDEAS}`, in a run
+that offers MechLib (since 11 December): "Inspiration may also come from MechLib: MechLib/INDEX.md lists what
+it proves."
 `{OWN_ROUNDS}` says which of its two rounds this is, and in the second gives it its own answer and workspace of
 the first. `{REMAINING_SPACE}` gives the three parts of the input space (certified correct, proved wrong, open)
 and the two Python functions that mark the first two, and asks it to settle the open inputs from either side.
@@ -329,7 +332,7 @@ WHAT TO DO
 1. Review. For each round: what was tried, what it showed about how the network computes, and why it stopped.
 What did the agent believe and never test? What did it see and not follow up?
 2. Choose. Name the one idea the record points to that would explain more of the network’s computation than
-the run’s proofs do. Say what you expect to find and what would show you are wrong.
+the run’s proofs do. Say what you expect to find and what would show you are wrong.{LIBRARY_IDEAS}
 3. Try it. Test it in Python first. If it holds, turn it into a checker with a Lean proof and submit it.
 {TRY_ORDER}{LIBRARY_USE}
 

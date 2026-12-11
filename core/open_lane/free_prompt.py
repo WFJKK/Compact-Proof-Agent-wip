@@ -287,16 +287,28 @@ def library_tools(libs: list[dict]) -> str:
             "reads its files, and what a library proves you may import and need not prove again.")
 
 
-# How to use the libraries, in the owner's words (8 December 2026): freely, and not alone. In the closing paragraph
-# of the proof agent's first part, which the wrongness agent shares, and in the supervisor's third step.
+# How to use the libraries, in the owner's words (8 December 2026, the third sentence his of 11 December): freely,
+# with the ideas from the weights. In the closing paragraph of the proof agent's first part, which the wrongness agent
+# shares, and in the supervisor's third step.
 LIBRARY_USE = ("The libraries hold general mathematics, proved once. Use them freely for the steps of your argument. They "
-               "know nothing about this network, so do not build your proof from them alone. Study how this network "
-               "computes, form ideas of your own from its weights, and use the libraries to prove them.")
+               "know nothing about this network: the ideas must come from its weights, and the libraries may prove them "
+               "cheaply. Study how this network computes, form ideas of your own from its weights, and use the libraries "
+               "to prove them.")
 
 
 def library_use(libs: list[dict]) -> str:
     """The sentences on how to use the libraries, after a space; nothing in a run that offers none."""
     return " " + LIBRARY_USE if libs else ""
+
+
+# The supervisor's second step, in a run that offers MechLib (either view): the owner's words of 11 December, that
+# inspiration may also come from MechLib. The index is served in both views, cut to the files the view holds.
+LIBRARY_IDEAS = "Inspiration may also come from MechLib: MechLib/INDEX.md lists what it proves."
+
+
+def library_ideas(libs: list[dict]) -> str:
+    """The supervisor's sentence on MechLib as a source of ideas, after a space; nothing in a run without MechLib."""
+    return " " + LIBRARY_IDEAS if any(lib.get("title") == "MechLib" for lib in libs) else ""
 
 
 def workspace_map(cfg: dict, surface: dict, libs: list[dict], covered_line: str | None = None) -> str:

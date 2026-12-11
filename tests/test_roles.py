@@ -87,6 +87,11 @@ def test_every_agents_prompt_takes_the_model_and_the_tools_from_the_proof_agents
     # supervisor (its third step), and no other agent
     assert "{LIBRARY_USE}" in b["CLOSING"] and "{TRY_ORDER}{LIBRARY_USE}" in roles.template(roles.TEMPLATE[roles.SUPERVISOR])[0]
     assert "{LIBRARY_USE}" in roles.template(roles.TEMPLATE[roles.WRONGNESS])[0] and "{LIBRARY_USE}" not in "".join(roles.template(roles.LATER))
+    # the supervisor alone is told that inspiration may also come from MechLib, at the end of its second step
+    sup = roles.template(roles.TEMPLATE[roles.SUPERVISOR])[0]
+    assert "what would show you are wrong.{LIBRARY_IDEAS}\n3. Try it." in sup
+    assert all("{LIBRARY_IDEAS}" not in "".join(roles.template(t)) for t in (roles.TEMPLATE[roles.WRONGNESS], roles.LATER))
+    assert "{LIBRARY_IDEAS}" not in (roles.TEMPLATES / f"{roles.TEMPLATE[roles.COST]}.md").read_text()
     l1, l2 = roles.template(roles.LATER)
     assert l1.startswith(b["MODEL"]) and l1.rstrip().endswith(b["TOOLS"]) and "{STAGE_TEXT}" in l2
     # each agent has a system message of its own, and the supervisor's is the text that was approved
@@ -294,6 +299,8 @@ def test_a_free_run_with_every_agent_from_the_proof_round_to_the_report(tmp_path
     # rounds 4 and 5, the supervisor: the run's record, no score formula, either kind of proof
     p4 = run.read(4, "prompt.md")
     assert p4.startswith("GOAL\nYou supervise a finished research run on this network.")
+    # this run offers no library: no sentence on MechLib, and the second step ends as written
+    assert "MechLib" not in p4 and "what would show you are wrong.\n3. Try it." in p4
     assert "ROUND 1 OF 2 of your work. Rounds of yours after this one: 1. Research/, py/, Candidate/ and your answer pass to your next round.\nRounds of the run:" in p4
     assert "Run/round_001/transcript.md" not in p4  # the fake backend writes no transcript
     for said in ("Run/round_001/prompt.md: the message it was sent", "Run/round_001/answer.md: its final answer",
