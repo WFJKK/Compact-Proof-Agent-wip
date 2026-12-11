@@ -99,7 +99,7 @@ Besides what its prompt and the figure show, every agent can search, read and im
 general mathematics:
 
 - **Mathlib**: about 190,000 theorems.
-- **MechLib**, the project's own: 610 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
+- **MechLib**, the project's own: 617 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
   RMSNorm, rotary position embeddings, convolutions, boxes, dual certificates, margins, counting by symmetry, sizes
   of matrix products (also from `LDLᵀ` certificates), and probabilities under normal inputs (half-spaces, thin
   slabs, wedges, cones, caps, orthants, pairs of slabs, the top two, the size of a normal vector, moments through
@@ -115,10 +115,11 @@ general mathematics:
   language models included, with its total and accuracy on a finite set of examples and the floor for
   predictors that see only a feature, the radius of a normal vector independent of every cone, the
   binomial law of counts, the law of sorted values, ranks and top values in bins bracketed by products, and
-  boxes and zonotopes of states through the steps.
+  boxes and zonotopes of states through the steps, and second moments on sectors of the plane (the exact mean
+  squared error of a piecewise linear map of two normal inputs).
   [The list of its theorems, in plain words](docs/MECHLIB_THEOREMS.md); their [Lean statements][mechlib-index].
-  A run offers all of it, or all but fifteen files close to a problem: the three that carry the proof ideas of
-  Gross et al. 2024, the seven about cones and the five about the top values, ranks and sorted values of
+  A run offers all of it, or all but sixteen files close to a problem: the three that carry the proof ideas of
+  Gross et al. 2024, the eight about cones and the five about the top values, ranks and sorted values of
   exchangeable numbers.
 
 A run can also offer the **checker kit** (`open_lane.kit: true`; off by default): `CompactCheck/Kit/` in the

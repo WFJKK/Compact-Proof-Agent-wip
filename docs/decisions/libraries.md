@@ -379,6 +379,14 @@ Then four more, for all of AlgZoo's families: 24 statements, 610 in 53 files now
 
 The two in `mechlib-plus` only go with the order statistics: `mechlib` leaves out fifteen files now.
 
+Then one more: 7 statements, 617 in 54 files now. Plain words: section 54.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `WedgeMoments.lean` (new) | second moments of a linear form on sectors and wedges of the plane under two normal coordinates (closed forms): the exact mean squared error of a piecewise linear map of two normal inputs | `mechlib-plus` only |
+
+It works on the sectors of a network without biases and imports the cone files, so it goes with them: `mechlib` leaves out sixteen files now.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
