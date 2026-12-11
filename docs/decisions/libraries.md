@@ -299,6 +299,13 @@ words: sections 33 and 34.
 | `Poincare.lean` (new) | `Var f ≤ (π²/8) E[Σ (∂ᵢ f)²]` for `f` Lipschitz under normal inputs, and `Var f ≤ π² L²/8`, from the path of Maurey and Pisier with Jensen for the square | both |
 | `RandomProjection.lean` (new) | a Gaussian matrix applied to a unit vector gives independent standard normal entries; the two tails of `‖G x‖²` from the chi-square tails | both |
 
+Then Pinsker's inequality for distributions on a finite set: 9 statements in one new file, 428 in 35 files
+now, in both views. Plain words: section 35.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `Pinsker.lean` (new) | `kl` and `tvDist` on a finite set; `(Σ |p − q|)² ≤ 2 kl`, `2 tv² ≤ kl`, an event's probabilities within `√(kl/2)`, `kl ≥ 0`; from `x log x + 1 − x ≥ 3(x − 1)²/(2(x + 2))` and Cauchy–Schwarz | both |
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.

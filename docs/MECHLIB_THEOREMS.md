@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 419 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/9e4c72435a6b60fa86c7b022b75c580e353dc407/MechLib/INDEX.md) of the Lean project.
+All 428 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/e95d84a38d8b4b258ab46c105d85b4ecd8570a0c/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 34 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, and random projections.
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -48,7 +48,8 @@ How to read this:
 | 32. Convolutions | `MechLib/Convolution.lean` | 6 |
 | 33. The variance of a Lipschitz function of normal inputs (Poincaré) | `MechLib/Poincare.lean` | 6 |
 | 34. Random projections (Johnson–Lindenstrauss) | `MechLib/RandomProjection.lean` | 3 |
-| Total | 34 files | 419 |
+| 35. Kullback–Leibler divergence and Pinsker's inequality | `MechLib/Pinsker.lean` | 9 |
+| Total | 35 files | 428 |
 
 ## 1. ReLU
 
@@ -641,3 +642,16 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `stdGaussianMatrix_map_mulVec`: `G` applied to a unit vector gives `k` independent standard normal numbers, so `‖Gx‖²/‖x‖²` has the chi-square law with `k` degrees (section 20).
 - `stdGaussianMatrix_real_le_sum_sq_mulVec_le`: The upper tail: `P(‖Gx‖² ≥ (1 + ε)·k·‖x‖²) ≤ (√((1 + ε)·e^(−ε)))^k` for `ε ≥ 0`.
 - `stdGaussianMatrix_real_sum_sq_mulVec_le_le`: The lower tail: `P(‖Gx‖² ≤ (1 − ε)·k·‖x‖²) ≤ (√((1 − ε)·e^ε))^k` for `0 ≤ ε < 1`. Both are about `e^(−kε²/4)`; with the union bound over the differences of `n` points, `G/√k` keeps all their distances within `1 ± ε` once `k` is of order `log n/ε²`.
+
+## 35. Kullback–Leibler divergence and Pinsker's inequality
+
+`MechLib/Pinsker.lean`, 9 statements. `p` and `q` are distributions on a finite set (nonnegative, each summing to 1), with `q_i = 0` only where `p_i = 0`. `kl = Σ p_i log(p_i/q_i)`, and `tvDist` is half of `Σ |p_i − q_i|`.
+
+- `kl`, `tvDist`: The two definitions.
+- `three_mul_sq_div_le_mul_log_add_one_sub`: The one-variable bound behind it: `x log x + 1 − x ≥ 3(x − 1)²/(2(x + 2))` for `x ≥ 0`.
+- `three_mul_sq_div_le_mul_log`: One term: `(3/2)(p − q)²/(p + 2q) ≤ p log(p/q) − p + q`.
+- `sq_sum_abs_sub_le_two_mul_kl`: Pinsker: `(Σ |p_i − q_i|)² ≤ 2·kl`.
+- `two_mul_tvDist_sq_le_kl`: The same as `2·tvDist² ≤ kl`.
+- `kl_nonneg`: Gibbs: `kl ≥ 0`.
+- `abs_sum_sub_le_tvDist`: An event's probabilities under `p` and `q` differ by at most `tvDist` (needs only equal totals).
+- `abs_sum_sub_le_sqrt_kl`: So they differ by at most `√(kl/2)`.

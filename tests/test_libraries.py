@@ -621,7 +621,7 @@ def test_the_real_mechlib_without_its_eight_left_out_files(tmp_path, stand_in_su
                  "div_four_pi_ge", "div_le_measureReal_pos_of_moments", "sum_sq_layerNorm_sub_le",
                  "abs_softmaxAverage_sub_le", "sum_sq_mulVec_le_of_ldl", "pairDot_rope",
                  "sum_sq_conv1_le", "variance_le_of_lipschitz",
-                 "stdGaussianMatrix_real_le_sum_sq_mulVec_le"):
+                 "stdGaussianMatrix_real_le_sum_sq_mulVec_le", "sq_sum_abs_sub_le_two_mul_kl"):
         assert s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})["declarations"] == 1, name
 
 
