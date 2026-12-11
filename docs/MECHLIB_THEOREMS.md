@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 354 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/7717c5c495bc623d0b72b846437a9d8df66a32f8/MechLib/INDEX.md) of the Lean project.
+All 368 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/cf956b2f6822180a49c7195fd20203821c688411/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -29,21 +29,21 @@ How to read this:
 | 13. Waves over a whole period | `MechLib/Fourier.lean` | 5 |
 | 14. Probabilities of events, through pieces | `MechLib/Events.lean` | 9 |
 | 15. Normal inputs through a linear layer | `MechLib/GaussianLinear.lean` | 15 |
-| 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 9 |
+| 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 11 |
 | 17. The normal density, moments through ReLU and brackets for Φ | `MechLib/NormalDensity.lean` | 34 |
 | 18. Thin slabs and near ties under normal inputs | `MechLib/GaussianSlabs.lean` | 5 |
-| 19. Rational brackets for arcsin, sine, cosine and √(2π) | `MechLib/TrigBounds.lean` | 6 |
+| 19. Rational brackets for arcsin, sine, cosine and √(2π) | `MechLib/TrigBounds.lean` | 10 |
 | 20. The size of a normal vector | `MechLib/ChiSquare.lean` | 12 |
 | 21. Mean plus difference (a shortcut of Gross et al.) | `MechLib/MeanDiff.lean` | 12 |
 | 22. Row spread through a product (a shortcut of Gross et al.) | `MechLib/RowSpread.lean` | 7 |
 | 23. Which arrangement is the worst case (a shortcut of Gross et al.) | `MechLib/Rearrange.lean` | 7 |
 | 24. Positively homogeneous maps and cones (close to the real-input networks) | `MechLib/Homogeneous.lean` | 30 |
-| 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 13 |
+| 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 21 |
 | 26. The top two of exchangeable numbers (close to the real-input networks) | `MechLib/OrderStatistics.lean` | 7 |
 | 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 12 |
 | 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 3 |
 | 29. Concentration of Lipschitz functions under normal inputs | `MechLib/Concentration.lean` | 20 |
-| Total | 29 files | 354 |
+| Total | 29 files | 368 |
 
 ## 1. ReLU
 
@@ -302,7 +302,7 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 
 ## 16. Means, variances and one-sided tails
 
-`MechLib/Moments.lean`, 9 statements. For any distribution. A margin's mean and variance turn into a certified bound on the chance of an error.
+`MechLib/Moments.lean`, 11 statements. For any distribution. A margin's mean and variance turn into a certified bound on the chance of an error.
 
 - `cantelli`: Cantelli's inequality: `P(X ≥ E[X] + t) ≤ Var(X)/(Var(X) + t²)` for `t > 0`. Sharper than Chebyshev for one side.
 - `cantelli_lower`: The lower tail: `P(X ≤ E[X] − t) ≤ Var(X)/(Var(X) + t²)`.
@@ -313,6 +313,8 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `relu_integral_le_integral_relu`: Jensen for ReLU: `ReLU(E[X]) ≤ E[ReLU(X)]`.
 - `integral_mul_integral_le_integral_mul`: Chebyshev's integral inequality: two bounded functions ordered alike (both increasing, both decreasing, or both decreasing in `|x|`) have `E[f]·E[g] ≤ E[f g]`.
 - `measureReal_prod_eq_integral`: The probability of a set under a product of two laws is the mean probability of its slices.
+- `sq_integral_div_le_measureReal_pos`: Cantelli in moments alone: a margin with a positive mean is positive with probability at least `E[M]²/E[M²]`.
+- `div_le_measureReal_pos_of_moments`: The same with rational ends: a mean at least `m > 0` and a second moment at most `Q` give `P(M > 0) ≥ m²/Q`.
 
 ## 17. The normal density, moments through ReLU and brackets for Φ
 
@@ -365,7 +367,7 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 
 ## 19. Rational brackets for arcsin, sine, cosine and √(2π)
 
-`MechLib/TrigBounds.lean`, 6 statements. A checker computes with rationals, so it needs rational bounds on these. Exact probabilities of wedges and cones (section 25) are arcsines over `π`. Mathlib brackets `π` itself (`Real.pi_gt_d6`, `Real.pi_lt_d6` and finer).
+`MechLib/TrigBounds.lean`, 10 statements. A checker computes with rationals, so it needs rational bounds on these. Exact probabilities of wedges and cones (section 25) are arcsines over `π`. Mathlib brackets `π` itself (`Real.pi_gt_d6`, `Real.pi_lt_d6` and finer).
 
 - `cos_le_one_sub_sq_div_two_add`: `cos x ≤ 1 − x²/2 + x⁴/24`.
 - `sin_le_sub_cube_add`: `sin x ≤ x − x³/6 + x⁵/120` for `x ≥ 0`.
@@ -373,6 +375,10 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `arcsin_le_of_le_poly`: An upper bound: if `0 ≤ r ≤ 3/2` and `−1 ≤ x ≤ r − r³/6`, then `arcsin x ≤ r`.
 - `sqrt_two_pi_bounds`: `2.5066 < √(2π) < 2.5067`.
 - `le_cos_iff_mem_Icc_arccos`: For `0 < c ≤ 1` and an angle `θ` between `−π` and `π`: `cos θ ≥ c` exactly when `|θ| ≤ arccos c`.
+- `ArcsinCert`: A test a checker can run with additions, products and comparisons, no square root: that `s` is below the arcsine of the correlation `d/(√p·√q)`. For `s ≥ 0`: `d ≥ 0` and `(s − s³/6 + s⁵/120)²·p·q ≤ d²`; for `s < 0`: `d ≥ 0`, or `d² ≤ (r − r³/6)²·p·q` with `r = −s`.
+- `le_arcsin_of_cert`: The test passed gives `s ≤ arcsin(d/(√p·√q))`, when `d² ≤ p·q`.
+- `le_arcsin_corr_of_cert`: For vectors: `s ≤ arcsin(ρ_uv)`, with `d = u·v`, `p = ‖u‖²`, `q = ‖v‖²` (Cauchy-Schwarz gives `d² ≤ p·q`). For an upper end, test `−s` against `−d`.
+- `div_four_pi_ge`: `π` out of a quotient: `S/(4·3.141593)` for `S ≥ 0`, `S/(4·3.141592)` for `S < 0`, is at most `S/(4π)`.
 
 ## 20. The size of a normal vector
 
@@ -469,7 +475,7 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 
 ## 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks)
 
-`MechLib/GaussianCones.lean`, 13 statements. Inputs: independent standard normal numbers. For nonzero `u, v`, `ρ_uv = Σ u_i v_i / (‖u‖·‖v‖)` is the cosine of the angle between them.
+`MechLib/GaussianCones.lean`, 21 statements. Inputs: independent standard normal numbers. For nonzero `u, v`, `ρ_uv = Σ u_i v_i / (‖u‖·‖v‖)` is the cosine of the angle between them.
 
 - `pi_gaussianReal_map_neg`: Flipping the sign of every coordinate does not change the law (centred normal coordinates).
 - `stdGaussianPi_map_orthonormal`: Projections of the input on orthonormal directions are again independent standard normal numbers. With as many directions as coordinates, this is invariance under rotations.
@@ -484,6 +490,14 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `stdGaussianPi_real_split`: The same in real numbers.
 - `stdGaussianPi_real_forall_pos_of_three`: A cone cut by many half-spaces through the origin, all but three of them combinations of those three with coefficients `≥ 0` (section 6), has the probability of the three. With the split above, every cone in three dimensions comes apart into such pieces.
 - `stdGaussianPi_cone_eq_volume_div`: A cone's probability is its share of the ball: `P(x ∈ C) = vol(C ∩ B)/vol(B)` for any measurable cone `C`, `B` the unit ball.
+- `le_stdGaussianPi_real_three`: Three half-spaces from below by certificates: if `ArcsinCert` holds for the three pairs with angles `s₁, s₂, s₃`, the probability is at least `1/8 + (s₁ + s₂ + s₃)/(4π)`.
+- `le_stdGaussianPi_real_three_rat`: The same with a rational in place of `π` (section 19): a lower bound a checker can compute exactly.
+- `le_stdGaussianPi_real_forall_pos_of_three_rat`: The same for a cone of more half-spaces whose other rows follow from three (section 6).
+- `integral_relu_stdGaussianPi`: One ReLU unit: `E[ReLU(u·x)] = ‖u‖/√(2π)`.
+- `le_integral_relu_stdGaussianPi`: With a rational below `‖u‖` (by its square): `E[ReLU(u·x)] ≥ r/2.5067`.
+- `integral_relu_stdGaussianPi_le`: With a rational above: `E[ReLU(u·x)] ≤ R/2.5066`.
+- `integral_relu_mul_relu_stdGaussianPi_arcsin`: The arc-cosine kernel with `arcsin` in place of `arccos`: `(u·v)/4 + (√(‖u‖²‖v‖² − (u·v)²) + arcsin(ρ_uv)·(u·v))/(2π)`.
+- `integral_relu_mul_relu_stdGaussianPi_mem`: The kernel between two rationals, from tests a checker can run: bounds on the square root by squares, on `arcsin ρ_uv` by `ArcsinCert`, and rationals in place of `π`. With section 16, bounds on the first two moments of a margin of a ReLU layer bound the chance that it is positive.
 
 ## 26. The top two of exchangeable numbers (close to the real-input networks)
 

@@ -259,6 +259,19 @@ The new statements of `GaussianCones` stay in `mechlib-plus` only: they are the 
 a bias-free ReLU network on normal inputs, and the kernel gives the exact covariances of its hidden units. The
 others hold for any linear constraints, any maps and any law, and name no cone or cap.
 
+Then bridges from what a checker can test to probabilities and moments (14 statements in three existing
+files; 368 in 29 files now). Plain words: sections 16, 19 and 25. A checker computes with rationals, and
+these statements have rationals on the side it computes: a test in additions, products and comparisons, with
+no square root, arcsine or `π` in it, gives a bound on an exact probability or moment.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `TrigBounds.lean` | `ArcsinCert`: a lower bound on the arcsine of a correlation from a test with no square root; `π` out of a quotient | both |
+| `Moments.lean` | Cantelli in moments: `P(M > 0) ≥ E[M]² / E[M²]`, and `m² / Q` from bounds on the two moments | both |
+| `GaussianCones.lean` | three half-spaces from below by certificates, with a rational in place of `π`, also for a cone of more rows that follow from three; the mean of one ReLU unit and the arc-cosine kernel between rational ends | `mechlib-plus` only |
+
+The statements in `GaussianCones` stay in `mechlib-plus` only, with the cones and the kernel they bound.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
