@@ -11,8 +11,9 @@
 #     bounds the probability another way is not limited to whole cells;
 #   - covered.py may describe such a proof by real inputs (covered_points; docs/decisions/agents-after-the-proof-rounds.md).
 #
-# Everything else is rnn-2nd-argmax3-real-free-1's: the network, the five proof rounds and the agents after them,
-# the budgets ($40 a session, $200 for the run), the libraries (mathlib, mechlib-plus), the neutral names.
+# Everything else is rnn-2nd-argmax3-real-free-1's: the network, the agents after the proof rounds, the budgets
+# ($40 a session, $200 for the run), the libraries (mathlib, mechlib-plus), the neutral names. As the run of 10
+# December, it is started with three proof rounds (--set rounds_max=3; the config's own number is five).
 #
 # On the Mac, with no run going: pull both repositories, then in the Lean project
 #
@@ -26,8 +27,8 @@
 #     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax3-real-free-2-dry.yaml \
 #       --sandbox seatbelt --check
 #     caffeinate -i python3 -m core.loop run --config config/pilot/rnn-2nd-argmax3-real-free-2.yaml \
-#       --run-id rnn-2nd-argmax3-real-free-fable52-g1-r4 --set agent_model=claude-fable-5-2 --set effort=xhigh \
-#       --sandbox seatbelt --auth api_key
+#       --run-id rnn-2nd-argmax3-real-free2-fable52-g1-r3 --set agent_model=claude-fable-5-2 --set effort=xhigh \
+#       --set rounds_max=3 --sandbox seatbelt --auth api_key
 extends: rnn-2nd-argmax3-real-free-1.yaml
 run_id: rnn-2nd-argmax3-real-free-2
 open_lane:
