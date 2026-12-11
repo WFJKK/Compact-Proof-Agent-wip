@@ -40,6 +40,17 @@ certifies, and every marked input must be one the network answers wrongly. With 
 settles are code too: those neither function marks (core.open_lane.roles, the supervisor). On real inputs (the
 Lean service's policy v25, 10 December 2026) the rows are cells and the proof counts cells wrong at every point:
 a marked cell is tested at points drawn inside it, and one point answered correctly settles that it is not wrong.
+
+On real inputs a proof need not count cells: its claim is a bound on a probability, and it may bound the
+probability of a set of real inputs that is not made of whole cells (the owner's, 11 December 2026). Such a proof
+describes itself by points: the same file defines
+
+    def covered_points(x): ...           (covered_wrong_points in covered_wrong.py)
+
+`x` is an array of real inputs, one number per position, and the answer is True where the proof covers the
+input. When the saved text defines it, the check runs it in place of the function on cells, on DRAWN inputs drawn
+from the standard normal distribution: the share it marks is compared with the certified share C / T, within what
+drawing explains, and every marked input tested must be one the network answers correctly (wrong: wrongly).
 """
 
 from __future__ import annotations
@@ -69,6 +80,18 @@ def name_of(wrong: bool = False) -> str:
 
 def function_of(wrong: bool = False) -> str:
     return "covered_wrong" if wrong else "covered"
+
+
+def points_of(wrong: bool = False) -> str:
+    """The function on real inputs a proof on real inputs may define instead (covered_points, covered_wrong_points)."""
+    return "covered_wrong_points" if wrong else "covered_points"
+
+
+def on_points(source: str, wrong: bool = False) -> bool:
+    """Whether the saved text defines the function on real inputs, at the top level."""
+    import re
+
+    return re.search(rf"^def {points_of(wrong)}\s*\(", source, re.M) is not None
 
 RECIPE = r'''"""The pipeline's run of a proof's covered function (core.open_lane.covered): the marks, and nothing else."""
 import builtins, os, sys, types
@@ -137,7 +160,7 @@ def prompt_line(real: bool, space: list[int], wrong: bool = False) -> str:
                 "wrong. `weights`, `info` and `np` are defined in it as in run_python, and it may import your other py/ files. "
                 f"submit_candidate saves it with a scored proof of wrong {many}. Afterwards it is run on {where} and compared "
                 "with the proof's count and with the network's answers. It describes the proof for the sessions after yours; "
-                "it is not part of the score.")
+                "it is not part of the score." + (points_line(True) if real else ""))
     if real:
         rows = f"rows of cells (one bin index per position, 0 to {int(space[0]) - 1:,})"
         unit, where = "cell", "cells drawn at random"
@@ -149,7 +172,20 @@ def prompt_line(real: bool, space: list[int], wrong: bool = False) -> str:
             f"False per row out, True where that proof certifies the {unit}. `weights`, `info` and `np` are defined in it as "
             "in run_python, and it may import your other py/ files. submit_candidate saves it with a scored proof. "
             f"Afterwards it is run on {where} and compared with the proof's count and with the network's answers. It "
-            "describes the proof for the sessions after yours; it is not part of the score.")
+            "describes the proof for the sessions after yours; it is not part of the score." + (points_line(False) if real else ""))
+
+
+def points_line(wrong: bool) -> str:
+    """What a proof on real inputs that does not count whole cells writes instead."""
+    if wrong:
+        return (" A proof that does not count whole cells defines covered_wrong_points(x) in the same file instead: rows of "
+                "real inputs (one number per position) in, True where that proof proves the input wrong. It is then run "
+                "on real inputs drawn from the standard normal distribution and compared with the certified share W/T and "
+                "with the network's answers.")
+    return (" A proof that does not count whole cells defines covered_points(x) in the same file instead: rows of real "
+            "inputs (one number per position) in, True where that proof covers the input. It is then run on real inputs "
+            "drawn from the standard normal distribution and compared with the certified share C/T and with the "
+            "network's answers.")
 
 
 def save_with(py_dir: Path, submission: Path, wrong: bool = False) -> dict:
@@ -219,7 +255,7 @@ def right_on(folder, entry: dict, x: np.ndarray, batch: int = 8192) -> np.ndarra
 
 
 def run(cfg: dict, folder, entry: dict, source: str, py_dir: Path | None, rows: np.ndarray | None, sandbox_dir=None,
-        run_path: Path | None = None, wrong: bool = False) -> tuple[np.ndarray | None, str]:
+        run_path: Path | None = None, wrong: bool = False, function: str | None = None) -> tuple[np.ndarray | None, str]:
     """The marks of covered() (wrong: of covered_wrong()) on every input (rows None) or on `rows`, from the sandbox:
     (marks, error)."""
     from ..runner import Limits, run_recipe
@@ -236,7 +272,7 @@ def run(cfg: dict, folder, entry: dict, source: str, py_dir: Path | None, rows: 
     total = len(rows) if rows is not None else math.prod(int(v) for v in space)
     recipe = (RECIPE.replace("@@CHUNK@@", str(CHUNK)).replace("@@DRAWN@@", repr(rows is not None))
               .replace("@@OUT@@", OUT).replace("@@MASK@@", MASK).replace("@@NAME@@", name_of(wrong))
-              .replace("@@FUNCTION@@", function_of(wrong)))
+              .replace("@@FUNCTION@@", function or function_of(wrong)))
     limits = Limits.from_config({"time_limit_s": cfg["time_limit_s"], "memory_limit_mb": cfg["memory_limit_mb"],
                                  "max_proof_mb": cfg["max_proof_mb"], "threads_per_recipe": cfg["threads_per_recipe"]})
     sb = choose({"sandbox": cfg["sandbox"], "sandbox_image": cfg.get("sandbox_image", "auto-research-compact-proof-sandbox:1")},
@@ -291,6 +327,9 @@ def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_d
     space = [int(v) for v in folder.input_space(entry["setting"])]
     total = math.prod(space)
     real = folder.task.ENCODING == "real"
+    if real and on_points(source, wrong):
+        return _check_points(cfg, folder, entry, source, py_dir, out, certified, total, len(space), seed, sandbox_dir,
+                             drawn, run_path, wrong)
     exact = total <= full and not real
     rows = None if exact else drawn_rows(space, drawn, seed)
     marks, error = run(cfg, folder, entry, source, py_dir, rows, sandbox_dir, run_path, wrong=wrong)
@@ -351,6 +390,41 @@ def check(cfg: dict, folder, entry: dict, submission: Path, certified: int, py_d
     return out
 
 
+def _check_points(cfg: dict, folder, entry: dict, source: str, py_dir, out: dict, certified: int, total: int,
+                  positions: int, seed: int, sandbox_dir, drawn: int, run_path, wrong: bool) -> dict:
+    """The check of covered_points (wrong: covered_wrong_points): on real inputs drawn from the standard normal
+    distribution, the marked share against the certified share, and the marked inputs against the network."""
+    name = name_of(wrong)
+    x = np.random.default_rng(seed).standard_normal((drawn, positions))
+    marks, error = run(cfg, folder, entry, source, py_dir, x, sandbox_dir, run_path, wrong=wrong, function=points_of(wrong))
+    if marks is None:
+        return {**out, "status": "failed", "why": f"{name} did not run to the end: {error}"}
+    marked = int(marks.sum())
+    out.update(status="ok", why="", how="drawn", on="points", rows=int(len(marks)), marked=marked)
+    p = int(certified) / total
+    out["estimate"] = round(marked / len(marks) * total)
+    out["count_agrees"] = abs(marked / len(marks) - p) <= SIGMAS * math.sqrt(max(p * (1 - p), 1 / len(marks)) / len(marks))
+    keep = x[marks][: max(1, drawn // 4)]
+    answered = right_on(folder, entry, keep) if len(keep) else np.zeros(0, dtype=bool)
+    if wrong:
+        out["marked_right"], out["tested"] = int(answered.sum()), int(len(keep))
+    else:
+        out["marked_wrong"], out["tested"] = int((~answered).sum()), int(len(keep))
+    against = out["marked_right"] if wrong else out["marked_wrong"]
+    out["describes"] = bool(out["count_agrees"] and against == 0)
+    if not out["describes"]:
+        said = []
+        what = " wrong" if wrong else ""
+        if not out["count_agrees"]:
+            said.append(f"it marks {marked:,} of {len(marks):,} drawn real inputs, about {out['estimate']:,} cells' worth "
+                        f"of the probability, and the proof certifies {int(certified):,}{what}")
+        if against:
+            said.append(f"{against:,} of the {out['tested']:,} marked ones tested are answered "
+                        f"{'correctly' if wrong else 'wrongly'} by the network")
+        out["why"] = "; ".join(said)
+    return out
+
+
 def line(verdict: dict | None, unit: str = "input") -> str:
     """One line of a verdict, for a log, a report or a prompt."""
     wrong = bool(verdict) and verdict.get("kind") == "wrong"
@@ -359,10 +433,13 @@ def line(verdict: dict | None, unit: str = "input") -> str:
         return "the covered function was not checked"
     if verdict["status"] != "ok":
         return f"no usable {fn}: {verdict['why']}"
-    how = (f"run on every {unit}" if verdict["how"] == "every input" else f"run on {verdict['rows']:,} drawn {unit}s")
+    drawn = "real inputs" if verdict.get("on") == "points" else f"{unit}s"
+    how = (f"run on every {unit}" if verdict["how"] == "every input" else f"run on {verdict['rows']:,} drawn {drawn}")
     if verdict["describes"]:
         return (f"the {fn} describes the proof ({how}): it marks {verdict['marked']:,}"
-                + ("" if verdict["how"] == "every input" else f" of them, about {verdict['estimate']:,} in all")
+                + ("" if verdict["how"] == "every input" else
+                   f" of them, about {verdict['estimate']:,} {unit}s' worth in all" if verdict.get("on") == "points" else
+                   f" of them, about {verdict['estimate']:,} in all")
                 + f", the proof certifies {verdict['certified']:,}{' wrong' if wrong else ''}, and none of the "
                 f"{verdict['tested']:,} marked ones tested is answered {'correctly' if wrong else 'wrongly'}")
     return f"the {fn} does not describe the proof ({how}): {verdict['why']}"

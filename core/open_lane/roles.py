@@ -269,6 +269,12 @@ def rest_access(verdict: dict | None, cfg: dict) -> str:
     """How the wrongness agent reaches what the best proof left open: the proof's covered function, where the
     pipeline's check found that it describes the proof."""
     unit, many = units(cfg)
+    if verdict and verdict.get("status") == "ok" and verdict.get("describes") and verdict.get("on") == "points":
+        return (f"py/{covered.NAME} holds covered_points(x), which marks the real inputs that proof covers (it bounds the "
+                "probability of a set of real inputs, not a count of whole cells): the rest is where it returns False. The "
+                f"pipeline checked it (run on {verdict['rows']:,} real inputs drawn from the standard normal distribution): it "
+                "marks about the share the proof certifies, and every marked input tested is one the network answers "
+                "correctly.")
     if verdict and verdict.get("status") == "ok" and verdict.get("describes"):
         how = ("run on every " + unit if verdict["how"] == "every input" else f"run on {verdict['rows']:,} drawn {many}")
         return (f"py/{covered.NAME} holds covered(inputs), which marks the {many} that proof certifies: the rest is where it "
@@ -449,6 +455,12 @@ def open_access(wrong_verdict: dict | None, cfg: dict) -> str:
     inputs, where the pipeline's check found that it describes that proof, beside the covered function."""
     unit, many = units(cfg)
     name = covered.WRONG_NAME
+    if wrong_verdict and wrong_verdict.get("status") == "ok" and wrong_verdict.get("describes") and \
+            wrong_verdict.get("on") == "points":
+        return (f"py/{name} holds covered_wrong_points(x), which marks the real inputs the best proof of wrong {many} "
+                "proves wrong, checked the same way on drawn real inputs: it marks about the share that proof certifies, and "
+                "every marked input tested is one the network answers wrongly. A real input is open where neither function "
+                "marks it (a function on cells marks a real input when it marks the cell the input lies in).")
     if wrong_verdict and wrong_verdict.get("status") == "ok" and wrong_verdict.get("describes"):
         return (f"py/{name} holds covered_wrong(inputs), which marks the {many} the best proof of wrong {many} proves wrong, "
                 f"checked the same way: it marks as many as that proof certifies, and every marked {unit} tested is one the "

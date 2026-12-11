@@ -239,6 +239,8 @@ LABELED INPUTS, TOOLS AND WORKSPACE, and the paragraph on how to answer), word f
 with the pipeline's check of it. That function is Python, written by the proof agent, not Lean: Lean certifies
 how many inputs a proof covers, and the pipeline tests, without proving it, that the function marks that many
 and only correct ones. The wrongness agent keeps the same kind of file for its own proof, `py/covered_wrong.py`.
+On real inputs a proof that does not count whole cells defines `covered_points(x)` there instead (real inputs in),
+checked the same way on real inputs drawn from the standard normal distribution.
 
 ```text
 PART 1: SENT EVERY ROUND

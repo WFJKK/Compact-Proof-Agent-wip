@@ -148,3 +148,19 @@ rounds do, and the claim is about the grid of cells:
   network answers correctly settles that the cell is not wrong.
 - Both prepared free runs on real inputs now have two wrongness rounds.
 
+## A proof on real inputs that does not count cells (11 December 2026)
+
+A claim on real inputs is a bound on a probability, and Lean accepts any proof of it. A proof may bound the
+probability of a set of real inputs that is not made of whole cells (the Lean kit's `Kit/Real.lean` ends such a
+proof). Such a proof cannot describe itself by cells, so the owner asked that it describe itself by points:
+
+- covered.py may define `covered_points(x)` instead (covered_wrong.py: `covered_wrong_points(x)`): rows of real
+  inputs in, one number per position, True where the proof covers the input.
+- When the saved text defines it, the pipeline's check runs it in place of the function on cells, on 2^20 real
+  inputs drawn from the standard normal distribution. The marked share must agree with the certified share C / T
+  (W / T) within what drawing explains, and every marked input tested (a quarter of the drawn ones at most) must
+  be one the network answers correctly (wrongly). The verdict records `on: points`.
+- The agents after the proof are told which form they have, and that an input is open where neither function
+  marks it. A function on cells applies to a real input through the cell the input lies in.
+- Counting proofs keep the function on cells. Neither form is part of a score.
+

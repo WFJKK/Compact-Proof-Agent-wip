@@ -139,6 +139,10 @@ def test_a_run_on_real_inputs_proves_cells_wrong(tmp_path):
     assert ("Each open cell is correct and not yet certified, wrong and not yet proved wrong, or neither: on real inputs "
             "a cell can hold both right and wrong inputs, and then no count of cells settles it, on either side.") in rest
     assert "not limited to whole cells" in rest and "either correct and not yet certified, or wrong" not in rest
+    # a proof described by real inputs (covered_points) is shown as such to the agents after it
+    pts = {"status": "ok", "describes": True, "on": "points", "how": "drawn", "rows": 4000}
+    assert roles.rest_access(pts, cfg).startswith("py/covered.py holds covered_points(x), which marks the real inputs")
+    assert roles.open_access(pts, cfg).startswith("py/covered_wrong.py holds covered_wrong_points(x)")
 
 
 def test_a_proof_of_wrong_inputs_is_scored_on_what_the_best_proof_left():

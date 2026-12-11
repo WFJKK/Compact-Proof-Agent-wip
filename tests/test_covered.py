@@ -237,6 +237,38 @@ def test_cells_of_a_network_on_real_inputs_are_tested_at_points_inside_them(tmp_
     assert nothing["describes"] is True and nothing["tested"] == 0
 
 
+def test_a_proof_that_bounds_a_probability_describes_itself_by_points(tmp_path):
+    """On real inputs a proof may bound the probability of a set of real inputs that is not made of whole cells (the
+    owner's, 11 December 2026). It describes itself by covered_points(x), real inputs in; the check runs that in place
+    of the function on cells, on real inputs drawn from the standard normal distribution, compares the marked share
+    with the certified share and tests the marked inputs against the network. The same for a proof of wrong inputs
+    (covered_wrong_points)."""
+    cfg, folder, entry = _network(tmp_path, "tests/rnn2nd_real_tiny", RNN)
+    space = folder.input_space(entry["setting"])
+    T = int(np.prod(space))
+    assert "covered_points(x)" in covered.prompt_line(True, space) and "covered_points" not in covered.prompt_line(False, [8, 8])
+    assert "covered_wrong_points(x)" in covered.prompt_line(True, space, wrong=True)
+    sub = tmp_path / "submission"
+    sub.mkdir()
+    # half of the inputs, by the sign of the first number, and half of all cells certified: the shares agree
+    (sub / covered.NAME).write_text("def covered(cells):\n    raise RuntimeError('not used')\n\n"
+                                    "def covered_points(x):\n    return x[:, 0] > 0\n")
+    v = covered.check(cfg, folder, entry, sub, T // 2, drawn=4000)
+    assert (v["status"], v["on"], v["how"], v["count_agrees"], v["tested"]) == ("ok", "points", "drawn", True, 1000)
+    # none marked and nothing certified: it describes the proof; none marked and half certified: it does not
+    (sub / covered.NAME).write_text("def covered_points(x):\n    return np.zeros(len(x), dtype=bool)\n")
+    v = covered.check(cfg, folder, entry, sub, 0, drawn=4000)
+    assert v["describes"] is True and (v["tested"], v["marked_wrong"]) == (0, 0)
+    assert covered.line(v, "cell").startswith("the covered function describes the proof (run on 4,000 drawn real inputs)")
+    v = covered.check(cfg, folder, entry, sub, T // 2, drawn=4000)
+    assert v["count_agrees"] is False and v["describes"] is False and "of 4,000 drawn real inputs" in v["why"]
+    # every input marked wrong: the network answers some of them correctly
+    (sub / covered.WRONG_NAME).write_text("def covered_wrong_points(x):\n    return np.ones(len(x), dtype=bool)\n")
+    v = covered.check(cfg, folder, entry, sub, T, drawn=4000, wrong=True)
+    assert (v["on"], v["kind"], v["count_agrees"], v["tested"]) == ("points", "wrong", True, 1000)
+    assert 0 < v["marked_right"] <= 1000 and v["describes"] is False
+
+
 def test_the_prompt_of_a_free_run_asks_for_the_function(tmp_path):
     from core.open_lane import free_prompt
 
