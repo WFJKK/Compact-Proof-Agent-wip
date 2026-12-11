@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 428 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/e95d84a38d8b4b258ab46c105d85b4ecd8570a0c/MechLib/INDEX.md) of the Lean project.
+All 464 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/3e3d74dbea940d337cc7ffeaf407e8981ad734c1/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality.
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality. Section 36 brackets sine and cosine and bounds arcsines on all of [-1, 1]; section 37 goes with sections 24 and 25: cones of three dimensions given by their rays, their probabilities from certificates, and sums of disjoint cones below a set's probability.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -49,7 +49,9 @@ How to read this:
 | 33. The variance of a Lipschitz function of normal inputs (Poincaré) | `MechLib/Poincare.lean` | 6 |
 | 34. Random projections (Johnson–Lindenstrauss) | `MechLib/RandomProjection.lean` | 3 |
 | 35. Kullback–Leibler divergence and Pinsker's inequality | `MechLib/Pinsker.lean` | 9 |
-| Total | 35 files | 428 |
+| 36. Taylor brackets for sine and cosine, and arcsine bounds on all of [-1, 1] | `MechLib/TrigTaylor.lean` | 13 |
+| 37. Cones of three dimensions from their rays | `MechLib/SimplicialCones.lean` | 23 |
+| Total | 37 files | 464 |
 
 ## 1. ReLU
 
@@ -655,3 +657,29 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `kl_nonneg`: Gibbs: `kl ≥ 0`.
 - `abs_sum_sub_le_tvDist`: An event's probabilities under `p` and `q` differ by at most `tvDist` (needs only equal totals).
 - `abs_sum_sub_le_sqrt_kl`: So they differ by at most `√(kl/2)`.
+
+## 36. Taylor brackets for sine and cosine, and arcsine bounds on all of [-1, 1]
+
+`MechLib/TrigTaylor.lean`, 13 statements. For `0 ≤ x ≤ 1` the power series of `sin` and `cos` alternate with terms that decrease.
+
+- `sinTaylor`, `cosTaylor`: The first `n` terms of each series.
+- `sinTaylor_two_mul_le_sin`, `sin_le_sinTaylor_two_mul_add_one`: An even number of terms is below `sin x`, an odd number above.
+- `cosTaylor_two_mul_le_cos`, `cos_le_cosTaylor_two_mul_add_one`: The same for `cos x`.
+- `sinTaylor_five`, `sinTaylor_six`, `cosTaylor_five`, `cosTaylor_six`: The four used below as polynomials, of degree 9 and 11 for the sine, 8 and 10 for the cosine.
+- `ArcsinBound`: A certificate in additions, products and comparisons that `m·π/2 + r ≤ arcsin(d/(√p√q))`, with `m` in `{-1, 0, 1}`: near a cosine of ±1 the angle is counted from ±π/2, so the bound stays within about `10⁻⁸` of the arcsine on all of [-1, 1] (MechLib's earlier `ArcsinCert` fails below −0.943 and is loose near ±1).
+- `le_arcsin_of_arcsinBound`, `le_arcsin_corr_of_arcsinBound`: What it certifies, for numbers and for the cosine between two vectors.
+
+## 37. Cones of three dimensions from their rays
+
+`MechLib/SimplicialCones.lean`, 23 statements. `openCone3 a b c` is the set of combinations of `a, b, c` with positive coefficients; `det3` and `cross3` are the determinant and the cross product.
+
+- `cross3`, `det3`, `openCone3`, `det3_eq`, `det3_rotate`, `det3_swap`, `det3_self_left`, `det3_self_right`, `sum_cross3_mul`: The definitions and the algebra of the triple product.
+- `det3_smul_eq`, `det3_smul_eq_dual`: Cramer's rule both ways: a vector from its coordinates in `a, b, c`, and a linear form from its values at them.
+- `openCone3_eq`: With `det3 a b c > 0` the cone is three open half-spaces, with normals `b × c`, `c × a`, `a × b`.
+- `cross3_ne_zero_of_det3`, `measurableSet_openCone3`: The normals are not zero, and the cone is measurable.
+- `nonneg_of_mem_openCone3`, `pos_of_mem_openCone3`: A linear form `≥ 0` at the three rays is `≥ 0` on the cone, and `> 0` unless it is zero. So checks at the rays decide every sign on the cone.
+- `disjoint_openCone3`: Two cones are disjoint when one nonzero linear form is `≥ 0` at the rays of the first and `≤ 0` at those of the second.
+- `pairwise_disjoint_fan`: The cones of a fan `o, v i, v (i + 1)` are pairwise disjoint when `det3 o (v i) (v j) > 0` for all `i < j`; a convex polygon of directions is such a fan around one corner.
+- `stdGaussianPi_real_openCone3`: The probability of such a cone under normal inputs: `1/8` plus the three arcsines of the cosines between its normals, over `4π`.
+- `le_stdGaussianPi_real_three_of_arcsinBound`, `le_stdGaussianPi_real_openCone3`, `le_stdGaussianPi_real_openCone3_rat`: The same bounded below from `ArcsinBound` certificates, for three half-spaces and for a cone, the last with `π` replaced by a rational bound.
+- `sum_le_stdGaussianPi_real_of_openCone3`: A set's probability is at least the sum over pairwise disjoint cones inside it.

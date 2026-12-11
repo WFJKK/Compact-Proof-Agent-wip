@@ -306,6 +306,18 @@ now, in both views. Plain words: section 35.
 | --- | --- | --- |
 | `Pinsker.lean` (new) | `kl` and `tvDist` on a finite set; `(Σ |p − q|)² ≤ 2 kl`, `2 tv² ≤ kl`, an event's probabilities within `√(kl/2)`, `kl ≥ 0`; from `x log x + 1 − x ≥ 3(x − 1)²/(2(x + 2))` and Cauchy–Schwarz | both |
 
+Then the cone tools (11 December 2026; the owner: "lets unblock"): with them a proof can measure the cones of
+directions a bias-free ReLU network gets right on normal inputs in three dimensions, in place of counting cells.
+36 statements in two new files, 464 in 37 files now. Plain words: sections 36 and 37.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `TrigTaylor.lean` (new) | Taylor brackets for `sin` and `cos` on `[0, 1]` from the alternating series; `ArcsinBound`, a certificate of `m π/2 + r ≤ arcsin ρ` with `m` in `{-1, 0, 1}`, within about `10⁻⁸` on all of `[-1, 1]` | both |
+| `SimplicialCones.lean` (new) | cones of `ℝ³` from three rays as three half-spaces with cross-product normals; their probability and certified lower bounds; signs on a cone from its rays; disjoint cones and fans; sums of disjoint cones below a set's probability | `mechlib-plus` only |
+
+`SimplicialCones` imports `GaussianCones` and carries the cone route further, so it goes with the cone files:
+`mechlib` leaves out nine files now. `TrigTaylor` is trigonometry and goes to both views.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
