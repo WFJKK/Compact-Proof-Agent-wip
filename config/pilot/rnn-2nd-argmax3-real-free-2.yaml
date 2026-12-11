@@ -1,0 +1,34 @@
+# rnn-2nd-argmax3-real-free-2: rnn-2nd-argmax3-real-free-1 again, from an empty workspace, with what came after
+# the run of 10 and 11 December 2026 (rnn-2nd-argmax3-real-free-fable52-g1-r3):
+#
+#   - the checker kit (open_lane.kit; docs/decisions/checker-kit.md): the program logic and counting, what each
+#     operation of the graph language computes on tensors of known shape, running a list of nodes, the answer
+#     from the logits, and the endings of a proof through the probability of a set of real inputs
+#     (CompactCheck/Kit/Real.lean). It names no network and no strategy;
+#   - MechLib at the lock's commit: arcsin bounded on all of [-1, 1] (both views), and cones of R^3 given by their
+#     rays with their Gaussian measure (mechlib-plus only, as the run offers);
+#   - the supervisor is told that on real inputs a cell can be neither correct nor wrong, and that a proof that
+#     bounds the probability another way is not limited to whole cells;
+#   - covered.py may describe such a proof by real inputs (covered_points; docs/decisions/agents-after-the-proof-rounds.md).
+#
+# Everything else is rnn-2nd-argmax3-real-free-1's: the network, the five proof rounds and the agents after them,
+# the budgets ($40 a session, $200 for the run), the libraries (mathlib, mechlib-plus), the neutral names.
+#
+# On the Mac, with no run going: pull both repositories, then in the Lean project
+#
+#     lake exe cache get
+#     lake build
+#     lake build MechLib compactcheck acceptcheck
+#
+# (`lake build` builds CompactCheck with the kit). Then the dry start (no agent and no API call: READY or NOT
+# READY) and the run:
+#
+#     python3 -m core.open_lane.dry_start --config config/pilot/rnn-2nd-argmax3-real-free-2-dry.yaml \
+#       --sandbox seatbelt --check
+#     caffeinate -i python3 -m core.loop run --config config/pilot/rnn-2nd-argmax3-real-free-2.yaml \
+#       --run-id rnn-2nd-argmax3-real-free-fable52-g1-r4 --set agent_model=claude-fable-5-2 --set effort=xhigh \
+#       --sandbox seatbelt --auth api_key
+extends: rnn-2nd-argmax3-real-free-1.yaml
+run_id: rnn-2nd-argmax3-real-free-2
+open_lane:
+  kit: true
