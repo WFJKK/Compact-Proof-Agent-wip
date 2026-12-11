@@ -318,6 +318,20 @@ directions a bias-free ReLU network gets right on normal inputs in three dimensi
 `SimplicialCones` imports `GaussianCones` and carries the cone route further, so it goes with the cone files:
 `mechlib` leaves out nine files now. `TrigTaylor` is trigonometry and goes to both views.
 
+Then order statistics, quadrature and cross-entropy (11 December 2026; the owner: "add all the lean theorems you
+find relevant ... they should be relevant to all algzoo and then scaling to models that use cross entropy and are
+llms"). 53 statements in four new files, 517 in 41 files now. Plain words: sections 38 to 41.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `IndependentCoordinates.lean` (new) | conditioning a product measure on some coordinates; ties of probability zero; signs binomial; the law of the maximum, `∫ φ Φᵐ = Φ^(m+1)/(m+1)` | both |
+| `TopValues.lean` (new) | given positions hold the top `k` in order with probability `1/n.descFactorial k`; the law of the top values with the rest below them; ranks, each with probability `1/n`, and the law of the value at a given rank (the median, the second largest) | `mechlib-plus` only |
+| `Quadrature.lean` (new) | integrals of monotone functions bracketed bin by bin | both |
+| `CrossEntropy.lean` (new) | the loss from margins, above and below; a wrong answer costs `log 2`; `P(wrong) ≤ E[loss] / log 2`; logits within `δ` move the loss by at most `2δ` and the output distribution by at most `2δ` in KL; sequence losses | both |
+
+`TopValues` carries `OrderStatistics` further, so it goes with it: `mechlib` leaves out ten files now. The other
+three are general probability, numerics and the loss, and go to both views.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.

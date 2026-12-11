@@ -99,19 +99,21 @@ Besides what its prompt and the figure show, every agent can search, read and im
 general mathematics:
 
 - **Mathlib**: about 190,000 theorems.
-- **MechLib**, the project's own: 464 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
+- **MechLib**, the project's own: 517 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
   RMSNorm, rotary position embeddings, convolutions, boxes, dual certificates, margins, counting by symmetry, sizes
   of matrix products (also from `LDLᵀ` certificates), and probabilities under normal inputs (half-spaces, thin
   slabs, wedges, cones, caps, orthants, pairs of slabs, the top two, the size of a normal vector, moments through
   ReLU, rational brackets for `Φ` and arcsin, concentration and the Poincaré inequality for Lipschitz functions,
   random projections (Johnson–Lindenstrauss), Pinsker's inequality for finite distributions, Taylor brackets for
   sine and cosine with arcsine bounds on all of [-1, 1], cones of three dimensions from their rays, the arc-cosine
-  kernel, cones as shares of the ball, and certified rational bounds for three half-spaces, the kernel and the
-  chance that a margin is positive).
+  kernel, cones as shares of the ball, certified rational bounds for three half-spaces, the kernel and the
+  chance that a margin is positive, the top values and ranks of exchangeable numbers, the law of the maximum and
+  integrals bracketed bin by bin), and the cross-entropy loss bounded from the logits, for any model trained
+  with cross-entropy, language models included.
   [The list of its theorems, in plain words](docs/MECHLIB_THEOREMS.md); their [Lean statements][mechlib-index].
-  A run offers all of it, or all but nine files close to a problem: the three that carry the proof ideas of
-  Gross et al. 2024, the five about cones of directions under normal inputs and the one about the top two of
-  exchangeable numbers.
+  A run offers all of it, or all but ten files close to a problem: the three that carry the proof ideas of
+  Gross et al. 2024, the five about cones of directions under normal inputs and the two about the top values
+  and ranks of exchangeable numbers.
 
 A run can also offer the **checker kit** (`open_lane.kit: true`; off by default): `CompactCheck/Kit/` in the
 Lean service, the tools every accepted proof built for itself before it could say anything about its network.

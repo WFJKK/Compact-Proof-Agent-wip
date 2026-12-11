@@ -201,6 +201,8 @@ def text(lib: dict, rel: str, path: Path) -> str:
         if not skip:
             kept.append(line)
     out = "".join(kept)
+    if whole.endswith("\n"):  # a cut last section leaves the blank line before it: end as the file ends
+        out = out.rstrip("\n") + "\n"
     sections = sum(1 for line in out.splitlines() if SECTION.match(line))
     entries = sum(1 for line in out.splitlines() if line.startswith(ENTRY))
     return COUNT_LINE.sub(f"{entries:,} declarations in {sections:,} files.", out)
