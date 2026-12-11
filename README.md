@@ -115,11 +115,13 @@ general mathematics:
 
 A run can also offer the **checker kit** (`open_lane.kit: true`; off by default): `CompactCheck/Kit/` in the
 Lean service, the tools every accepted proof built for itself before it could say anything about its network.
-It holds what each counted operation returns and charges, rules for `do` blocks, `if` and `for` loops, and the
-step from a checker's count to a count of inputs. Theorems only, and nothing about a network or groups of
-inputs ([why, and what the agents rebuilt](docs/decisions/checker-kit.md)).
+It holds what each counted operation returns and charges, rules for `do` blocks, `if` and `for` loops, the
+step from a checker's count to a count of inputs, what each operation of a graph computes (tensors as functions
+of their multi-indices) with right answers from the logits, and, on real inputs, the endings through the
+probability of a set of inputs. Theorems only, and nothing about a network or groups of inputs ([why, and what
+the agents rebuilt](docs/decisions/checker-kit.md)).
 
-[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/3e3d74dbea940d337cc7ffeaf407e8981ad734c1/MechLib/INDEX.md
+[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/6d764a8b29efeeab315c618d5cd529962f9d70ce/MechLib/INDEX.md
 
 ### The prompts
 

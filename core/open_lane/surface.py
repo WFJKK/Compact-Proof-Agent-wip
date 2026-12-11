@@ -107,7 +107,8 @@ def definition(knowledge: str, _seen: tuple = ()) -> dict:
 # in no other: a proof that uses it in a run that does not is not counted (core.open_lane.offered), as with any
 # constant of the library the run does not show.
 KIT_FILES = ("CompactCheck/Kit.lean", "CompactCheck/Kit/Logic.lean", "CompactCheck/Kit/Counting.lean",
-             "CompactCheck/Kit/Example.lean")
+             "CompactCheck/Kit/Example.lean", "CompactCheck/Kit/Graph.lean", "CompactCheck/Kit/GraphExample.lean",
+             "CompactCheck/Kit/Real.lean")
 
 
 def kit(ol: dict) -> bool:

@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 464 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/3e3d74dbea940d337cc7ffeaf407e8981ad734c1/MechLib/INDEX.md) of the Lean project.
+All 464 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/6d764a8b29efeeab315c618d5cd529962f9d70ce/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 

@@ -27,7 +27,7 @@ counted language.
    worked examples. Theorems only, so what a checker may call, what it is charged and the trusted base do
    not change. Nothing about a network, a task or groups of inputs: it is the same for brute force and for
    any cleverer checker, and no file of it matches an expression the minimal surface forbids.
-2. A run offers it only with `open_lane.kit: true`. Then the surface shows its four files whole and the
+2. A run offers it only with `open_lane.kit: true`. Then the surface shows its files whole and the
    references for checkers say, in a line of their own:
 
    > CompactCheck/Kit.lean and CompactCheck/Kit/: what a soundness proof needs before it can say anything
@@ -44,3 +44,25 @@ counted language.
 
 Whether the next runs turn it on. Turning it on changes what the agent is given, so a run with it is not
 comparable with one without it on the time and budget it spends on infrastructure.
+
+## The graph and the endings (11 December 2026)
+
+The user, on a survey of everything the agents wrote in 22 runs (510 distinct Lean files): "definitely do
+this". After program logic (about 70% of their lines, now in the kit), the largest kind left was the graph's
+semantics: 518 theorems in 18 runs about what `matmul`, broadcasting, indexing and softmax return on tensors
+of known shape, and the network's closed form built from them; and 76 in 10 runs about right answers from
+the logits. Three files more, offered with the same option:
+
+- `Kit/Graph.lean`: tensors written as functions of their multi-indices (`Tensor.ofFn`, the form in which
+  `Semantics.lean` defines every operation), `ravel` and `unravel` inverse on what is in bounds, every
+  operation on `ofFn` arguments as an `ofFn` (broadcasting in general, products of two matrices and of a
+  batch by a matrix, indexing, transpose, softmax, `map`, the inputs), running a graph one operation at a
+  time, and `Correct` and `CorrectAt` from the label's margins.
+- `Kit/GraphExample.lean`: the output of a small graph on real inputs, one operation at a time.
+- `Kit/Real.lean`: the endings of a proof on real inputs through the probability of a set of inputs
+  (`cellsBound_of_measureReal_le`, `wrongCellsBound_of_measureReal_le`), beside `cellsBound_of_le` for
+  counts of cells, and `probCorrect_eq`: the probability as Mathlib's standard normal measure (the
+  surface does not show `Normal.lean`, where `stdNormalVec` is defined).
+
+The references line names the new files. Like the rest of the kit they say nothing about a network or a
+method, and no file matches an expression the minimal surface forbids (checked by the test).

@@ -350,8 +350,11 @@ def checker_references(cfg: dict, surface: dict) -> str:
 # The checker kit's line among the references for checkers, in a run that offers it (open_lane.kit).
 KIT_LINE = ("- CompactCheck/Kit.lean and CompactCheck/Kit/: what a soundness proof needs before it can say anything about "
             "the network, proved once: what each counted operation returns and charges, rules for do blocks, if and for "
-            "loops, and the step from a checker's count to a count of inputs. Import CompactCheck.Kit; "
-            "CompactCheck/Kit/Example.lean shows two loops proved with it.")
+            "loops, and the step from a checker's count to a count of inputs (Kit/Logic.lean, Kit/Counting.lean); what "
+            "each operation of a graph computes, with tensors written as functions of their multi-indices, and right "
+            "answers from the logits (Kit/Graph.lean); and, on real inputs, the endings through the probability of a "
+            "set of inputs (Kit/Real.lean). Import CompactCheck.Kit; CompactCheck/Kit/Example.lean shows two loops "
+            "proved with it, and CompactCheck/Kit/GraphExample.lean the output of a small graph.")
 
 
 def _served(cfg: dict, surface: dict, rel: str) -> bool:
