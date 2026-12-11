@@ -13,11 +13,12 @@
 # half-spaces at nonnegative angles are positively correlated, so such a cone has probability at least 2^(-k)
 # (GaussianOrthants); and cones of three dimensions from their rays, their certified probabilities and sums of
 # disjoint ones (SimplicialCones, 11 December 2026), and bounds through ReLU on a cone from its rays
-# (ConeBounds). Two hold which positions carry the largest values of
-# exchangeable numbers and the chance of each (OrderStatistics; TopValues, with the law of the top values and of
-# the value at a given rank, 11 December 2026), close to the networks whose label is a position by size. Every
-# other file is served. The agent cannot search, read or import the eleven, and the index it reads has no
-# section for them. mechlib-plus is the whole library; a run offers one of the two (docs/decisions/libraries.md).
+# (ConeBounds). Three are close to the networks whose label is a position by size: which positions carry the
+# largest values of exchangeable numbers and the chance of each (OrderStatistics; TopValues, with the law of
+# the top values and of the value at a given rank, 11 December 2026), and the values at given ranks
+# (SortedValues). Every other file is served. The agent cannot search, read or import the twelve, and the
+# index it reads has no section for them. mechlib-plus is the whole library; a run offers one of the two
+# (docs/decisions/libraries.md).
 title: MechLib
 # its files are in the Lean project itself, in the folder MechLib/
 root: .
@@ -26,7 +27,8 @@ prefix: MechLib/
 suffixes: [.lean, .md]
 exclude: [MechLib/MeanDiff.lean, MechLib/RowSpread.lean, MechLib/Rearrange.lean, MechLib/Homogeneous.lean,
   MechLib/GaussianCones.lean, MechLib/OrderStatistics.lean, MechLib/GaussianCaps.lean,
-  MechLib/GaussianOrthants.lean, MechLib/SimplicialCones.lean, MechLib/TopValues.lean, MechLib/ConeBounds.lean]
+  MechLib/GaussianOrthants.lean, MechLib/SimplicialCones.lean, MechLib/TopValues.lean, MechLib/ConeBounds.lean,
+  MechLib/SortedValues.lean]
 # served without the sections of the files left out, its count of declarations counted again
 index: MechLib/INDEX.md
 # a proof may import a MechLib module only in a run that offers a view of MechLib, and only a file it serves

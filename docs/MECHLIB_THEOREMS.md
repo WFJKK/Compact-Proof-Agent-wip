@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 535 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/727b3ba565f11b8dce3add55cedc24e8cbbea1fb/MechLib/INDEX.md) of the Lean project.
+All 551 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/776a7db95ca5cef3984ec10c7d396ffcd0cdec67/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality. Section 36 brackets sine and cosine and bounds arcsines on all of [-1, 1]; section 37 goes with sections 24 and 25: cones of three dimensions given by their rays, their probabilities from certificates, and sums of disjoint cones below a set's probability. Sections 38 to 41: independent coordinates (conditioning on some, signs, the law of the maximum), the top values and the ranks of exchangeable numbers (close to the networks whose label is a position by size), integrals bracketed bin by bin, and the cross-entropy loss bounded from the logits, which carries over to every model trained with cross-entropy, language models included. Sections 42 to 44: bounds on a cone from its rays that pass through ReLU where units switch on and off (close to the real-input networks), the expected loss over regions and from linear margins under normal inputs, and step-by-step bounds for networks that read independent inputs one at a time.
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality. Section 36 brackets sine and cosine and bounds arcsines on all of [-1, 1]; section 37 goes with sections 24 and 25: cones of three dimensions given by their rays, their probabilities from certificates, and sums of disjoint cones below a set's probability. Sections 38 to 41: independent coordinates (conditioning on some, signs, the law of the maximum), the top values and the ranks of exchangeable numbers (close to the networks whose label is a position by size), integrals bracketed bin by bin, and the cross-entropy loss bounded from the logits, which carries over to every model trained with cross-entropy, language models included. Sections 42 to 44: bounds on a cone from its rays that pass through ReLU where units switch on and off (close to the real-input networks), the expected loss over regions and from linear margins under normal inputs, and step-by-step bounds for networks that read independent inputs one at a time. Section 45 carries errors through a stack of layers (a model and its simplified stand-in, layer by layer); section 46 is about sorted values (close to the real-input networks).
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -58,7 +58,9 @@ How to read this:
 | 42. Bounds on a cone from its rays (close to the real-input networks) | `MechLib/ConeBounds.lean` | 8 |
 | 43. The expected loss over regions, and from linear margins under normal inputs | `MechLib/MarginLoss.lean` | 6 |
 | 44. Steps with a chance each, on independent inputs | `MechLib/Sequential.lean` | 4 |
-| Total | 44 files | 535 |
+| 45. Errors through a stack of layers | `MechLib/Layers.lean` | 9 |
+| 46. Sorted values move no more than the values (close to the real-input networks) | `MechLib/SortedValues.lean` | 7 |
+| Total | 46 files | 551 |
 
 ## 1. ReLU
 
@@ -760,3 +762,20 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 
 - `prefixOf`, `Steps`, `measurableSet_steps`: The first `t` inputs, the event that every step's condition holds (a condition on the inputs read so far and the next one), and its measurability.
 - `prod_le_pi_steps`: If after every start where the earlier steps held the next input meets its step's condition with probability at least `p_t`, all steps hold with probability at least `Π p_t`: a step-by-step bound for a recurrent network reading independent inputs.
+
+## 45. Errors through a stack of layers
+
+`MechLib/Layers.lean`, 9 statements. A proof about a deep network often replaces each layer by a simpler stand-in; `stack f m` applies `f 0`, then `f 1`, up to `f (m − 1)`.
+
+- `stack`, `stack_zero`, `stack_succ`: The definition.
+- `errorStack`, `errorStack_zero`, `errorStack_succ`, `errorStack_eq_sum`: The error bound: `0` before any layer, `L_k e + ε_k` after layer `k`; in closed form `Σ_k ε_k Π_{k<j<m} L_j`.
+- `dist_stack_le`: If each layer stretches distances by at most `L_k` and each stand-in is within `ε_k` of its layer everywhere, the stand-ins' output is within that bound of the network's at every input. With the cross-entropy bounds (section 41), a language model's loss and answers follow from its stand-in's; a recurrent network is such a stack with one layer per input.
+- `dist_add_self_le`: A residual layer `a + h(a)` stretches by at most `1 + L` when `h` stretches by at most `L`.
+
+## 46. Sorted values move no more than the values (close to the real-input networks)
+
+`MechLib/SortedValues.lean`, 7 statements. `sorted x k`: the `k`-th smallest coordinate (the median, the largest, the second largest are such values).
+
+- `sorted`, `sorted_monotone`: The definition; sorted values increase.
+- `sorted_le_of_le_card`, `le_sorted_of_le_card`, `le_card_le_sorted`, `le_card_sorted_le`: The `k`-th smallest is at most `c` when at least `k + 1` coordinates are, and at least `c` when at least `n − k` coordinates are; and the counts it meets itself.
+- `abs_sorted_sub_le`: If every coordinate moves by at most `ε`, every sorted value moves by at most `ε`.

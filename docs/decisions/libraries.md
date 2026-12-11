@@ -344,6 +344,15 @@ Then three more on the same request: 18 statements in three new files, 535 in 44
 `ConeBounds` carries the cone route further, so it goes with the cone files: `mechlib` leaves out eleven files
 now.
 
+Then two more: 16 statements in two new files, 551 in 46 files now. Plain words: sections 45 and 46.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `Layers.lean` (new) | errors through a stack of layers: stand-ins within `ε_k` of layers that stretch by at most `L_k` give an output within `Σ_k ε_k Π_{k<j<m} L_j`; residual layers stretch by `1 + L` | both |
+| `SortedValues.lean` (new) | sorted values (the median, the largest, any rank): counting bounds, and sorting does not stretch the largest change of a coordinate | `mechlib-plus` only |
+
+`SortedValues` goes with the order statistics: `mechlib` leaves out twelve files now.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
