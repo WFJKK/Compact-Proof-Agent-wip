@@ -652,7 +652,8 @@ def test_the_real_mechlib_without_its_eight_left_out_files(tmp_path, stand_in_su
                  "sum_sq_conv1_le", "variance_le_of_lipschitz",
                  "stdGaussianMatrix_real_le_sum_sq_mulVec_le", "sq_sum_abs_sub_le_two_mul_kl",
                  "le_arcsin_of_arcsinBound", "pi_setOf_split", "sum_le_setLIntegral_Ioc_of_monotoneOn",
-                 "kl_softmax_le", "lintegral_le_sum_mul_of_le_on", "prod_le_pi_steps", "dist_stack_le"):
+                 "kl_softmax_le", "lintegral_le_sum_mul_of_le_on", "prod_le_pi_steps", "dist_stack_le",
+                 "abs_rnn_sub_le", "sum_mul_log_le_sum_crossEntropy"):
         assert s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})["declarations"] == 1, name
 
 

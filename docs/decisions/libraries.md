@@ -353,6 +353,13 @@ Then two more: 16 statements in two new files, 551 in 46 files now. Plain words:
 
 `SortedValues` goes with the order statistics: `mechlib` leaves out twelve files now.
 
+Then two more, both views: 21 statements, 572 in 48 files now. Plain words: sections 47 and 48.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `CoordinateErrors.lean` (new) | errors through a stack, one per coordinate, passed on through a nonnegative matrix (a ReLU layer: `|W|`); recurrent ReLU networks on two input sequences; read-outs | both |
+| `DatasetLoss.lean` (new) | the loss and accuracy on a finite set of examples: at most `(total loss) / log 2` wrong, totals under moved logits and cell by cell, the floor for predictors that see only a feature | both |
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
