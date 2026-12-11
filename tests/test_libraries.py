@@ -603,7 +603,8 @@ def test_the_real_mechlib_without_its_eight_left_out_files(tmp_path, stand_in_su
         assert rel not in index
     for name in ("le_add_of_summary", "sum_mul_sub_le_sum_abs_mul", "sum_mul_swap_sub", "isPosCone_setOf_eq",
                  "stdGaussianPi_real_wedge", "stdGaussianPi_isTopTwo", "sum_mul_pos_of_mem_cap",
-                 "stdGaussianPi_real_prod_le_forall"):  # one of each left-out file
+                 "stdGaussianPi_real_prod_le_forall", "integral_relu_mul_relu_stdGaussianPi",
+                 "stdGaussianPi_cone_eq_volume_div"):  # one of each left-out file, two new ones
         assert s.call("search_library", {"query": rf"\b{name}\b", "library": "mechlib"})["text"] == "(no match)", name
         assert libraries.search(plus, PROJECT, re.compile(rf"theorem {name}\b"), 5)["declarations"] == 1, name
     for name in ("relu_le_chord", "sum_sq_mulVec_le_of_gram", "softmax_ge_of_gap", "cantelli",
@@ -613,7 +614,9 @@ def test_the_real_mechlib_without_its_eight_left_out_files(tmp_path, stand_in_su
                  "stdGaussianPi_real_abs_le_mul_norm_le", "integral_mul_integral_le_integral_mul",
                  "gaussianReal_prod_sq_add_sq_le", "normalCdf_sub_le_mul_normalPdf",
                  "gaussianReal_real_abs_add_le_anti", "volume_sum_sq_le",
-                 "integral_exp_mul_sub_integral_le_of_lipschitz"):
+                 "integral_exp_mul_sub_integral_le_of_lipschitz", "sum_mul_le_of_dual_box",
+                 "forall_pos_iff_of_comb", "card_filter_eq_sum_card_image",
+                 "measure_eq_factorial_mul_measure_inter_strictMono"):
         assert s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})["declarations"] == 1, name
 
 

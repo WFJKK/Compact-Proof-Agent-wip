@@ -245,6 +245,20 @@ imports only served files and Mathlib; for the rotation of a pair it carries a p
 orthonormal-map lemma of `GaussianCones`, which `mechlib` leaves out. Rademacher's theorem brings 66 Mathlib
 modules (manifolds among them) that the cloud had not compiled; the Mac has all of Mathlib.
 
+Then dual certificates, counting by symmetry, the arc-cosine kernel and cones as shares of the ball (20
+statements in four existing files; 354 in 29 files now). Plain words: sections 6, 12, 14 and 25.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `Boxes.lean` | weak duality with a dual vector as certificate, also over a box with no equation to meet; Farkas's certificate of no solution; strict constraints implied by combinations, empty cones, dropping implied constraints | both |
+| `Symmetry.lean` | counting over the classes of finitely many maps that keep a property, exactly and as a lower bound; the size of a class without repeats | both |
+| `Events.lean` | probability by symmetry through a fundamental domain; `n!` times the part with increasing coordinates | both |
+| `GaussianCones.lean` | the arc-cosine kernel `E[ReLU⟨u, x⟩ ReLU⟨v, x⟩]` in any dimension and in the plane; splitting by a hyperplane through the origin; a cone of many half-spaces with the probability of three; a cone's probability as its share of the unit ball | `mechlib-plus` only |
+
+The new statements of `GaussianCones` stay in `mechlib-plus` only: they are the cone route to the accuracy of
+a bias-free ReLU network on normal inputs, and the kernel gives the exact covariances of its hidden units. The
+others hold for any linear constraints, any maps and any law, and name no cone or cap.
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.

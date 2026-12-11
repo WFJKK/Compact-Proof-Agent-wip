@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 334 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/36f33b2e9c60eec4828ef2f80ed610395356af6e/MechLib/INDEX.md) of the Lean project.
+All 354 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/7717c5c495bc623d0b72b846437a9d8df66a32f8/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28 (`[mathlib, mechlib]`), which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component, and (sections 14 to 20) about probabilities of events, normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities. Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Section 29 is a building block again: concentration of Lipschitz functions of normal inputs.
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Section 29 is a building block again: concentration of Lipschitz functions of normal inputs.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -19,15 +19,15 @@ How to read this:
 | 3. The normal distribution and GELU | `MechLib/Gaussian.lean` | 12 |
 | 4. Softmax | `MechLib/Softmax.lean` | 24 |
 | 5. Weighted sums and averages | `MechLib/WeightedAverage.lean` | 9 |
-| 6. A linear function over a box | `MechLib/Boxes.lean` | 9 |
+| 6. A linear function over a box | `MechLib/Boxes.lean` | 18 |
 | 7. A quantity known as a formula plus an error | `MechLib/Affine.lean` | 7 |
 | 8. Convex functions on ranges and boxes | `MechLib/Convexity.lean` | 6 |
 | 9. Margins: when the winning output stays the winner | `MechLib/Margins.lean` | 6 |
 | 10. Sizes of matrix-vector products | `MechLib/Norms.lean` | 19 |
 | 11. How well a low-rank map can approximate | `MechLib/LowRank.lean` | 2 |
-| 12. Symmetry and counting | `MechLib/Symmetry.lean` | 5 |
+| 12. Symmetry and counting | `MechLib/Symmetry.lean` | 8 |
 | 13. Waves over a whole period | `MechLib/Fourier.lean` | 5 |
-| 14. Probabilities of events, through pieces | `MechLib/Events.lean` | 7 |
+| 14. Probabilities of events, through pieces | `MechLib/Events.lean` | 9 |
 | 15. Normal inputs through a linear layer | `MechLib/GaussianLinear.lean` | 15 |
 | 16. Means, variances and one-sided tails | `MechLib/Moments.lean` | 9 |
 | 17. The normal density, moments through ReLU and brackets for Φ | `MechLib/NormalDensity.lean` | 34 |
@@ -38,12 +38,12 @@ How to read this:
 | 22. Row spread through a product (a shortcut of Gross et al.) | `MechLib/RowSpread.lean` | 7 |
 | 23. Which arrangement is the worst case (a shortcut of Gross et al.) | `MechLib/Rearrange.lean` | 7 |
 | 24. Positively homogeneous maps and cones (close to the real-input networks) | `MechLib/Homogeneous.lean` | 30 |
-| 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 7 |
+| 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks) | `MechLib/GaussianCones.lean` | 13 |
 | 26. The top two of exchangeable numbers (close to the real-input networks) | `MechLib/OrderStatistics.lean` | 7 |
 | 27. Caps of directions inside cones (close to the real-input networks) | `MechLib/GaussianCaps.lean` | 12 |
 | 28. Half-spaces and slabs positively correlated: Harris, Slepian and Šidák (close to the real-input networks) | `MechLib/GaussianOrthants.lean` | 3 |
 | 29. Concentration of Lipschitz functions under normal inputs | `MechLib/Concentration.lean` | 20 |
-| Total | 29 files | 334 |
+| Total | 29 files | 354 |
 
 ## 1. ReLU
 
@@ -154,7 +154,7 @@ How to read this:
 
 ## 6. A linear function over a box
 
-`MechLib/Boxes.lean`, 9 statements. Each `x_i` is only known to lie in a range `[l_i, u_i]` (a box). These give the exact range of `Σ a_i·x_i`.
+`MechLib/Boxes.lean`, 18 statements. Each `x_i` is only known to lie in a range `[l_i, u_i]` (a box). These give the exact range of `Σ a_i·x_i`.
 
 - `mul_le_max_mul_add_min_mul`: One term, from above: `a·x ≤ max(a,0)·u + min(a,0)·l`. In words: use the upper end if `a` is positive, the lower end if negative.
 - `max_mul_add_min_mul_le_mul`: One term, from below: `max(a,0)·l + min(a,0)·u ≤ a·x`.
@@ -165,6 +165,18 @@ How to read this:
 - `abs_sum_mul_sub_le`: The same in centre-and-radius form: if `|x_i − c_i| ≤ r_i` then `|Σ a_i·x_i − Σ a_i·c_i| ≤ Σ |a_i|·r_i`.
 - `max_mul_add_min_mul_eq`: The two forms agree: `max(a,0)·u + min(a,0)·l = a·(l+u)/2 + |a|·(u−l)/2`.
 - `le_of_monotone_of_mem_box`: For a function that increases in every coordinate: `l ≤ x ≤ u` gives `f(l) ≤ f(x) ≤ f(u)`.
+
+Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate a checker can supply, and these turn it into a bound.
+
+- `sum_comb_mul_eq`: The two orders of a double sum: `Σ_i (Σ_j y_j·A_ji)·x_i = Σ_j y_j·Σ_i A_ji·x_i`.
+- `sum_mul_le_of_dual`: Weak duality: if `x` meets the constraints and `y ≥ 0` has `Σ_j y_j·A_ji = c_i` for every `i`, then `Σ c_i·x_i ≤ Σ y_j·b_j`.
+- `sum_mul_le_of_dual_of_nonneg`: The same for `x ≥ 0`, where `c_i ≤ Σ_j y_j·A_ji` is enough.
+- `sum_mul_le_of_dual_box`: With a box `l ≤ x ≤ u` as well, every `y ≥ 0` gives a bound, with no equation to meet: `Σ y_j·b_j` plus the largest value over the box of the part of `c` that `y` does not cover.
+- `not_forall_sum_mul_le_of_dual`: No solution (Farkas's certificate): if `y ≥ 0`, `Σ_j y_j·A_ji = 0` for every `i` and `Σ y_j·b_j < 0`, no `x` meets all the constraints.
+- `sum_mul_pos_of_comb`: Strict constraints `Σ_i A_ji·x_i > 0`: a combination of them with coefficients `≥ 0`, not all `0`, is positive too.
+- `sum_mul_nonneg_of_comb`: The same with `≥ 0`.
+- `not_forall_pos_of_comb_eq_zero`: If such a combination is `0`, no `x` meets all the strict constraints (the cone is empty).
+- `forall_pos_iff_of_comb`: Constraints that are such combinations of others can be dropped: the cone stays the same.
 
 ## 7. A quantity known as a formula plus an error
 
@@ -233,13 +245,16 @@ How to read this:
 
 ## 12. Symmetry and counting
 
-`MechLib/Symmetry.lean`, 5 statements. When the order of the inputs does not matter, sorted inputs are enough. And how to count inputs by pieces.
+`MechLib/Symmetry.lean`, 8 statements. When the order of the inputs does not matter, sorted inputs are enough. And how to count inputs by pieces.
 
 - `forall_of_forall_monotone`: If a property of a tuple does not depend on the order of its entries and holds for every sorted tuple, it holds for every tuple.
 - `eq_apply_sorted`: A function that ignores the order of its inputs has the same value on a tuple and on its sorted version.
 - `apply_eq_of_invariant`: If `f` is unchanged by a transformation `g`, then `f(g(x)) = f(x)` at each `x`. A named form of the assumption, for citing.
 - `card_filter_eq_card_sub`: The number of elements with a property is the total minus the number without it.
 - `sum_card_le_card_filter`: If non-overlapping pieces of a set contain only elements with a property, their sizes add up to at most the number of elements with that property. This is how a checker's count is shown to be a lower bound.
+- `card_filter_eq_sum_card_image`: Counting by symmetry. If maps `f_k` keep a property (the elements of a group acting on the inputs, such as permuting the entries or shifting an image) and `R` holds one input from each class `{f_k(r)}`, the inputs with the property number the class sizes of the representatives that have it.
+- `sum_card_image_le_card_filter`: The lower bound a checker can use: representatives of distinct classes that have the property count at least the total size of their classes.
+- `card_image_eq_card_of_injective`: A class on which the maps give distinct images has as many members as there are maps (`n!` for `n` distinct numbers and all their permutations).
 
 ## 13. Waves over a whole period
 
@@ -253,7 +268,7 @@ How to read this:
 
 ## 14. Probabilities of events, through pieces
 
-`MechLib/Events.lean`, 7 statements. For any distribution. What a proof can say about the probability of an event from pieces it understands.
+`MechLib/Events.lean`, 9 statements. For any distribution. What a proof can say about the probability of an event from pieces it understands.
 
 - `sum_measure_le_of_subset`: Pieces inside an event: if non-overlapping measurable pieces each lie inside the event `A`, their probabilities add up to at most `P(A)`. `A` itself need not be measurable.
 - `measure_add_sum_measure_le_of_disjoint`: Pieces outside an event: if non-overlapping measurable pieces each miss `A`, then `P(A)` plus their probabilities is at most 1 (the total).
@@ -262,6 +277,8 @@ How to read this:
 - `measureReal_union_three`: Inclusion and exclusion for three sets: `P(A∪B∪C) = P(A)+P(B)+P(C) − P(A∩B) − P(A∩C) − P(B∩C) + P(A∩B∩C)`.
 - `map_comp_perm_pi`: Independent coordinates with one law: shuffling the coordinates does not change their joint law.
 - `measure_strictMono_comp_perm`: If shuffling does not change the law and ties have probability 0, each of the `n!` orderings of the coordinates has probability `1/n!`.
+- `measure_eq_card_mul_measure_inter`: Probability by symmetry: if finitely many maps keep the law and an event, and the sets `{x : f_k(x) ∈ D}` do not overlap and cover all inputs but a null set (`D` is a fundamental domain), the event has the number of maps times its probability inside `D`.
+- `measure_eq_factorial_mul_measure_inter_strictMono`: For coordinates whose law does not change under shuffling and without ties, an event that does not depend on the order has `n!` times the probability of its part with increasing coordinates.
 
 ## 15. Normal inputs through a linear layer
 
@@ -452,7 +469,7 @@ How to read this:
 
 ## 25. Normal inputs: symmetries, wedges and cones (close to the real-input networks)
 
-`MechLib/GaussianCones.lean`, 7 statements. Inputs: independent standard normal numbers. For nonzero `u, v`, `ρ_uv = Σ u_i v_i / (‖u‖·‖v‖)` is the cosine of the angle between them.
+`MechLib/GaussianCones.lean`, 13 statements. Inputs: independent standard normal numbers. For nonzero `u, v`, `ρ_uv = Σ u_i v_i / (‖u‖·‖v‖)` is the cosine of the angle between them.
 
 - `pi_gaussianReal_map_neg`: Flipping the sign of every coordinate does not change the law (centred normal coordinates).
 - `stdGaussianPi_map_orthonormal`: Projections of the input on orthonormal directions are again independent standard normal numbers. With as many directions as coordinates, this is invariance under rotations.
@@ -461,6 +478,12 @@ How to read this:
 - `stdGaussianPi_real_wedge`: Two half-spaces through the origin, in any dimension (Sheppard's formula): `P(u·x > 0 and v·x > 0) = (π − θ)/(2π)`, where `θ = arccos(ρ_uv)` is the angle between `u` and `v`.
 - `stdGaussianPi_real_wedge_arcsin`: The same written as `1/4 + arcsin(ρ_uv)/(2π)`.
 - `stdGaussianPi_real_three`: Three half-spaces through the origin: `P(u·x > 0, v·x > 0, w·x > 0) = 1/8 + (arcsin ρ_uv + arcsin ρ_uw + arcsin ρ_vw)/(4π)`. In three dimensions every pointed polyhedral cone is a union of such pieces, so with section 14 its probability can be computed or bounded exactly.
+- `integral_relu_mul_relu_prod`: Two ReLU units in the plane: `E[ReLU(X)·ReLU(cos α·X + sin α·Y)] = (sin α + (π − α)·cos α)/(2π)` for `0 ≤ α ≤ π`.
+- `integral_relu_mul_relu_stdGaussianPi`: Two ReLU units in any dimension (the arc-cosine kernel): `E[ReLU(u·x)·ReLU(v·x)] = (√(‖u‖²‖v‖² − (u·v)²) + (π − θ)·(u·v))/(2π)`, that is `‖u‖‖v‖(sin θ + (π − θ)·cos θ)/(2π)` with `θ` the angle between `u` and `v`: the exact covariances of a ReLU layer under normal inputs.
+- `stdGaussianPi_split`: Splitting by a plane through the origin: `P(S) = P(S and w·x > 0) + P(S and w·x < 0)` for `w ≠ 0` and any set `S`.
+- `stdGaussianPi_real_split`: The same in real numbers.
+- `stdGaussianPi_real_forall_pos_of_three`: A cone cut by many half-spaces through the origin, all but three of them combinations of those three with coefficients `≥ 0` (section 6), has the probability of the three. With the split above, every cone in three dimensions comes apart into such pieces.
+- `stdGaussianPi_cone_eq_volume_div`: A cone's probability is its share of the ball: `P(x ∈ C) = vol(C ∩ B)/vol(B)` for any measurable cone `C`, `B` the unit ball.
 
 ## 26. The top two of exchangeable numbers (close to the real-input networks)
 
