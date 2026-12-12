@@ -99,7 +99,7 @@ Besides what its prompt and the figure show, every agent can search, read and im
 general mathematics:
 
 - **Mathlib**: about 190,000 theorems.
-- **MechLib**, the project's own: 654 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
+- **MechLib**, the project's own: 666 definitions and theorems on weighted sums, softmax, ReLU, LayerNorm and
   RMSNorm, rotary position embeddings, convolutions, boxes, dual certificates, margins, counting by symmetry, sizes
   of matrix products (also from `LDLᵀ` certificates), and probabilities under normal inputs (half-spaces, thin
   slabs, wedges, cones, caps, orthants, pairs of slabs, the top two, the size of a normal vector, moments through
@@ -117,8 +117,9 @@ general mathematics:
   binomial law of counts, the law of sorted values, ranks and top values in bins bracketed by products, and
   boxes and zonotopes of states through the steps, second moments on sectors of the plane (the exact mean
   squared error of a piecewise linear map of two normal inputs), and for language models such as GPT-2 its GELU,
-  floating-point rounding errors, logits and attention scores bounded by the weights after a LayerNorm, and how
-  far a LayerNorm moves when the variance has a floor.
+  floating-point rounding errors (of sums, dot products, exp, tanh, square roots, divisions, softmax and GELU),
+  logits and attention scores bounded by the weights after a LayerNorm, and how far a LayerNorm moves when the
+  variance has a floor.
   [The list of its theorems, in plain words](docs/MECHLIB_THEOREMS.md); their [Lean statements][mechlib-index].
   A run offers all of it, or all but sixteen files close to a problem: the three that carry the proof ideas of
   Gross et al. 2024, the eight about cones and the five about the top values, ranks and sorted values of
@@ -132,7 +133,7 @@ of their multi-indices) with right answers from the logits, and, on real inputs,
 probability of a set of inputs. Theorems only, and nothing about a network or groups of inputs ([why, and what
 the agents rebuilt](docs/decisions/checker-kit.md)).
 
-[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/6d764a8b29efeeab315c618d5cd529962f9d70ce/MechLib/INDEX.md
+[mechlib-index]: https://github.com/WFJKK/Compact-Proof-Checker/blob/425fe362ad1fbb6f23dedefe5eaa1841625f50ec/MechLib/INDEX.md
 
 ### The prompts
 

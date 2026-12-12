@@ -401,6 +401,12 @@ Then one more, both views: 4 statements, 654 in 58 files now (section 58).
 | --- | --- | --- |
 | `NormalizationFloor.lean` (new) | LayerNorm and RMSNorm move by at most `2/√(μ + ε)` times the input's move when one input's variance is at least `μ` | both |
 
+Then one more, both views: 12 statements, 666 in 59 files now (section 59).
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `RoundingOps.lean` (new) | floating-point errors of `exp`, `tanh`, square roots and divisions; softmax and GPT-2's GELU computed in floating point | both |
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
