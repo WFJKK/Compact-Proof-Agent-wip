@@ -395,6 +395,12 @@ Then three more, for language models such as GPT-2, all in both views: 33 statem
 | `Rounding.lean` (new) | the standard floating-point error model; rounding errors of sums and dot products; Higham's `γₙ` | both |
 | `BoundedLogits.lean` (new) | read-outs of a LayerNorm bounded by the weights alone; bilinear forms; softmax weights and the loss from bounded scores and logits | both |
 
+Then one more, both views: 4 statements, 654 in 58 files now (section 58).
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `NormalizationFloor.lean` (new) | LayerNorm and RMSNorm move by at most `2/√(μ + ε)` times the input's move when one input's variance is at least `μ` | both |
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.
