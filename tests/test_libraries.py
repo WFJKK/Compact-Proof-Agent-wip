@@ -684,7 +684,8 @@ def test_the_real_mechlib_without_its_eight_left_out_files(tmp_path, stand_in_su
                  "le_arcsin_of_arcsinBound", "pi_setOf_split", "sum_le_setLIntegral_Ioc_of_monotoneOn",
                  "kl_softmax_le", "lintegral_le_sum_mul_of_le_on", "prod_le_pi_steps", "dist_stack_le",
                  "abs_rnn_sub_le", "sum_mul_log_le_sum_crossEntropy", "pi_card_filter_eq",
-                 "exists_relu_eq_zonotope"):
+                 "exists_relu_eq_zonotope", "abs_geluTanh_sub_le", "abs_flSum_sub_le",
+                 "softmax_ge_of_abs_le"):
         assert s.call("search_library", {"query": rf"theorem {name}\b", "library": "mechlib"})["declarations"] == 1, name
 
 

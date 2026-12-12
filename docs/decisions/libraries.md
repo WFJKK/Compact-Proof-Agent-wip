@@ -387,6 +387,14 @@ Then one more: 7 statements, 617 in 54 files now. Plain words: section 54.
 
 It works on the sectors of a network without biases and imports the cone files, so it goes with them: `mechlib` leaves out sixteen files now.
 
+Then three more, for language models such as GPT-2, all in both views: 33 statements, 650 in 57 files now. Plain words: sections 55 to 57.
+
+| File | What it holds | View |
+| --- | --- | --- |
+| `GeluTanh.lean` (new) | GPT-2's GELU (tanh form): within 0.175 of ReLU, interval arithmetic through it, 1.84-Lipschitz | both |
+| `Rounding.lean` (new) | the standard floating-point error model; rounding errors of sums and dot products; Higham's `γₙ` | both |
+| `BoundedLogits.lean` (new) | read-outs of a LayerNorm bounded by the weights alone; bilinear forms; softmax weights and the loss from bounded scores and logits | both |
+
 Still not formalized: Šidák's inequality for more than two slabs (it needs Anderson's theorem), the sharp
 constant in Gaussian concentration (`-t² / (2L²)` in place of `-2t² / (π² L²)`, through the log-Sobolev
 inequality), and the Gaussian correlation inequality.

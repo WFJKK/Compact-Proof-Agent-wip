@@ -1,6 +1,6 @@
 # MechLib in plain words
 
-All 617 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/5acdd5d9a525ba2a9a2c2439910d534de46b2d87/MechLib/INDEX.md) of the Lean project.
+All 650 statements of MechLib, the project's library of general theorems, each said simply. The exact Lean statements are in [`MechLib/INDEX.md`](https://github.com/WFJKK/Compact-Proof-Checker/blob/255d3edfb08a0e1b3170df96db5aac9e19414c56/MechLib/INDEX.md) of the Lean project.
 
 A run offers the agent all of it (`open_lane.libraries: [mathlib, mechlib-plus]`) or all but sections 21 to 28, 37, 39, 42, 46, 49, 51, 52 and 54 (`[mathlib, mechlib]`), the sixteen files close to a problem the runs pose, which it then cannot search, read or import.
 
@@ -9,7 +9,7 @@ How to read this:
 - Every statement is about numbers, sums, functions, matrices or probabilities. None is about a particular network.
 - Every statement is proved in Lean. The agent may use it without proving it again.
 - A line that starts with "Definition" introduces a function. Every other line is a fact.
-- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality. Section 36 brackets sine and cosine and bounds arcsines on all of [-1, 1]; section 37 goes with sections 24 and 25: cones of three dimensions given by their rays, their probabilities from certificates, and sums of disjoint cones below a set's probability. Sections 38 to 41: independent coordinates (conditioning on some, signs, the law of the maximum), the top values and the ranks of exchangeable numbers (close to the networks whose label is a position by size), integrals bracketed bin by bin, and the cross-entropy loss bounded from the logits, which carries over to every model trained with cross-entropy, language models included. Sections 42 to 44: bounds on a cone from its rays that pass through ReLU where units switch on and off (close to the real-input networks), the expected loss over regions and from linear margins under normal inputs, and step-by-step bounds for networks that read independent inputs one at a time. Section 45 carries errors through a stack of layers (a model and its simplified stand-in, layer by layer); section 46 is about sorted values (close to the real-input networks); section 47 carries the errors coordinate by coordinate (recurrent networks included); section 48 is about the loss and accuracy on a finite set of examples, as a language model is judged; section 49 shows that the radius of a normal vector is independent of every cone, for the losses of networks without biases (close to the real-input networks); section 50 is the binomial law of how many coordinates satisfy a condition; sections 51 and 52 give the law of sorted values and brackets by products for ranks and top values in given intervals (close to the real-input networks); section 53 follows sets of states (boxes, zonotopes) through a stack; section 54 gives second moments on sectors of the plane, the exact mean squared error of a piecewise linear map of two normal inputs (close to the real-input networks).
+- The first 20 sections are building blocks: facts about one component (section 6 also with dual certificates for linear constraints, section 12 with counting by symmetry), and (sections 14 to 20) about probabilities of events (with probability by symmetry), normal inputs through a linear layer, means and variances, the normal density, thin slabs, rational brackets for arcsines, and the size of a normal vector. Sections 21 to 23 are the shortcuts of Gross et al. (2024): statements that checking fewer cases is enough. Sections 24 and 25 carry the idea behind the exact accuracy of a bias-free ReLU network on normal inputs: the inputs it gets right form a cone, and cones cut out by up to three half-spaces have exact probabilities; section 25 also splits cones by planes through the origin, gives a cone's probability as its share of the ball, and the exact second moments of two ReLU units (the arc-cosine kernel). Section 26 is about which two positions hold the largest of exchangeable numbers, close to the networks whose label is a position by size; section 27 about caps of directions (when one lies inside a cone, and its exact probability in every dimension); section 28 about half-spaces and slabs that are positively correlated (Harris, Slepian, Šidák). Sections 29 to 35 are building blocks again: concentration of Lipschitz functions of normal inputs, LayerNorm and RMSNorm, rotary position embeddings, convolutions, the Poincaré inequality, random projections, and Pinsker's inequality. Section 36 brackets sine and cosine and bounds arcsines on all of [-1, 1]; section 37 goes with sections 24 and 25: cones of three dimensions given by their rays, their probabilities from certificates, and sums of disjoint cones below a set's probability. Sections 38 to 41: independent coordinates (conditioning on some, signs, the law of the maximum), the top values and the ranks of exchangeable numbers (close to the networks whose label is a position by size), integrals bracketed bin by bin, and the cross-entropy loss bounded from the logits, which carries over to every model trained with cross-entropy, language models included. Sections 42 to 44: bounds on a cone from its rays that pass through ReLU where units switch on and off (close to the real-input networks), the expected loss over regions and from linear margins under normal inputs, and step-by-step bounds for networks that read independent inputs one at a time. Section 45 carries errors through a stack of layers (a model and its simplified stand-in, layer by layer); section 46 is about sorted values (close to the real-input networks); section 47 carries the errors coordinate by coordinate (recurrent networks included); section 48 is about the loss and accuracy on a finite set of examples, as a language model is judged; section 49 shows that the radius of a normal vector is independent of every cone, for the losses of networks without biases (close to the real-input networks); section 50 is the binomial law of how many coordinates satisfy a condition; sections 51 and 52 give the law of sorted values and brackets by products for ranks and top values in given intervals (close to the real-input networks); section 53 follows sets of states (boxes, zonotopes) through a stack; section 54 gives second moments on sectors of the plane, the exact mean squared error of a piecewise linear map of two normal inputs (close to the real-input networks). Sections 55 to 57 are for language models such as GPT-2: its GELU, floating-point rounding errors, and the logits and attention scores that a LayerNorm bounds by the weights alone.
 - Ten of the building blocks are standard facts that the paper also states: four in section 5 (an average lies between its smallest and largest value) and six in section 10 (the √2 bound, the product bound, the two sums of squared entries).
 
 | Section | File | Statements |
@@ -68,7 +68,10 @@ How to read this:
 | 52. Ranks and top values in given intervals, bracketed by products (close to the real-input networks) | `MechLib/RankIntervals.lean` | 7 |
 | 53. Sets of states through a stack of layers | `MechLib/StateSets.lean` | 4 |
 | 54. Second moments on sectors of the plane (close to the real-input networks) | `MechLib/WedgeMoments.lean` | 7 |
-| Total | 54 files | 617 |
+| 55. GPT-2's GELU | `MechLib/GeluTanh.lean` | 19 |
+| 56. Floating-point arithmetic: the standard error model | `MechLib/Rounding.lean` | 9 |
+| 57. Bounded logits, bounded attention scores | `MechLib/BoundedLogits.lean` | 5 |
+| Total | 57 files | 650 |
 
 ## 1. ReLU
 
@@ -879,3 +882,37 @@ Linear constraints `Σ_i A_ji·x_i ≤ b_j`: a vector `y ≥ 0` is a certificate
 - `lintegral_sq_prod_sector`: Over the sector between the angles `θ₁ ≤ θ₂`: `((w₁² + w₂²)(θ₂ − θ₁)/2 + (w₁² − w₂²)(sin θ₂ cos θ₂ − sin θ₁ cos θ₁)/2 + w₁w₂(sin²θ₂ − sin²θ₁)) / π`.
 - `lintegral_sq_prod_wedge`: Over the wedge `0 < x₁`, `0 < cos α x₁ + sin α x₂` (section 25's wedge, probability `(π − α)/(2π)`): `((w₁² + w₂²)(π − α)/2 + (w₁² − w₂²) sin α cos α / 2 + w₁w₂ sin²α) / π`.
 - `lintegral_sq_pi_two_sector`: The sector formula for two coordinates given as `x : Fin 2 → ℝ`.
+
+## 55. GPT-2's GELU
+
+`MechLib/GeluTanh.lean`, 19 statements. GPT-2 uses the tanh form of GELU (`gelu_new`): `x/2 · (1 + tanh(√(2/π)(x + 0.044715 x³)))`.
+
+- `geluTanh`, `geluTanh_def`, `geluTanh_eq_mul_sigmoid`: The definition, and its sigmoid form `x σ(2√(2/π)(x + 0.044715 x³))`.
+- `two_mul_sqrt_two_div_pi_ge`, `mul_sigmoid_neg_le`: `2√(2/π) ≥ 1.595`, and the bound behind the next ones: `t σ(−2√(2/π)(t + 0.044715 t³)) ≤ 0.175` for `t ≥ 0`.
+- `geluTanh_le_relu`, `relu_sub_geluTanh_le`, `abs_geluTanh_sub_relu_le`, `neg_le_geluTanh`: At most ReLU and at least ReLU minus `0.175`; never below `−0.175`.
+- `geluTanh_sub_geluTanh_neg`: `g(x) − g(−x) = x`.
+- `geluTanh_nonneg_of_nonneg`, `geluTanh_nonpos_of_nonpos`, `le_geluTanh_of_nonpos`, `geluTanh_le_geluTanh_of_nonneg`: Its sign, `x ≤ g(x)` for `x ≤ 0`, and it increases on `[0, ∞)`.
+- `geluTanh_mem_of_mem_Icc`: Interval arithmetic: on `[l, u]` it lies between `max(relu l − 0.175, min(l, 0))` and `relu u`.
+- `hasDerivAt_sigmoid`, `hasDerivAt_geluTanh`, `abs_deriv_geluTanh_le`: The derivatives; that of GPT-2's GELU lies in `[−0.8355, 1.8355]`.
+- `abs_geluTanh_sub_le`: So it is `1.84`-Lipschitz: the step of error bounds through a GPT-2 MLP.
+
+## 56. Floating-point arithmetic: the standard error model
+
+`MechLib/Rounding.lean`, 9 statements. A deployed model runs in floating point, not in real numbers. A rounding `r` with unit roundoff `u` and underflow error `η`: `|r(x) − x| ≤ u|x| + η` (round to nearest: `u = 2⁻²⁴` in float32, `2⁻¹¹` in float16, `2⁻⁸` in bfloat16; overflow is not modelled).
+
+- `IsRounding`: The model.
+- `flSumFrom`, `flSum`, `flSumFrom_nil`, `flSumFrom_cons`: A sum accumulated left to right, rounding after each addition.
+- `abs_flSumFrom_sub_le`, `abs_flSum_sub_le`: It is within `((1 + u)ⁿ − 1) Σ|xᵢ| + n(1 + u)ⁿ η` of the exact sum (from any start: an error carried in grows by `(1 + u)ⁿ`).
+- `abs_flSum_map_sub_le`: A sum of rounded terms (a dot product with rounded products) is within `((1 + u)ⁿ⁺¹ − 1) Σ|pᵢ| + 2n(1 + u)ⁿ η` of the exact sum.
+- `one_add_pow_sub_one_le`: Higham's `γₙ`: `(1 + u)ⁿ − 1 ≤ nu / (1 − nu)` when `nu < 1`.
+
+With a margin larger than twice the error (section 9), the floating-point model answers as the real-number one, so a proof about the real-number model carries over to the deployed one.
+
+## 57. Bounded logits, bounded attention scores
+
+`MechLib/BoundedLogits.lean`, 5 statements. After a LayerNorm every coordinate is at most `√(n − 1)` in size (section 30), so with a LayerNorm before every read-out (GPT-2) the logits and attention scores are bounded by the weights alone.
+
+- `abs_sum_mul_affine_layerNorm_le`: A read-out of a LayerNorm with gain `γ` and bias `β`: `|Σᵢ wᵢ(γᵢ LN(x)ᵢ + βᵢ)| ≤ Σᵢ |wᵢ|(|γᵢ|√(n − 1) + |βᵢ|)`.
+- `abs_sum_sum_mul_le`: A bilinear form (an attention score) of two bounded vectors: at most `Σᵢ Σⱼ |Mᵢⱼ| Aᵢ Bⱼ`.
+- `softmax_ge_of_abs_le`, `softmax_le_of_abs_le`: Scores bounded by `B` give every softmax weight between `e^(−2B)/m` and `e^(2B)/m` over `m` positions.
+- `crossEntropy_le_of_abs_le`: Logits bounded by `B` give a loss of at most `2B + log m` over `m` labels.
